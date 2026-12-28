@@ -113,7 +113,7 @@ try {
   await page.getByRole('button', { name: /Example Links/ }).click();
   await page.getByRole('button', { name: /Hole 1, par 4/ }).click();
   assert.equal(await page.locator('.review-map .hm-shot path').count(), 1);
-  assert.equal(await page.locator('.review-map .hm-green').first().isVisible().catch(() => false), false);
+  assert.equal(await page.locator('.review-map div.hm-green').first().isVisible().catch(() => false), false);
   await shot('8-review');
 
   // A green missing from the map: he marks it once, and later rounds measure to it.
