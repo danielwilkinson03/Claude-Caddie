@@ -15,10 +15,15 @@ No app code yet. The first build must choose the tech stack, then fill in Comman
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
 
+- `docs/CONNECT_CLAUDE.md`: Daniel's setup steps for the Claude app. The app's Settings link to it. Update it when setup changes.
+- `src/claude/`: Ask Claude, the phone's side of the Claude connection, and the optional paid chat. `gameData.ts` is everything Claude is told.
+- `server/`: the private service the Claude app reads (Cloudflare Worker, MCP). It has its own `package.json`. Install and test it with `npm ci --prefix server` and `npm test --prefix server`.
+
 ## Rules
 ### Distances and advice
 - Never show an estimated or guessed distance as if it were measured. When GPS accuracy is poor or course data is missing, say so on screen.
 - Calculate distances in app code from GPS and course data. Never display a distance that Claude came up with.
+- Any field that holds a distance for Claude has "Yards" in its name. The in-app chat removes every other distance from answers.
 - Cover distance calculations with automated tests.
 
 ### On the course
