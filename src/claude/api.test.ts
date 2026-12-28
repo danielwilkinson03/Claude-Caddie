@@ -64,7 +64,7 @@ function fakeClaude(...replies: Reply[]) {
       headers: new Headers(init.headers),
       body: init.body ? JSON.parse(String(init.body)) : null,
     });
-    const reply = replies[Math.min(sent.length, replies.length) - 1];
+    const reply = replies[Math.min(sent.length, replies.length) - 1]!;
     if (reply === 'no signal') throw new TypeError('Failed to fetch');
     if (reply === 'hangs') {
       const body = new ReadableStream({
@@ -84,7 +84,7 @@ const client = (streamIdleTimeout = 5000) => createClient('sk-ant-made-up', { ma
 const base = (over: Partial<AskOptions> = {}): AskOptions => ({
   client: client(),
   messages: [questionMessage('What club?', null)],
-  data: { rounds: [], clubs: [{ id: 'a', name: '7 iron', carryYards: 145 }] },
+  data: { rounds: [], clubs: [{ id: 'a', name: '7 iron', carryYards: 145, order: 0 }] },
   quick: true,
   signal: new AbortController().signal,
   canSpend: () => true,
@@ -102,15 +102,15 @@ describe('ask', () => {
     const seen: string[] = [];
     let spent = 0;
     const messages = await ask(base({ onText: (t) => seen.push(t), onSpend: (d) => (spent += d) }));
-    expect(sent[0].url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages/);
-    expect(sent[0].headers.get('authorization')).toBe('Bearer sk-ant-made-up');
-    expect(sent[0].body).toMatchObject({
+    expect(sent[0]!.url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages/);
+    expect(sent[0]!.headers.get('authorization')).toBe('Bearer sk-ant-made-up');
+    expect(sent[0]!.body).toMatchObject({
       model: 'claude-opus-5-6',
       system: SYSTEM_PROMPT,
       output_config: { effort: 'low' },
       stream: true,
     });
-    expect(JSON.stringify(sent[0].body)).not.toContain('sk-ant-made-up');
+    expect(JSON.stringify(sent[0]!.body)).not.toContain('sk-ant-made-up');
     expect(seen).toEqual(['Hit 7 iron.']);
     expect(spent).toBeCloseTo(0.014);
     expect(chatLines(messages)).toEqual([
@@ -125,7 +125,7 @@ describe('ask', () => {
       streamed([{ type: 'text', text: 'Your 7 iron carries 145 yards.' }], 'end_turn'),
     );
     const messages = await ask(base());
-    expect(sent[1].body.messages.at(-1).content[0]).toMatchObject({
+    expect(sent[1]!.body.messages.at(-1).content[0]).toMatchObject({
       type: 'tool_result',
       tool_use_id: 't1',
       is_error: false,
@@ -191,5 +191,5 @@ describe('ask', () => {
 it('checks a key without generating anything', async () => {
   const sent = fakeClaude({ body: JSON.stringify({ id: 'claude-opus-5-6', type: 'model' }) });
   await checkKey(client());
-  expect(sent[0].url).toContain('/v1/models/claude-opus-5-6');
+  expect(sent[0]!.url).toContain('/v1/models/claude-opus-5-6');
 });
