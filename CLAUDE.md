@@ -15,6 +15,8 @@ Needs Node 24 or newer. The Android build also needs Java 21 and the Android SDK
 ## Layout
 React and TypeScript, built with Vite and wrapped as an Android app with Capacitor. The web code is the app; `android/` is a thin shell.
 - `src/types.ts`: shapes shared by every part, including everything that is saved
+- `src/ui/`: the pieces every screen shares. `Tabs.tsx` is the main menu, `TabScreen` a page in it, `Screen` a page opened from one, and `Sheet` a panel within thumb reach. Colours are the variables in `src/styles.css`.
+- `src/home/`: the home screen
 - `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it. `screenOn.ts` keeps the screen on and over the lock screen (`RoundScreenPlugin` on the phone).
 - `src/clubs/`: the bag, club distances and the club suggestion
 - `src/course/`: course maps, course downloads and distance calculation. `geo.ts` is the maths, `osm.ts` reads OpenStreetMap data, `distances.ts` decides what can honestly be shown. Saved courses are raw map data (`pack.ts`), so better reading needs no migration. `PreviewScreen.tsx` is for looking at a course before playing it: it never uses GPS, `plan.ts` is its maths, and plans are saved as `holePlans` by the map's own hole id. `picture.tsx` has the drawing it shares with the in-round map. `photos.ts` saves aerial photos of each course as files on the phone, outside `src/storage/` and backups, and places them under the map; the drawn map shows where there is no photo. Photos are only a picture: distances always come from the map data. `notes.ts` holds what Daniel adds himself (pars, marked greens, ratings, courses without a map), kept apart from the map so a new download never replaces it.
@@ -39,6 +41,7 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 ### On the course
 - Distances, shot tracking and scorekeeping must work in airplane mode for a course that was already downloaded. Test this for any change to those features.
 - Only Claude chat, live weather and course downloads may need a connection. When there is none, say so and keep the rest usable.
+- The tab bar and anything else from the menus stay off the in-round screens. The scorecard button is the one way out of a round.
 - Put nothing on the in-round screens that doesn't help play the current hole or keep score.
 - No ads, promotions, or ad and analytics libraries.
 

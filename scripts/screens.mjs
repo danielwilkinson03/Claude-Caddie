@@ -15,7 +15,7 @@ try {
 }
 
 const ORIGIN = 'https://localhost'; // The address Capacitor uses on the phone.
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 const YARD = 0.9144 / 110_574.28; // Degrees of latitude in a yard at the equator.
 mkdirSync('screens', { recursive: true });
 
@@ -63,7 +63,7 @@ const shot = async (name) => {
   // Nothing may spill off the side of the screen, and every button must be big enough for a thumb.
   const bad = await page.evaluate(() => ({
     wide: document.documentElement.scrollWidth > innerWidth,
-    small: [...document.querySelectorAll('button')].filter((b) => b.offsetHeight < 48 || b.offsetWidth < 44).map((b) => b.textContent),
+    small: [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length).filter((b) => b.offsetHeight < 48 || b.offsetWidth < 44).map((b) => b.textContent),
     cut: [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent),
   }));
   assert.deepEqual(bad, { wide: false, small: [], cut: [] }, name);
@@ -124,7 +124,9 @@ await shot('02-edit-club');
 await tap('Save', true);
 await see('150 yd');
 await shot('03-clubs');
-await tap('Back');
+await tap('Home', true);
+await see('Download a course');
+assert.equal(await page.getByText('Add your clubs').count(), 0, 'a finished step goes away');
 
 await tap('Start round');
 await page.getByPlaceholder('Course name (optional)').fill('Example Links');
@@ -190,6 +192,18 @@ await see('Waiting for a good GPS reading');
 await shot('10-weak-gps');
 await see("this shot can't be measured");
 
+// Leaving mid-round: the menus are all there, and the way back is on every one of them.
+await tap('Scorecard');
+await tap('Main menu');
+await tap('Resume round');
+await see('Hole 2');
+await tap('Scorecard');
+await tap('Main menu');
+await shot('10b-home-mid-round');
+await tap('Courses', true);
+await shot('10c-courses-mid-round');
+await tap('Resume round');
+
 // Closing the app mid-round loses nothing, and it reopens on the same hole.
 await page.reload();
 await see('Hole 2');
@@ -204,7 +218,9 @@ await see('5 strokes, 2 putts, 1 of 18 holes scored');
 await shot('11-scorecard');
 await tap('Finish round');
 await tap('17 holes have no score');
-await tap('Rounds');
+await see('Ask Claude about this round'); // Finishing opens the round itself.
+await tap('Back');
+await tap('Rounds', true);
 await tap('Example Links');
 await shot('12-finished-round');
 await tap('Hole 1, par 4');
@@ -225,17 +241,19 @@ await tap('Save rating');
 await see('71.4 / 128');
 await page.reload();
 await see('Start round');
-await tap('Rounds');
-await see('5 (+1)');
+await tap('Rounds', true);
+await tap('Example Links');
+await see('5 strokes, 2 putts');
 await tap('Back');
 
 // Statistics: honest with one short round, then right with a backup of made-up rounds.
-await tap('Stats');
+await tap('Stats', true);
 await see('Not enough rounds yet');
 await see('Play 10 more rounds');
 await shot('13-stats-too-few');
-await tap('Back');
+await tap('Home', true);
 await tap('Settings');
+await shot('13b-settings');
 await page.locator('input[type=file]').setInputFiles({
   name: 'backup.json',
   mimeType: 'application/json',
@@ -244,15 +262,47 @@ await page.locator('input[type=file]').setInputFiles({
 await tap('Restore', true);
 await see('Backup restored.');
 await tap('Back');
-await tap('Stats');
+await see('Last round');
+await shot('14-home-with-rounds');
+await tap('Ask Claude');
+await shot('14b-ask-claude-home');
+await tap('Back');
+await tap('See your stats');
 await see('From your best 8 rounds of the last 20.');
 assert.equal(await page.locator('.handicap .hero').textContent(), '16.8'); // The lowest 8 of the last 20 average 16.75.
+await shot('15-stats-overview');
 await page.getByText("How it's worked out").tap();
-await shot('14-stats');
-for (const [i, heading] of ['Scores', 'Average over par', 'Greens and putting', 'Club distances'].entries()) {
-  await page.getByRole('heading', { name: heading, exact: true }).evaluate((h) => h.scrollIntoView());
-  await shot(`15-stats-${i + 1}`);
-}
+await page.getByRole('heading', { name: 'Scores', exact: true }).evaluate((h) => h.scrollIntoView());
+await shot('15b-stats-scores');
+await tap('Scoring', true);
+await see('From your last 20 rounds.');
+await shot('15c-stats-scoring');
+await tap('Last 5', true);
+await see('From your last 5 rounds.');
+await tap('All', true);
+await see('From your last 25 rounds.');
+await page.getByRole('group', { name: 'Statistics' }).getByRole('button', { name: 'Clubs' }).tap();
+await shot('15d-stats-clubs');
+
+// The rounds list: by month, best first, and one course at a time. It is as he left it after opening a round.
+await tap('Rounds', true);
+await shot('16-rounds');
+await tap('Best', true);
+await page.getByLabel('Course', { exact: true }).selectOption('Sample Creek Golf Club');
+await see('Fewest over par first');
+assert.match(await page.locator('.round-row').first().innerText(), /\+15$/); // The lowest of the made-up rounds there.
+await shot('16b-rounds-best');
+await page.locator('.round-row').first().tap();
+await shot('16c-round');
+await tap('Back');
+await see('Fewest over par first');
+await tap('Clubs', true);
+await see('Biggest gap');
+await shot('17-clubs');
+await tap('7 Iron');
+await page.getByRole('button', { name: 'Close' }).tap();
+await tap('Home', true);
+await see('Start round');
 
 await browser.close();
 assert.deepEqual(outside, [], 'nothing should need a connection');

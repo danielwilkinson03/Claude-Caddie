@@ -1,6 +1,10 @@
 import type { Round } from '../types';
 import { scoreOf, toPar, totals } from './round';
 
+/** The marks used on paper cards: circles under par, squares over it, doubled from two away. */
+const markOf = (over: number) =>
+  over <= -2 ? 'eagle' : over === -1 ? 'birdie' : over === 0 ? '' : over === 1 ? 'bogey' : 'double';
+
 export function Scorecard({ round, onHole }: { round: Round; onHole?: (hole: number) => void }) {
   const sum = totals(round);
   const putts =
@@ -24,7 +28,7 @@ export function Scorecard({ round, onHole }: { round: Round; onHole?: (hole: num
           return (
             <button
               key={hole.number}
-              className={`card-hole ${strokes === null ? '' : strokes < hole.par ? 'under' : strokes > hole.par ? 'over' : ''}`}
+              className={`card-hole ${round.finishedAt === null && hole.number === round.currentHole ? 'now' : ''}`}
               disabled={!onHole}
               onClick={() => onHole?.(hole.number)}
             >
@@ -32,7 +36,7 @@ export function Scorecard({ round, onHole }: { round: Round; onHole?: (hole: num
                 <span>{hole.number}</span>
                 <span className="muted">p{hole.par}</span>
               </small>
-              <b>{strokes ?? '–'}</b>
+              <b className={strokes === null ? 'none' : markOf(strokes - hole.par)}>{strokes ?? '–'}</b>
             </button>
           );
         })}

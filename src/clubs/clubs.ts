@@ -70,5 +70,13 @@ export function suggestClub(yards: number, clubs: Club[], lengths: Map<string, n
   return best;
 }
 
+/** The widest space between neighbouring clubs when they are lined up by distance. Needs three to mean anything. */
+export function biggestGap(distances: ClubDistance[]): { longer: Club; shorter: Club; yards: number } | null {
+  if (distances.length < 3) return null;
+  const sorted = [...distances].sort((a, b) => b.yards - a.yards);
+  const gaps = sorted.slice(1).map((d, i) => ({ longer: sorted[i]!.club, shorter: d.club, yards: sorted[i]!.yards - d.yards }));
+  return gaps.reduce((a, b) => (b.yards > a.yards ? b : a));
+}
+
 export const describeSource = (d: ClubDistance) =>
   d.shots === null ? 'the distance you entered' : `middle of ${d.shots} tracked shots`;

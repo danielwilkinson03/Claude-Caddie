@@ -81,6 +81,28 @@ export const comparableRounds = (rounds: Round[]) =>
 
 export const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null);
 
+const overParPer18 = (round: Round) => scoringOf([round]).averageToParPer18Holes ?? 0;
+
+/** The headline numbers for a set of rounds. The average leaves out rounds under nine holes. */
+export function overview(rounds: Round[]) {
+  const full = finishedRounds(rounds).filter((r) => r.holes.length === 18 && playedHoles(r).length === 18);
+  return {
+    rounds: rounds.length,
+    averageToParPer18Holes: scoringOf(comparableRounds(rounds)).averageToParPer18Holes,
+    best18: full.length ? Math.min(...full.map((r) => sum(playedHoles(r).map((h) => h.strokes)))) : null,
+  };
+}
+
+/** Fewest over par first, scaled to 18 holes. Rounds too short to compare come last, newest first. */
+export function bestFirst(rounds: Round[]): Round[] {
+  const comparable = comparableRounds(rounds).sort((a, b) => overParPer18(a) - overParPer18(b));
+  const rest = rounds.filter((r) => !comparable.includes(r)).sort((a, b) => b.startedAt - a.startedAt);
+  return [...comparable, ...rest];
+}
+
+/** One decimal and a sign, such as "+4.2" or "E". */
+export const signed = (n: number) => (n === 0 ? 'E' : `${n > 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}`);
+
 function trendNumbers(rounds: Round[]) {
   const s = scoringOf(rounds);
   return {

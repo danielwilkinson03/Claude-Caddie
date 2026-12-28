@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { rememberPar } from '../course';
 import type { Fairway, HoleInfo, HoleScore, Round } from '../types';
 import { countedScore, scoreOf, setPar, setScore, shotsOn, toPar } from './round';
@@ -8,6 +9,8 @@ const FAIRWAY: { value: Fairway; label: string }[] = [
   { value: 'right', label: 'Right' },
 ];
 
+const NAMES: Record<number, string> = { [-2]: 'eagle', [-1]: 'birdie', 0: 'par', 1: 'bogey', 2: 'double', 3: 'triple' };
+
 /** Everything he can enter about a hole. Used during a round and when fixing a finished one. */
 export function ScoreFields({
   round, hole, update,
@@ -17,6 +20,7 @@ export function ScoreFields({
   update: (change: (latest: Round) => Round) => void;
 }) {
   const { par } = hole;
+  const [changingPar, setChangingPar] = useState(false);
   const score = scoreOf(round, hole.number);
   const tracked = shotsOn(round, hole.number).length;
   const counted = countedScore(round, hole.number);
@@ -33,7 +37,7 @@ export function ScoreFields({
             onClick={() => onScore({ strokes: score.strokes === n ? null : n })}
           >
             {n}
-            <small>{n === par ? 'par' : toPar(n - par)}</small>
+            <small>{(n > 1 && NAMES[n - par]) || toPar(n - par)}</small>
           </button>
         ))}
         <button
@@ -73,8 +77,8 @@ export function ScoreFields({
           ))}
         </div>
       )}
-      <div className="row">
-        <Stepper label="Penalties" value={score.penalties} min={0} max={9} onChange={(penalties) => onScore({ penalties })} />
+      <Stepper label="Penalties" value={score.penalties} min={0} max={9} onChange={(penalties) => onScore({ penalties })} />
+      {changingPar && (
         <Stepper
           label="Par"
           value={par}
@@ -85,7 +89,7 @@ export function ScoreFields({
             rememberPar(round.courseId, round.courseName, hole.number, to);
           }}
         />
-      </div>
+      )}
       {score.strokes === null && counted !== null ? (
         <button className="btn" onClick={() => onScore({ strokes: counted })}>
           Score {counted}?
@@ -102,20 +106,23 @@ export function ScoreFields({
           Strokes include putts and penalties.{tracked > 0 && ` You marked ${tracked} ${tracked === 1 ? 'shot' : 'shots'}.`}
         </p>
       )}
+      {!changingPar && (
+        <button className="btn quiet" onClick={() => setChangingPar(true)}>
+          Not a par {par}? Change it
+        </button>
+      )}
     </>
   );
 }
 
 function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
   return (
-    <div className="stepper">
+    <div className="row" role="group" aria-label={label}>
+      <span className="label">{label}</span>
       <button className="btn" aria-label={`Lower ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>
         −
       </button>
-      <span>
-        <b>{value}</b>
-        <small>{label}</small>
-      </span>
+      <b className="stepper">{value}</b>
       <button className="btn" aria-label={`Raise ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>
         +
       </button>

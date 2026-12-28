@@ -1,23 +1,30 @@
 import { useMemo, useState } from 'react';
 import { newId, store, useList } from '../storage/store';
 import type { Club } from '../types';
-import { Screen } from '../ui/Screen';
+import { clubSpreads } from '../stats/stats';
+import { Icon } from '../ui/icons';
+import { TabScreen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
-import { bagOf, clubDistance, describeSource, isPutter, lengthsByClub, moveClub, starterBag } from './clubs';
+import { Tile } from '../ui/Tile';
+import { bagOf, biggestGap, clubDistance, describeSource, isPutter, lengthsByClub, moveClub, starterBag } from './clubs';
 
-export function ClubsScreen({ onBack }: { onBack: () => void }) {
+export function ClubsScreen() {
   const clubs = useList('clubs');
   const rounds = useList('rounds');
   const lengths = useMemo(() => lengthsByClub(rounds), [rounds]);
   const [editing, setEditing] = useState<Club | null>(null);
   const bag = bagOf(clubs);
+  const known = new Map(bag.filter((c) => !isPutter(c)).map((c) => [c.id, clubDistance(c, lengths)]));
+  const distances = [...known.values()].filter((d) => d !== null);
+  const longest = Math.max(1, ...distances.map((d) => d.yards));
+  const gap = biggestGap(distances);
   const retired = clubs.filter((c) => c.retired);
 
   const add = () =>
     setEditing({ id: newId(), name: '', carryYards: null, order: Math.max(-1, ...clubs.map((c) => c.order)) + 1 });
 
   return (
-    <Screen title="Clubs" onBack={onBack}>
+    <TabScreen title="Clubs">
       {bag.length === 0 && (
         <>
           <p>Add your clubs to log which one you hit. You can start from a common set and change it.</p>
@@ -31,19 +38,37 @@ export function ClubsScreen({ onBack }: { onBack: () => void }) {
           </button>
         </>
       )}
-      <ul className="list">
+      {bag.length > 0 && (
+        <div className="tiles">
+          <Tile label="In the bag" value={bag.length} />
+          <Tile label="Tracked" value={distances.filter((d) => d.shots !== null).length} />
+          <Tile label="Biggest gap" value={gap && `${gap.yards} yd`} />
+        </div>
+      )}
+      {bag.length > 14 && <p className="notice">The rules allow 14 clubs in a round. You have {bag.length}.</p>}
+      {gap && (
+        <p className="muted">
+          The biggest gap is between {gap.longer.name} and {gap.shorter.name}.
+        </p>
+      )}
+      <ul className="list rows">
         {bag.map((club) => {
-          const known = clubDistance(club, lengths);
+          const distance = known.get(club.id);
           return (
             <li key={club.id}>
               <button className="btn item" onClick={() => setEditing(club)}>
                 <span className="grow">
                   {club.name}
-                  <small className="muted">
-                    {isPutter(club) ? '' : known ? describeSource(known) : 'tap to add a distance'}
-                  </small>
+                  {!isPutter(club) && (
+                    <small className="muted">{distance ? describeSource(distance) : 'Tap to add a distance'}</small>
+                  )}
+                  {distance && (
+                    <span className="track">
+                      <i className={distance.shots === null ? 'entered' : ''} style={{ width: `${(distance.yards / longest) * 100}%` }} />
+                    </span>
+                  )}
                 </span>
-                {known && !isPutter(club) && <span className="big">{known.yards} yd</span>}
+                {distance ? <span className="big">{distance.yards} yd</span> : <Icon name="next" />}
               </button>
             </li>
           );
@@ -72,12 +97,14 @@ export function ClubsScreen({ onBack }: { onBack: () => void }) {
         </>
       )}
       {editing && <ClubEditor club={editing} isNew={!store.get('clubs', editing.id)} onClose={() => setEditing(null)} />}
-    </Screen>
+    </TabScreen>
   );
 }
 
 function ClubEditor({ club, isNew, onClose }: { club: Club; isNew: boolean; onClose: () => void }) {
   const clubs = useList('clubs');
+  const rounds = useList('rounds');
+  const spread = clubSpreads([club], rounds)[0];
   const [name, setName] = useState(club.name);
   const [yards, setYards] = useState(club.carryYards?.toString() ?? '');
   const typed = yards.trim() === '' ? null : Number(yards);
@@ -94,6 +121,13 @@ function ClubEditor({ club, isNew, onClose }: { club: Club; isNew: boolean; onCl
 
   return (
     <Sheet title={isNew ? 'Add a club' : 'Edit club'} onClose={onClose}>
+      {spread?.enough && spread.yards && (
+        <div className="tiles">
+          <Tile label="Middle shot" value={`${spread.yards.median} yd`} />
+          <Tile label="Half fall in" value={`${spread.yards.from}–${spread.yards.to}`} />
+          <Tile label="Shots" value={spread.shots} />
+        </div>
+      )}
       <label>
         Name
         <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />

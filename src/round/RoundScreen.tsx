@@ -7,6 +7,7 @@ import { currentGps, isAccurate, retryGps, useGps, WAIT_MS, waitForFix, type Gps
 import { newId, store, useDoc, useList } from '../storage/store';
 import type { Round } from '../types';
 import { useBack } from '../ui/back';
+import { Icon } from '../ui/icons';
 import { Sheet } from '../ui/Sheet';
 import {
   addShot, changeShot, measure, neighbour, placeShot, removeShot, scoreOf, shotsOn, toPar, totals,
@@ -21,6 +22,7 @@ type Panel = null | 'score' | 'card' | 'shots' | { club: string };
 interface Props {
   roundId: string;
   onExit: () => void;
+  onFinish: () => void;
   onAskClaude: (hole: number) => void;
 }
 
@@ -29,7 +31,7 @@ export function RoundScreen(props: Props) {
   return round ? <ActiveRound {...props} round={round} /> : null;
 }
 
-function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
+function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: Round }) {
   const gps = useGps();
   const clubs = useList('clubs');
   const rounds = useList('rounds');
@@ -61,7 +63,7 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
   };
   const finish = () => {
     update((r) => ({ ...r, finishedAt: Date.now() }));
-    onExit();
+    onFinish();
   };
 
   const markShot = () => {
@@ -97,7 +99,7 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
     <main className="round">
       <header className="round-head">
         <button className="btn step" aria-label="Previous hole" disabled={neighbour(round, -1) === null} onClick={() => goTo(neighbour(round, -1))}>
-          ‹
+          <Icon name="back" />
         </button>
         <div className="hole-name">
           <b>Hole {number}</b>
@@ -107,7 +109,7 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
           </span>
         </div>
         <button className="btn step" aria-label="Next hole" disabled={neighbour(round, 1) === null} onClick={() => goTo(neighbour(round, 1))}>
-          ›
+          <Icon name="next" />
         </button>
         <button className="btn total" aria-label="Scorecard" onClick={() => setPanel('card')}>
           {sum.holesScored ? toPar(sum.toPar) : '–'}
@@ -132,7 +134,10 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
 
       {suggested && (
         <p className="suggestion">
-          <b>{suggested.club.name}</b> · {suggested.yards} yd, {describeSource(suggested)}
+          <b>{suggested.club.name}</b>
+          <span>
+            {suggested.yards} yd, {describeSource(suggested)}
+          </span>
         </p>
       )}
 
@@ -162,13 +167,16 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
 
       <footer className="row actions">
         <button className="btn primary" onClick={markShot}>
+          <Icon name="mark" />
           Mark shot
         </button>
         <button className="btn" onClick={() => setPanel('score')}>
+          <Icon name="score" />
           {score.strokes === null ? 'Score' : `Score ${score.strokes}`}
         </button>
-        <button className="btn ask" onClick={() => onAskClaude(number)}>
-          Ask Claude
+        <button className="btn" aria-label="Ask Claude" onClick={() => onAskClaude(number)}>
+          <Icon name="ask" />
+          Claude
         </button>
       </footer>
 
@@ -188,7 +196,7 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
           <Scorecard round={round} onHole={goTo} />
           <FinishButton missing={round.holes.length - sum.holesScored} onFinish={finish} />
           <button className="btn quiet" onClick={onExit}>
-            Leave and come back later
+            Main menu, keep this round going
           </button>
         </Sheet>
       )}
@@ -253,7 +261,7 @@ function FinishButton({ missing, onFinish }: { missing: number; onFinish: () => 
   const [asked, setAsked] = useState(false);
   if (!asked)
     return (
-      <button className="btn primary" onClick={() => setAsked(true)}>
+      <button className={`btn ${missing ? '' : 'primary'}`} onClick={() => setAsked(true)}>
         Finish round
       </button>
     );
