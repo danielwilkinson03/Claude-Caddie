@@ -54,7 +54,6 @@ try {
     permissions: ['geolocation'], geolocation: spot(0),
   });
   let online = false;
-  let windMph = 10;
   const blocked = [];
   await context.route((url) => url.hostname !== 'localhost', async (route) => {
     if (!online) {
@@ -68,7 +67,7 @@ try {
     if (url.hostname === 'api.open-meteo.com') {
       const time = Math.floor(Date.now() / 1000) - 5 * 60;
       return route.fulfill({
-        json: { current: { time, temperature_2m: 70, wind_speed_10m: windMph, wind_direction_10m: 0, wind_gusts_10m: 18 } }, headers,
+        json: { current: { time, temperature_2m: 70, wind_speed_10m: 10, wind_direction_10m: 0, wind_gusts_10m: 18 } }, headers,
       });
     }
     const query = new URLSearchParams(route.request().postData() ?? '').get('data') ?? '';
@@ -177,6 +176,36 @@ try {
   assert.match((await conditions.innerText()).replace(/\s+/g, ' '), /^10 mph 5 min ago/);
   await shot('7c-wind-from-the-tee');
   online = false;
+
+  // The club suggestion uses the plays-like number, and stops when the wind is too strong to estimate.
+  const changeSaved = async (windMph) => {
+    await page.evaluate((mph) => new Promise((done) => {
+      const open = indexedDB.open('claude-caddie');
+      open.onsuccess = () => {
+        const table = open.result.transaction('docs', 'readwrite').objectStore('docs');
+        const club = (id, name, carryYards, order) =>
+          table.put({ collection: 'clubs', id, json: JSON.stringify({ id, name, carryYards, order }) });
+        club('a', 'Example Long', 170, 0);
+        club('b', 'Example Short', 150, 1);
+        table.getAll().onsuccess = (e) => {
+          const saved = e.target.result.find((d) => d.collection === 'rounds');
+          const round = JSON.parse(saved.json);
+          round.weather.windMph = mph;
+          table.put({ ...saved, json: JSON.stringify(round) });
+        };
+        table.transaction.oncomplete = () => { open.result.close(); done(); };
+      };
+    }), windMph);
+    await page.reload();
+    await page.getByLabel('Conditions', { exact: true }).waitFor();
+    await stand(250);
+  };
+  await changeSaved(10);
+  assert.match(await page.locator('.suggestion').innerText(), /^Example Long/);
+  await changeSaved(34);
+  assert.match(await conditions.innerText(), /^34 mph, too strong for a club suggestion/);
+  assert.equal(await page.locator('.suggestion').count(), 0);
+  await shot('7d-too-windy');
 
   // The finished round shows its shots on the map.
   await stand(0);
