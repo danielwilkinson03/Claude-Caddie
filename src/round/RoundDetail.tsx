@@ -105,7 +105,7 @@ function HowItWent({ round }: { round: Round }) {
   const s = scoringOf([round]);
   if (!s.holesScored) return null;
   return (
-    <div className="tiles four">
+    <div className="tiles small">
       <Tile label="Fairways" value={s.fairwaysRecorded ? `${s.fairwaysHit}/${s.fairwaysRecorded}` : null} />
       <Tile label="Greens" value={s.holesWithPuttsRecorded ? `${s.greensInRegulation}/${s.holesWithPuttsRecorded}` : null} />
       <Tile label="Putts/hole" value={s.averagePuttsPerHole?.toFixed(1)} />

@@ -210,6 +210,7 @@ try {
   };
   await changeSaved(10);
   assert.match(await page.locator('.suggestion').innerText(), /^Example Long/);
+  await shot('7e-suggestion');
   await changeSaved(34);
   assert.match(await conditions.innerText(), /^34 mph, too strong for a club suggestion/);
   assert.equal(await page.locator('.suggestion').count(), 0);

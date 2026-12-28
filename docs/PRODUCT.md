@@ -16,6 +16,7 @@ When two ideas conflict, the higher one wins.
 2. **Easy on the course beats everything else a feature could offer.** Judge each in-round screen by whether it reads at a glance in bright sun and works one-handed. <!-- verify: one-handed -->
 3. **Fewer taps beats more detail.** Logging a shot or score must be quick. Ask for optional detail after the round.
 4. **No clutter in a round.** History, statistics, settings and long analysis stay off the in-round screens.
+   Outside a round the opposite holds: the menus can be full of detail, as long as each page leads with what matters most.
 5. **Claude is the center, not an add-on.** Claude can use rounds, shots and club data to answer, so new features should make their data available to it.
 6. **Works without signal.** Playing a round never depends on a connection.
 7. **Advice comes from Daniel's own game.** Base club suggestions and analysis on his recorded shots. When there are too few, say so.

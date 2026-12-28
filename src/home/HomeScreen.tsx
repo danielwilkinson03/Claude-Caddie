@@ -29,6 +29,7 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
   const lastFive = useMemo(() => overview(comparableRounds(rounds).slice(0, 5)).averageToParPer18Holes, [rounds]);
   const { best18 } = useMemo(() => overview(rounds), [rounds]);
   const last = finished[0];
+  const setUp = <SetUp onOpenTab={onOpenTab} onSettings={onSettings} />;
 
   return (
     <TabScreen
@@ -46,7 +47,7 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
             <p>{active.courseName}</p>
             <h2>
               Hole {active.currentHole}
-              {totals(active).holesScored > 0 && <span>{toPar(totals(active).toPar)}</span>}
+              {totals(active).holesScored > 0 && ` · ${toPar(totals(active).toPar)}`}
             </h2>
             <button className="btn" onClick={() => onResume(active.id)}>
               Resume round
@@ -62,10 +63,10 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
         )}
       </section>
 
-      <SetUp onOpenTab={onOpenTab} onSettings={onSettings} />
+      {!last && setUp}
 
       {last && (
-        <button className="tiles as-button" aria-label="See your stats" onClick={() => onOpenTab('stats')}>
+        <button className="tiles small as-button" aria-label="See your stats" onClick={() => onOpenTab('stats')}>
           <Tile label="Handicap est." value={index === null ? null : formatIndex(index)} />
           <Tile label="Last 5 avg" value={lastFive === null ? null : signed(lastFive)} />
           <Tile label="Best 18" value={best18} />
@@ -87,6 +88,7 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
           <RoundRow round={last} onOpen={() => onOpenRound(last.id)} />
         </section>
       )}
+      {last && setUp}
     </TabScreen>
   );
 }
