@@ -1,18 +1,21 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { startSync } from './claude';
 import { store } from './storage/store';
 import './styles.css';
 
 const root = createRoot(document.getElementById('root')!);
 
 store.open().then(
-  () =>
+  () => {
     root.render(
       <StrictMode>
         <App />
       </StrictMode>,
-    ),
+    );
+    void startSync();
+  },
   (error: unknown) =>
     // Stop here rather than start empty: carrying on could overwrite rounds that are still on the phone.
     root.render(

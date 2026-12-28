@@ -1,14 +1,14 @@
-import Anthropic, { type ClientOptions } from '@anthropic-ai/sdk'
-import { SYSTEM_PROMPT } from './prompt'
-import { costOf } from './spending'
-import { TOOLS, runTool, type GameData } from './tools'
+import Anthropic, { type ClientOptions } from '@anthropic-ai/sdk';
+import { SYSTEM_PROMPT } from './prompt';
+import { costOf } from './spending';
+import { TOOLS, runTool, type GameData } from './tools';
 
-type MessageParam = Anthropic.Beta.BetaMessageParam
+type MessageParam = Anthropic.Beta.BetaMessageParam;
 
-export const MODEL = 'claude-opus-5-6'
-const MAX_LOOKUPS = 8
+export const MODEL = 'claude-opus-5-6';
+const MAX_LOOKUPS = 8;
 
-export type ProblemKind = 'offline' | 'key' | 'credit' | 'limit' | 'busy' | 'refused' | 'cut-off' | 'stopped' | 'other'
+export type ProblemKind = 'offline' | 'key' | 'credit' | 'limit' | 'busy' | 'refused' | 'cut-off' | 'stopped' | 'other';
 
 const PROBLEM_TEXT: Record<ProblemKind, string> = {
   offline: "Couldn't reach Claude. Check your signal and try again.",
@@ -20,33 +20,33 @@ const PROBLEM_TEXT: Record<ProblemKind, string> = {
   'cut-off': 'The answer was cut short. Try a narrower question.',
   stopped: 'Stopped.',
   other: 'Something went wrong talking to Claude. Try again.',
-}
+};
 
 export class ClaudeProblem extends Error {
-  readonly kind: ProblemKind
+  readonly kind: ProblemKind;
   constructor(kind: ProblemKind) {
-    super(PROBLEM_TEXT[kind])
-    this.kind = kind
+    super(PROBLEM_TEXT[kind]);
+    this.kind = kind;
   }
 }
 
 export function toProblem(error: unknown): ClaudeProblem {
-  if (error instanceof ClaudeProblem) return error
-  if (error instanceof Anthropic.APIUserAbortError) return new ClaudeProblem('stopped')
-  if (error instanceof Anthropic.APIConnectionError) return new ClaudeProblem('offline')
+  if (error instanceof ClaudeProblem) return error;
+  if (error instanceof Anthropic.APIUserAbortError) return new ClaudeProblem('stopped');
+  if (error instanceof Anthropic.APIConnectionError) return new ClaudeProblem('offline');
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
-    return new ClaudeProblem('key')
+    return new ClaudeProblem('key');
   }
   if (error instanceof Anthropic.APIError) {
     // The API has no separate error class for an empty balance, only this wording.
-    if (error.status === 402 || /credit balance/i.test(error.message)) return new ClaudeProblem('credit')
-    if (error.status === 429 || error.status === 529 || (error.status ?? 0) >= 500) return new ClaudeProblem('busy')
+    if (error.status === 402 || /credit balance/i.test(error.message)) return new ClaudeProblem('credit');
+    if (error.status === 429 || error.status === 529 || (error.status ?? 0) >= 500) return new ClaudeProblem('busy');
     // An error sent part-way through a stream has no status.
-    if (error.status === undefined) return new ClaudeProblem('busy')
-    return new ClaudeProblem('other')
+    if (error.status === undefined) return new ClaudeProblem('busy');
+    return new ClaudeProblem('other');
   }
   // Losing signal part-way through an answer surfaces as a plain fetch or stream error.
-  return new ClaudeProblem('offline')
+  return new ClaudeProblem('offline');
 }
 
 export function createClient(apiKey: string, options: ClientOptions = {}): Anthropic {
@@ -60,31 +60,31 @@ export function createClient(apiKey: string, options: ClientOptions = {}): Anthr
     ...options,
     // Allowed because the key is Daniel's own, typed on his phone, and used only there.
     dangerouslyAllowBrowser: true,
-  })
+  });
 }
 
 /** Free: looks the model up without generating anything. */
 export async function checkKey(client: Anthropic): Promise<void> {
   try {
-    await client.models.retrieve(MODEL)
+    await client.models.retrieve(MODEL);
   } catch (error) {
-    throw toProblem(error)
+    throw toProblem(error);
   }
 }
 
 export interface AskOptions {
-  client: Anthropic
+  client: Anthropic;
   /** The conversation, ending with the new question. */
-  messages: MessageParam[]
-  data: GameData
+  messages: MessageParam[];
+  data: GameData;
   /** Mid-round questions trade some depth for a faster answer. */
-  quick: boolean
-  signal: AbortSignal
+  quick: boolean;
+  signal: AbortSignal;
   /** Called before every paid request. */
-  canSpend: () => boolean
-  onSpend: (dollars: number) => void
+  canSpend: () => boolean;
+  onSpend: (dollars: number) => void;
   /** All answer text so far, and the conversation it should be checked against. */
-  onText: (text: string, messages: MessageParam[]) => void
+  onText: (text: string, messages: MessageParam[]) => void;
 }
 
 /**
@@ -93,13 +93,13 @@ export interface AskOptions {
  * caller keeps its original conversation, so a half-finished turn is never saved.
  */
 export async function ask(options: AskOptions): Promise<MessageParam[]> {
-  const { client, data, quick, signal, canSpend, onSpend, onText } = options
-  const messages = [...options.messages]
-  let earlierText = ''
+  const { client, data, quick, signal, canSpend, onSpend, onText } = options;
+  const messages = [...options.messages];
+  let earlierText = '';
 
   for (let turn = 0; turn < MAX_LOOKUPS; turn++) {
-    if (signal.aborted) throw new ClaudeProblem('stopped')
-    if (!canSpend()) throw new ClaudeProblem('limit')
+    if (signal.aborted) throw new ClaudeProblem('stopped');
+    if (!canSpend()) throw new ClaudeProblem('limit');
 
     const stream = client.beta.messages.stream(
       {
@@ -117,35 +117,35 @@ export async function ask(options: AskOptions): Promise<MessageParam[]> {
         betas: ['thinking-binding-controls-2026-08-01', 'server-side-fallback-2026-07-01'],
       },
       { signal },
-    )
+    );
 
-    let text = ''
-    let usage: Anthropic.Beta.BetaUsage | null = null
+    let text = '';
+    let usage: Anthropic.Beta.BetaUsage | null = null;
     stream.on('streamEvent', (_event, soFar) => {
-      usage = soFar.usage
-    })
+      usage = soFar.usage;
+    });
     stream.on('text', (delta) => {
-      text += delta
-      onText(earlierText + text, messages)
-    })
+      text += delta;
+      onText(earlierText + text, messages);
+    });
 
-    let reply: Anthropic.Beta.BetaMessage
+    let reply: Anthropic.Beta.BetaMessage;
     try {
-      reply = await stream.finalMessage()
+      reply = await stream.finalMessage();
     } catch (error) {
-      throw toProblem(error)
+      throw toProblem(error);
     } finally {
       // An interrupted answer is still billed for what was produced.
-      if (usage) onSpend(costOf(usage))
+      if (usage) onSpend(costOf(usage));
     }
 
-    if (reply.stop_reason === 'refusal') throw new ClaudeProblem('refused')
-    if (reply.stop_reason === 'max_tokens') throw new ClaudeProblem('cut-off')
-    messages.push({ role: 'assistant', content: reply.content })
+    if (reply.stop_reason === 'refusal') throw new ClaudeProblem('refused');
+    if (reply.stop_reason === 'max_tokens') throw new ClaudeProblem('cut-off');
+    messages.push({ role: 'assistant', content: reply.content });
 
     if (reply.stop_reason !== 'tool_use') {
-      if (!(earlierText + text).trim()) throw new ClaudeProblem('other')
-      return messages
+      if (!(earlierText + text).trim()) throw new ClaudeProblem('other');
+      return messages;
     }
 
     messages.push({
@@ -153,11 +153,11 @@ export async function ask(options: AskOptions): Promise<MessageParam[]> {
       content: reply.content
         .filter((block) => block.type === 'tool_use')
         .map((block) => {
-          const result = runTool(block.name, block.input, data)
-          return { type: 'tool_result', tool_use_id: block.id, content: result.content, is_error: result.isError }
+          const result = runTool(block.name, block.input, data);
+          return { type: 'tool_result', tool_use_id: block.id, content: result.content, is_error: result.isError };
         }),
-    })
-    if (text.trim()) earlierText += text + '\n\n'
+    });
+    if (text.trim()) earlierText += text + '\n\n';
   }
-  throw new ClaudeProblem('other')
+  throw new ClaudeProblem('other');
 }

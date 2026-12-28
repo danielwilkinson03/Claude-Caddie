@@ -12,6 +12,8 @@
     "screens": "npm run build && node scripts/screens.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@aparajita/capacitor-secure-storage": "^8.0.1",
     "@capacitor/android": "^9.2.1",
     "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^9.2.1",

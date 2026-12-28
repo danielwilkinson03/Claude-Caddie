@@ -4,50 +4,50 @@
 
 export interface KnownDistances {
   /** Distances the app calculated, in yards. */
-  yards: Set<number>
+  yards: Set<number>;
   /** Numbers Daniel typed himself, in whatever unit he meant. */
-  typed: Set<number>
+  typed: Set<number>;
 }
 
-export const LEFT_OUT = '[distance left out]'
+export const LEFT_OUT = '[distance left out]';
 
-const NUMBER = String.raw`\d[\d,]*(?:\.\d+)?`
-const ONES = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen'
-const TENS = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety'
-const WORD = `(?:${ONES}|${TENS}|hundred)`
-const WORDS = String.raw`\b(?:a )?${WORD}(?:(?:[\s-]+|\s+and\s+)${WORD})*`
-const JOIN = String.raw`[\s*_]*(?:-|–|—|/|to|and|or)[\s*_]*`
-const RANGE = `${NUMBER}(?:${JOIN}${NUMBER})*`
-const YARDS = 'yards?|yardage|yds?|y'
-const OTHER_UNITS = 'met(?:er|re)s?|m|feet|foot|ft'
-const PLACE = String.raw`(?:out\b|(?:in )?to (?:the |a )?(?:green|pin|flag|front|back|cent(?:er|re)|middle|hole|bunker|water|hazard)\b)`
+const NUMBER = String.raw`\d[\d,]*(?:\.\d+)?`;
+const ONES =
+  'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen';
+const TENS = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety';
+const WORD = `(?:${ONES}|${TENS}|hundred)`;
+const WORDS = String.raw`\b(?:a )?${WORD}(?:(?:[\s-]+|\s+and\s+)${WORD})*`;
+const JOIN = String.raw`[\s*_]*(?:-|–|—|/|to|and|or)[\s*_]*`;
+const RANGE = `${NUMBER}(?:${JOIN}${NUMBER})*`;
+const YARDS = 'yards?|yardage|yds?|y';
+const OTHER_UNITS = 'met(?:er|re)s?|m|feet|foot|ft';
+const PLACE = String.raw`(?:out\b|(?:in )?to (?:the |a )?(?:green|pin|flag|front|back|cent(?:er|re)|middle|hole|bunker|water|hazard)\b)`;
 
-const WITH_UNIT = new RegExp(String.raw`(?<![\d.])(${RANGE}|${WORDS})[\s*_-]*(${YARDS}|${OTHER_UNITS})\b`, 'gi')
-const TO_PLACE = new RegExp(String.raw`(?<![\d.])(${RANGE})(?=[\s*_]+${PLACE})`, 'gi')
+const WITH_UNIT = new RegExp(String.raw`(?<![\d.])(${RANGE}|${WORDS})[\s*_-]*(${YARDS}|${OTHER_UNITS})\b`, 'gi');
+const TO_PLACE = new RegExp(String.raw`(?<![\d.])(${RANGE})(?=[\s*_]+${PLACE})`, 'gi');
 const AFTER_VERB = new RegExp(
   String.raw`(\b(?:carry|carries|carrying|goes|go|plays|playing|hits? it|flies|yardage of|distance of)\b[\s*_]*(?:(?:about|around|roughly|like|is|of)[\s*_]*)?)(${RANGE})(?![\d%])`,
   'gi',
-)
+);
 /** Numbers smaller than this without a unit are far more likely strokes or holes than yards. */
-const SMALLEST_BARE_DISTANCE = 30
+const SMALLEST_BARE_DISTANCE = 30;
 
-const numbersIn = (text: string) =>
-  (text.match(new RegExp(NUMBER, 'g')) ?? []).map((n) => Number(n.replace(/,/g, '')))
+const numbersIn = (text: string) => (text.match(new RegExp(NUMBER, 'g')) ?? []).map((n) => Number(n.replace(/,/g, '')));
 
 export function removeUnknownDistances(text: string, known: KnownDistances): string {
-  const ok = (value: number, inYards: boolean) => known.typed.has(value) || (inYards && known.yards.has(value))
+  const ok = (value: number, inYards: boolean) => known.typed.has(value) || (inYards && known.yards.has(value));
   const bare = (range: string) => {
-    const values = numbersIn(range)
-    return values.every((n) => n < SMALLEST_BARE_DISTANCE || ok(n, true)) ? range : LEFT_OUT
-  }
+    const values = numbersIn(range);
+    return values.every((n) => n < SMALLEST_BARE_DISTANCE || ok(n, true)) ? range : LEFT_OUT;
+  };
   return text
     .replace(WITH_UNIT, (match, amount: string, unit: string) => {
-      const values = numbersIn(amount)
-      const inYards = new RegExp(`^(?:${YARDS})$`, 'i').test(unit)
-      return values.length > 0 && values.every((n) => ok(n, inYards)) ? match : LEFT_OUT
+      const values = numbersIn(amount);
+      const inYards = new RegExp(`^(?:${YARDS})$`, 'i').test(unit);
+      return values.length > 0 && values.every((n) => ok(n, inYards)) ? match : LEFT_OUT;
     })
     .replace(TO_PLACE, (range: string) => bare(range))
-    .replace(AFTER_VERB, (_match, verb: string, range: string) => verb + bare(range))
+    .replace(AFTER_VERB, (_match, verb: string, range: string) => verb + bare(range));
 }
 
 /**
@@ -55,23 +55,23 @@ export function removeUnknownDistances(text: string, known: KnownDistances): str
  * ("150" then " yards"), so it is held back until enough text follows to judge it.
  */
 export function holdBackUnfinishedNumber(text: string): string {
-  const candidates = [...text.matchAll(new RegExp(`${RANGE}|${WORDS}`, 'gi'))]
-  const last = candidates.at(-1)
-  if (!last) return text
-  return text.length - (last.index + last[0].length) < 20 ? text.slice(0, last.index) : text
+  const candidates = [...text.matchAll(new RegExp(`${RANGE}|${WORDS}`, 'gi'))];
+  const last = candidates.at(-1);
+  if (!last) return text;
+  return text.length - (last.index + last[0].length) < 20 ? text.slice(0, last.index) : text;
 }
 
 /** Collects every number stored under a "...Yards" key. */
 export function collectYards(value: unknown, into: Set<number>, underYards = false): void {
   if (typeof value === 'number') {
-    if (underYards) into.add(value)
+    if (underYards) into.add(value);
   } else if (Array.isArray(value)) {
-    value.forEach((item) => collectYards(item, into, underYards))
+    value.forEach((item) => collectYards(item, into, underYards));
   } else if (value !== null && typeof value === 'object') {
-    for (const [key, item] of Object.entries(value)) collectYards(item, into, underYards || /yards/i.test(key))
+    for (const [key, item] of Object.entries(value)) collectYards(item, into, underYards || /yards/i.test(key));
   }
 }
 
 export function collectTyped(text: string, into: Set<number>): void {
-  numbersIn(text).forEach((n) => into.add(n))
+  numbersIn(text).forEach((n) => into.add(n));
 }

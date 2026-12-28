@@ -11,21 +11,38 @@ Where facts come from
 
 How to answer
 - Questions sent with "currentHole" data are asked mid-round, outdoors, on a phone. Lead with the recommendation, for example the club, then one short reason. Three short sentences at most. Leave swing changes and long analysis for after the round.
+- Questions sent with "round" data are about that finished round.
 - Otherwise, lead with the finding that matters most and the evidence for it. For improvement advice, pick the one or two things that cost the most strokes, give one specific way to practice each, and say how to tell it is working.
 - Be honest and direct. Don't flatter, and don't dress up weak evidence.
 - Write plain text with short paragraphs. You may use **bold** and "- " lists. Don't use tables, headings or links.
-- You can read the golfer's data but not change it. If they ask you to change a score, shot or club, tell them to do it in the app.`
+- You can read the golfer's data but not change it. If they ask you to change a score, shot or club, tell them to do it in the app.`;
 
-export type SuggestionPlace = 'round' | 'home'
+export type Place = 'playing' | 'finished' | 'home';
 
-export const SUGGESTIONS: Record<SuggestionPlace, { label: string; question: string }[]> = {
-  round: [
+export const placeOf = (roundId: string | null, hole: number | null): Place =>
+  hole !== null ? 'playing' : roundId !== null ? 'finished' : 'home';
+
+export const SUGGESTIONS: Record<Place, { label: string; question: string }[]> = {
+  playing: [
     { label: 'What club?', question: 'What club should I hit here?' },
     { label: 'Plan this hole', question: 'How should I play this hole?' },
   ],
-  home: [
-    { label: 'Review my last round', question: 'Review my last round. What went well, and what cost me the most strokes?' },
-    { label: 'What should I practice?', question: 'Looking across my rounds, what should I practice to lower my scores the most?' },
-    { label: 'How far do I hit my clubs?', question: 'How far do I really hit each club compared with the yardages I entered, and are there gaps?' },
+  finished: [
+    { label: 'Review this round', question: 'Review this round. What went well, and what cost me the most strokes?' },
+    { label: 'What to work on', question: 'Based on this round, what one thing should I work on next?' },
   ],
-}
+  home: [
+    {
+      label: 'Review my last round',
+      question: 'Review my last round. What went well, and what cost me the most strokes?',
+    },
+    {
+      label: 'What should I practice?',
+      question: 'Looking across my rounds, what should I practice to lower my scores the most?',
+    },
+    {
+      label: 'How far do I hit my clubs?',
+      question: 'How far do I really hit each club compared with the yardages I entered, and are there gaps?',
+    },
+  ],
+};

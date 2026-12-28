@@ -5,3 +5,4 @@ screens/
 *.keystore
 *.jks
 .env*
+.wrangler/

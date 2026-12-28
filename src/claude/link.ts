@@ -1,0 +1,212 @@
+import { useSyncExternalStore } from 'react';
+import { store } from '../storage/store';
+import type { Club, Round } from '../types';
+import { clubStats, currentHole, gameStats, roundDetail } from './gameData';
+import { forgetSecret, readSecret, saveSecret } from './keyVault';
+
+/**
+ * Keeps the private service (server/) that the Claude app reads from up to date. Only finished summaries are sent,
+ * never GPS positions. Nothing on the course waits for this: without signal it simply catches up later.
+ */
+
+interface Link {
+  url: string;
+  secret: string;
+  /** False when the service's reply was lost, so it may or may not know this phone yet. */
+  claimed: boolean;
+}
+
+export class LinkProblem extends Error {}
+
+const TIMEOUT_MS = 15_000;
+const SENT = 'claude-link-sent';
+
+/** Turns whatever was pasted into the service's https address, or null. */
+export function cleanAddress(typed: string): string | null {
+  const text = typed.trim();
+  try {
+    const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    return (url.protocol === 'https:' && url.hostname.includes('.')) || local ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+async function call(link: Link, method: string, path: string, body?: object): Promise<Record<string, unknown>> {
+  let response: Response;
+  try {
+    response = await fetch(link.url + path, {
+      method,
+      headers: { Authorization: `Bearer ${link.secret}`, ...(body && { 'Content-Type': 'application/json' }) },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new LinkProblem("Couldn't reach your Claude service. Check your signal and try again.");
+  }
+  if (response.ok) {
+    try {
+      return (await response.json()) as Record<string, unknown>;
+    } catch {
+      throw new LinkProblem("That address isn't a Claude Caddie service. Check it and try again.");
+    }
+  }
+  if (response.status === 409)
+    throw new LinkProblem(
+      'That service is already connected to another copy of the app. See "Starting over" in the setup guide.',
+    );
+  if (response.status === 401)
+    throw new LinkProblem('Your Claude service no longer knows this phone. Disconnect, then connect again.');
+  if (response.status === 404)
+    throw new LinkProblem("That address isn't a Claude Caddie service. Check it and try again.");
+  throw new LinkProblem('Your Claude service had a problem. Try again in a few minutes.');
+}
+
+/** Every summary Claude can read, by name. The names are part of the service's interface (server/src/phone.ts). */
+export function buildDocs(rounds: Round[], clubs: Club[], distances: unknown = null): Record<string, string> {
+  const docs: Record<string, unknown> = { stats: gameStats(rounds), clubs: clubStats(clubs, rounds) };
+  for (const round of rounds) docs[`round:${round.id}`] = roundDetail(round, clubs);
+  const playing = rounds.find((r) => r.finishedAt === null);
+  if (playing) docs.now = { ...currentHole(playing, playing.currentHole, clubs, rounds), distancesFromHere: distances };
+  return Object.fromEntries(Object.entries(docs).map(([name, value]) => [name, JSON.stringify(value)]));
+}
+
+async function fingerprint(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return btoa(String.fromCharCode(...new Uint8Array(digest)));
+}
+
+/** What the service already has. Only saves data use, so losing it just means sending everything again. */
+function readSent(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(SENT) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+export async function sendChanges(link: Link, docs: Record<string, string>): Promise<void> {
+  const sent = readSent();
+  const now: Record<string, string> = {};
+  const changed: Record<string, string> = {};
+  for (const [name, json] of Object.entries(docs)) {
+    now[name] = await fingerprint(json);
+    if (now[name] !== sent[name]) changed[name] = json;
+  }
+  const removed = Object.keys(sent).some((name) => !(name in docs));
+  if (!removed && !Object.keys(changed).length) return;
+  await call(link, 'PUT', '/phone/data', { changed, names: Object.keys(docs) });
+  localStorage.setItem(SENT, JSON.stringify(now));
+}
+
+export interface LinkState {
+  /** Null until the phone has been checked. */
+  connected: boolean | null;
+  address: string | null;
+  sending: boolean;
+  problem: string | null;
+}
+
+let link: Link | null = null;
+let state: LinkState = { connected: null, address: null, sending: false, problem: null };
+const listeners = new Set<() => void>();
+const set = (change: Partial<LinkState>) => {
+  state = { ...state, ...change };
+  listeners.forEach((l) => l());
+};
+export const useLink = () =>
+  useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => state,
+  );
+
+async function readLink(): Promise<Link | null> {
+  const saved = await readSecret('claude-link');
+  return saved ? (JSON.parse(saved) as Link) : null;
+}
+
+export async function openLink(): Promise<void> {
+  const saved = await readLink().catch(() => null);
+  link = saved?.claimed ? saved : null;
+  set({ connected: link !== null, address: link?.url ?? null });
+}
+
+const newSecret = () =>
+  [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+export async function connect(address: string): Promise<void> {
+  const url = cleanAddress(address);
+  if (!url) throw new LinkProblem('Paste the whole address, ending in "workers.dev".');
+  // Trying again reuses the secret, in case the service accepted it but the reply was lost.
+  const earlier = await readLink().catch(() => null);
+  const next: Link = { url, secret: earlier?.url === url ? earlier.secret : newSecret(), claimed: false };
+  await saveSecret('claude-link', JSON.stringify(next));
+  await call(next, 'POST', '/phone/claim');
+  link = { ...next, claimed: true };
+  await saveSecret('claude-link', JSON.stringify(link));
+  localStorage.removeItem(SENT);
+  set({ connected: true, address: url, problem: null });
+  void syncNow();
+}
+
+/** Deletes everything from the service and signs Claude out of it. The golf data on the phone is untouched. */
+export async function disconnect(): Promise<void> {
+  if (link) await call(link, 'DELETE', '/phone');
+  await forgetSecret('claude-link');
+  localStorage.removeItem(SENT);
+  link = null;
+  set({ connected: false, address: null, problem: null });
+}
+
+export async function getCode(): Promise<string> {
+  if (!link) throw new LinkProblem('Connect this phone first.');
+  const { code } = await call(link, 'POST', '/phone/code');
+  return String(code);
+}
+
+let distances: unknown = null;
+let last: Promise<unknown> = Promise.resolve();
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function syncSoon(ms: number) {
+  clearTimeout(timer);
+  timer = setTimeout(() => void syncNow(), ms);
+}
+
+/** Sends whatever changed. Returns false, and tries again later, if it couldn't. */
+export function syncNow(distancesFromHere: unknown = distances): Promise<boolean> {
+  distances = distancesFromHere;
+  clearTimeout(timer);
+  const run = last.then(async () => {
+    if (!link) return false;
+    set({ sending: true });
+    try {
+      await sendChanges(link, buildDocs(store.list('rounds'), store.list('clubs'), distances));
+      set({ sending: false, problem: null });
+      return true;
+    } catch (error) {
+      set({ sending: false, problem: error instanceof Error ? error.message : String(error) });
+      syncSoon(60_000);
+      return false;
+    }
+  });
+  last = run;
+  return run;
+}
+
+/** Starts keeping the service up to date. Call once, after the store is open. */
+export async function startSync(): Promise<void> {
+  await openLink();
+  store.subscribe(() => {
+    // Distances were measured before this change, so they may no longer be from where he stands.
+    distances = null;
+    if (link) syncSoon(3000);
+  });
+  window.addEventListener('online', () => void syncNow());
+  document.addEventListener('visibilitychange', () => void syncNow());
+  void syncNow();
+}
