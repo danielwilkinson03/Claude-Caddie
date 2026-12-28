@@ -9,7 +9,8 @@
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
     "android:sync": "npm run build && cap sync android",
-    "screens": "npm run build && node scripts/screens.mjs"
+    "check:course": "node scripts/course-check.mjs",
+    "screens": "npm run build && node scripts/screens.mjs && npm run check:course"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",

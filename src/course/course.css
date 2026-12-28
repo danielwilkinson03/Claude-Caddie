@@ -1,0 +1,48 @@
+.hm { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.hm-green { display: flex; align-items: flex-end; justify-content: space-between; text-align: center; padding: 0 6px; }
+.hm-green > span { flex: 1; }
+.hm-green .hm-center { flex: 1.5; }
+.hm-green small { display: block; font-size: 16px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.hm-green b { display: block; font-size: 38px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.hm-green .hm-center b { font-size: 72px; line-height: 0.95; }
+.hm-green.rough { background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px; }
+.hm-green.rough small { color: inherit; }
+.hm-status { background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px; padding: 10px 14px; font-weight: 600; }
+.hm-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
+.hm-picture { flex: 1; min-width: 0; min-height: 120px; position: relative; overflow: hidden; border-radius: 14px; background: #7fae6b; }
+.hm-picture svg { display: block; position: absolute; inset: 0; touch-action: manipulation; }
+.hm-credit { position: absolute; left: 6px; bottom: 3px; font-size: 11px; color: #0b0f0a; background: rgb(255 255 255 / 0.7); border-radius: 4px; padding: 0 4px; pointer-events: none; }
+.hm-fairway path { fill: #a9d68f; }
+.hm-tee path { fill: #cfeabf; stroke: #3c6b2c; }
+.hm-green path { fill: #e6ffd6; stroke: #0a5c2b; stroke-width: 2; }
+.hm-bunker path { fill: #ffe9a8; stroke: #6b4e00; stroke-width: 1.5; }
+.hm-water path { fill: #2f8fdc; stroke: #0b4f8a; stroke-width: 1.5; }
+.hm-picture path.open { fill: none; }
+.hm-water path.open { stroke: #1a74c0; stroke-width: 5; }
+.hm-line { fill: none; stroke: #0b0f0a; stroke-width: 2.5; stroke-dasharray: 8 6; }
+.hm-pin { fill: #d11212; stroke: #fff; stroke-width: 2; }
+.hm-shot path { stroke: #fff; stroke-width: 3.5; }
+.hm-shot circle { fill: #fff; stroke: #0b0f0a; stroke-width: 2; }
+.hm-me circle { fill: #0b4fd6; stroke: #fff; stroke-width: 3; }
+.hm-me .blur { fill: rgb(11 79 214 / 0.22); stroke: none; }
+.hm-badge circle { fill: #6b4e00; stroke: #fff; stroke-width: 2; }
+.hm-badge.water circle { fill: #0b4f8a; }
+.hm-badge text { fill: #fff; font-size: 14px; font-weight: 800; text-anchor: middle; }
+.hm-aim circle { fill: rgb(255 255 255 / 0.35); stroke: #0b0f0a; stroke-width: 3; }
+.hm-aim .dot { fill: #0b0f0a; stroke: none; }
+.hm-aim text { font-size: 28px; font-weight: 800; text-anchor: middle; fill: #0b0f0a; stroke: #fff; stroke-width: 5; paint-order: stroke; }
+.hm-aim .rest { font-size: 17px; }
+.hm-hazards { list-style: none; margin: 0; padding: 0; width: 118px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.hm-hazards li { border-radius: 10px; padding: 4px 8px; line-height: 1.1; background: #fff3cf; color: #2c2000; border-left: 6px solid #6b4e00; }
+.hm-hazards li.water { background: #d9ecfb; color: #06294a; border-left-color: #0b4f8a; }
+.hm-hazards small { display: block; font-size: 14px; font-weight: 700; }
+.hm-hazards i { font-style: normal; margin-right: 5px; }
+.hm-hazards i::after { content: '.'; }
+.hm-hazards b { display: block; font-size: 28px; font-weight: 800; line-height: 1; }
+.hm-hazards span { display: block; font-size: 17px; font-weight: 700; white-space: nowrap; }
+
+.cp { display: flex; flex-direction: column; gap: 10px; }
+.cp > .btn, .cp-play { width: 100%; }
+.cp .cp-go { flex: none; }
+.cp-warning { font-size: 16px; padding: 6px 4px 0; }
+.cp-credit { font-size: 14px; }

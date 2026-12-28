@@ -1,0 +1,179 @@
+import { useRef, useState } from 'react';
+import { useGps } from '../gps/gps';
+import { useList } from '../storage/store';
+import type { CourseSummary } from '../types';
+import './course.css';
+import { CourseError, downloadCourse, findByName, findNearby } from './download';
+import type { FoundCourse, SavedCourse } from './download';
+import type { Course } from './osm';
+import { coursesIn, propertyId, saveCourse, summarise, useSavedCourses } from './saved';
+
+type Work = { doing: string } | { failed: string } | null;
+
+export function CoursePicker({ onPick }: { onPick: (course: CourseSummary) => void }) {
+  const saved = useSavedCourses();
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<FoundCourse[] | null>(null);
+  const [work, setWork] = useState<Work>(null);
+  const busy = !!work && 'doing' in work;
+
+  const running = useRef(false);
+  const [jobs, setJobs] = useState(0);
+  const rounds = useList('rounds');
+
+  const run = async (doing: string, job: () => Promise<void>) => {
+    if (running.current) return;
+    running.current = true;
+    // Starting anything else also stops a wait for GPS.
+    setJobs((n) => n + 1);
+    setWork({ doing });
+    try {
+      await job();
+      setWork(null);
+    } catch (error) {
+      setWork({ failed: error instanceof CourseError ? error.message : "That didn't work. Nothing on your phone changed. Try again." });
+    } finally {
+      running.current = false;
+    }
+  };
+  const search = () =>
+    run('Searching…', async () => {
+      setFound(await findByName(text.trim()));
+    });
+  const download = (course: FoundCourse) =>
+    run(`Downloading ${course.name}…`, async () => {
+      // New map data can split a property up differently, which would take the map away mid-round.
+      if (rounds.some((r) => r.finishedAt === null && r.courseId && propertyId(r.courseId) === course.id))
+        throw new CourseError('You have a round going on this course. Finish it first, then update the map.');
+      await saveCourse(await downloadCourse(course, Date.now()));
+      setFound(null);
+      setText('');
+    });
+  const have = new Set(saved.map((s) => s.id));
+  const recent = [...saved].sort((a, b) => b.downloadedAt - a.downloadedAt);
+
+  return (
+    <section className="cp">
+      {recent.length > 0 && <h2>Downloaded courses</h2>}
+      {recent.map((s) => (
+        <SavedItem key={s.id} saved={s} onPick={onPick} />
+      ))}
+
+      <h2>{recent.length ? 'Get another course' : 'Get a course map'}</h2>
+      <p className="muted">Do this once on Wi-Fi or signal. After that the map and distances work without it.</p>
+      <NearMe
+        key={jobs}
+        busy={busy}
+        onFind={(at) =>
+          run('Looking for courses near you…', async () => {
+            setFound(await findNearby(at));
+          })
+        }
+      />
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (text.trim() && !busy) void search();
+        }}
+      >
+        <input
+          type="search"
+          enterKeyHint="search"
+          placeholder="Or type a course name"
+          aria-label="Course name"
+          maxLength={80}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button className="btn cp-go" disabled={busy || !text.trim()}>
+          Search
+        </button>
+      </form>
+      {work && (
+        <p className={'failed' in work ? 'notice' : 'muted'} role="status">
+          {'failed' in work ? work.failed : work.doing}
+        </p>
+      )}
+      {found && !found.length && !busy && <p className="notice">No courses found. Try the name and the town.</p>}
+      {found && found.length > 0 && (
+        <ul className="list">
+          {found.slice(0, 15).map((c) => (
+            <li key={c.id}>
+              <button className="btn item" disabled={busy} onClick={() => void download(c)}>
+                <span className="grow">
+                  {c.name}
+                  <small>
+                    {[c.awayM !== null && `about ${Math.max(1, Math.round(c.awayM / 1609.344))} mi away`, c.place].filter(Boolean).join(' · ')}
+                  </small>
+                </span>
+                <span>{have.has(c.id) ? 'Update' : 'Download'}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted cp-credit">Course maps © OpenStreetMap contributors (openstreetmap.org/copyright)</p>
+    </section>
+  );
+}
+
+function SavedItem({ saved, onPick }: { saved: SavedCourse; onPick: (course: CourseSummary) => void }) {
+  return (
+    <>
+      {coursesIn(saved).map((c: Course) => (
+        <div key={c.id}>
+          <button className="btn item cp-play" onClick={() => onPick(summarise(c))}>
+            <span className="grow">
+              {c.name}
+              <small>
+                {c.holes.length} holes · par {c.holes.reduce((s, h) => s + h.par, 0)}
+              </small>
+            </span>
+            <span>Play</span>
+          </button>
+          {c.warnings.map((w) => (
+            <p key={w} className="cp-warning">
+              {w}
+            </p>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** GPS only runs after this is tapped. */
+function NearMe({ busy, onFind }: { busy: boolean; onFind: (at: { lat: number; lon: number }) => void }) {
+  const [asked, setAsked] = useState(false);
+  if (!asked)
+    return (
+      <button className="btn primary" disabled={busy} onClick={() => setAsked(true)}>
+        Courses near me
+      </button>
+    );
+  return (
+    <Locate
+      onFix={(at) => {
+        setAsked(false);
+        onFind(at);
+      }}
+      onCancel={() => setAsked(false)}
+    />
+  );
+}
+
+function Locate({ onFix, onCancel }: { onFix: (at: { lat: number; lon: number }) => void; onCancel: () => void }) {
+  const { status, fix } = useGps();
+  const [used, setUsed] = useState(false);
+  // Any reading will do to list nearby courses.
+  if (fix && !used) {
+    setUsed(true);
+    queueMicrotask(() => onFix({ lat: fix.lat, lon: fix.lon }));
+  }
+  return (
+    <button className="btn" onClick={onCancel}>
+      {status === 'denied' ? 'Location is off. Type the course name instead.' : status === 'unavailable' ? 'No GPS here. Type the course name instead.' : 'Finding you… tap to stop'}
+    </button>
+  );
+}

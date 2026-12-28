@@ -16,7 +16,7 @@ try {
 
 const ORIGIN = 'https://localhost'; // The address Capacitor uses on the phone.
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const YARD = 0.9144 / 111_195.08;
+const YARD = 0.9144 / 110_574.28; // Degrees of latitude in a yard at the equator.
 mkdirSync('screens', { recursive: true });
 
 const browser = await playwright.chromium.launch();

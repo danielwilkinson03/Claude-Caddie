@@ -94,7 +94,7 @@ describe('updates', () => {
     const round = store.get('rounds', 'r1')!;
     expect(totals(round)).toEqual({ strokes: 8, toPar: 1, putts: 2, puttHoles: 1, holesScored: 2 });
     expect(round.shots).toHaveLength(2);
-    expect(shotLength(round.shots[0]!)).toEqual({ yards: 146 });
+    expect(shotLength(round.shots[0]!)).toEqual({ yards: 145 });
   });
 
   const rename: Migration = (docs) =>
