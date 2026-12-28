@@ -1,0 +1,12 @@
+{
+  // The private service that the Claude app reads golf data from. Runs on Cloudflare's free plan.
+  "name": "claude-caddie",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Required for Claude to identify itself with its published client document.
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  // Sign-in records. No id on purpose: Cloudflare creates the storage on the first deploy.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  "durable_objects": { "bindings": [{ "name": "LOCKER", "class_name": "Locker" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Locker"] }]
+}

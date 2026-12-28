@@ -92,7 +92,9 @@ await page.getByText('Finding GPS').waitFor({ state: 'hidden' });
 await shot('05-hole');
 
 await tap('Ask Claude');
-await see("Claude isn't connected yet.");
+await see("Claude can't see your golf data yet.");
+await see('No connection. Claude needs signal');
+await shot('05b-ask-claude');
 await tap('Back');
 await see('Hole 1');
 

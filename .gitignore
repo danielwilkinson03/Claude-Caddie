@@ -7,3 +7,4 @@ screens/
 *.p12
 *.pfx
 .env*
+.wrangler/

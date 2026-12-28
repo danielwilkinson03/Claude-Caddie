@@ -17,17 +17,20 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 - `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it.
 - `src/clubs/`: the bag, club distances and the club suggestion
 - `src/course/`: course maps, course downloads and distance calculation. `geo.ts` is the maths, `osm.ts` reads OpenStreetMap data, `distances.ts` decides what can honestly be shown. Saved courses are raw map data (`pack.ts`), so better reading needs no migration.
-- `src/claude/`: the Claude connection
+- `src/claude/`: Ask Claude, the phone's side of the Claude connection, and the optional paid chat. `gameData.ts` is everything Claude is told.
+- `server/`: the private service the Claude app reads (Cloudflare Worker, MCP). It has its own `package.json`. Install and test it with `npm ci --prefix server` and `npm test --prefix server`.
 - `src/gps/`: the one GPS watcher. Use `useGps()`, and `isAccurate()` before showing any distance as measured.
 - `src/storage/`: saved data. Use `store` and `useList`. Everything in it goes into backups, so keys never go here.
 - `android/app/src/main/java/`: `DocDatabase`, the SQLite file on the phone, and its bridge to the web code
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
+- `docs/CONNECT_CLAUDE.md`: Daniel's setup steps for the Claude app. The app's Settings link to it. Update it when setup changes.
 
 ## Rules
 ### Distances and advice
 - Never show an estimated or guessed distance as if it were measured. When GPS accuracy is poor or course data is missing, say so on screen.
 - Calculate distances in app code from GPS and course data. Never display a distance that Claude came up with.
+- Any field that holds a distance for Claude has "Yards" in its name. The in-app chat removes every other distance from answers.
 - Cover distance calculations with automated tests.
 
 ### On the course

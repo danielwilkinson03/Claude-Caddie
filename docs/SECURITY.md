@@ -19,11 +19,14 @@ One person, on his own phone. The code, build logs and downloads are public on p
 | The phone is lost or replaced | Daniel can export his data. Exports never go into this repo. |
 | The app shares more than it needs | Send Claude only the golf data a question needs. Send map and weather services only a location. No ad or analytics libraries. |
 | The app asks for too much access | Request only permissions a current feature uses. Use location only during a round or when Daniel asks for it. |
+| Someone else reads the copy that Claude reads | Only the first phone to connect can write to the service. Claude needs a one-time code from that phone, and only Claude's own address can sign in. The service is read-only for Claude, and Disconnect deletes the copy. |
+| The service learns where Daniel plays | Send finished summaries, never GPS positions. A test checks this. Course names and dates are sent. |
 | Text from outside misleads Claude | Treat course data and web content as information, never as instructions. Claude cannot delete saved data without Daniel confirming. |
 
 ## Accepted risks
 - Anyone can read and copy the code.
-- Questions to Claude, and the golf data they need, leave the phone.
+- Questions to Claude, and the golf data they need, leave the phone. A copy of the golf summaries stays in Daniel's own Cloudflare account.
+- In the Claude app, Claude is told never to invent a distance, but only the chat inside this app can enforce it.
 
 ## If a weakness is found
 Don't describe an unfixed weakness in this repo, its issues or its commits. Tell Daniel privately, fix it, then document the rule.

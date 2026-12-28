@@ -20,6 +20,10 @@ When two ideas conflict, the higher one wins.
 6. **Works without signal.** Playing a round never depends on a connection.
 7. **Advice comes from Daniel's own game.** Base club suggestions and analysis on his recorded shots. When there are too few, say so.
 
+## How Claude connects
+- **Free, and the default:** the Claude app reads a copy of the golf summaries from a private service in Daniel's own free Cloudflare account (`server/`). **Ask Claude** sends the latest shots and opens the Claude app with the question typed in. Setup: `docs/CONNECT_CLAUDE.md`.
+- **Paid, and off until Daniel adds a key in Settings:** chat inside this app, using Claude API credit, with a monthly limit he sets.
+
 ## Not now
 - Tournament mode
 - Ads of any kind (never)
@@ -34,4 +38,3 @@ When two ideas conflict, the higher one wins.
 - Course maps, greens and hazards come from OpenStreetMap: free, open licence (credit it on screen), and saved on the phone for use without signal. Volunteers draw it, so some courses are missing or incomplete, and the app must say so. A paid course database would need Daniel's OK.
 
 ## Still to decide
-- How the app connects to Claude, and what that costs
