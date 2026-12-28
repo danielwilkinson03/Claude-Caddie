@@ -26,10 +26,26 @@ const isRound = (v: Fields) =>
   Array.isArray(v.shots) &&
   v.shots.every(isShot);
 
+const isLine = (v: unknown) =>
+  v === undefined || (Array.isArray(v) && v.every((run) => Array.isArray(run) && run.length % 2 === 0 && run.every(isNumber)));
+const isTags = (v: unknown) => v === undefined || (isObject(v) && Object.values(v).every(isText));
+const isMember = (v: unknown) => isObject(v) && isText(v.type) && isNumber(v.ref) && isLine(v.line);
+/** One piece of a saved map (src/course/pack.ts). */
+const isElement = (v: unknown) =>
+  isObject(v) &&
+  isText(v.type) &&
+  isNumber(v.id) &&
+  isTags(v.tags) &&
+  isLine(v.line) &&
+  (v.members === undefined || (Array.isArray(v.members) && v.members.every(isMember)));
+const isCourse = (v: Fields) =>
+  v.format === 1 && isText(v.name) && isNumber(v.downloadedAt) && Array.isArray(v.elements) && v.elements.every(isElement);
+
 /** Whether a saved item from a backup is complete enough for the app to open it. */
 export function isUsable(collection: string, id: string, value: unknown): boolean {
   if (!isObject(value)) return false;
   if (collection === 'clubs') return value.id === id && isClub(value);
   if (collection === 'rounds') return value.id === id && isRound(value);
+  if (collection === 'courses') return value.id === id && isCourse(value);
   return true;
 }
