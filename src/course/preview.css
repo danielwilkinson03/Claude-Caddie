@@ -12,7 +12,7 @@
 .pv-from { text-align: center; font-size: 17px; }
 .pv-tee { fill: #0b4fd6; stroke: #fff; stroke-width: 3; }
 .pv-spot circle { fill: #fff; stroke: #0b0f0a; stroke-width: 3; }
-.pv-spot text { fill: #0b0f0a; font-size: 18px; font-weight: 800; text-anchor: middle; }
+.pv-spot text:not(.pv-leg) { fill: #0b0f0a; font-size: 18px; font-weight: 800; text-anchor: middle; }
 .pv-leg { text-anchor: middle; fill: #0b0f0a; font-size: 24px; font-weight: 800; stroke: #fff; stroke-width: 5; paint-order: stroke; }
 .pv-shots .btn { padding: 4px; font-size: 24px; line-height: 1.1; min-width: 0; }
 .pv-shots .btn small { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

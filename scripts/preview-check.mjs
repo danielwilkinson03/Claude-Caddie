@@ -1,4 +1,4 @@
-// Looks through a made-up course in the preview and plans a hole, in a Pixel 9 Pro sized window with location off and,
+// Looks through a made-up course in the preview and plans a hole, in a Pixel 9 Pro sized window with location off until the round, and
 // once the course is downloaded, every connection blocked. Part of `npm run screens`. Alone: `npm run build && npm run check:preview`.
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
@@ -19,7 +19,7 @@ const out = 'screens/preview';
 mkdirSync(out, { recursive: true });
 const ORIGIN = 'http://localhost:4197/';
 const tools = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
-const { fakeCourse } = await tools.ssrLoadModule('/src/course/fakeCourse.ts');
+const { fakeCourse, fakeSpot } = await tools.ssrLoadModule('/src/course/fakeCourse.ts');
 const server = await preview({ preview: { port: 4197, strictPort: true }, logLevel: 'error' });
 const browser = await playwright.chromium.launch();
 try {
@@ -163,6 +163,32 @@ try {
   await button(/holes · par/).waitFor();
 
   assert.deepEqual(blocked.filter((url) => !url.includes('elevation-tiles')), [], 'the preview must not need a connection');
+
+  // In a round, the plan is on the map until each spot is reached, and holes without one look as before.
+  const stand = async (up, right = 0, accuracy = 4) => {
+    const { lat, lon } = fakeSpot(up, right);
+    await context.setGeolocation({ latitude: lat, longitude: lon, accuracy });
+    await page.waitForTimeout(1200);
+  };
+  await context.grantPermissions(['geolocation']);
+  await stand(50);
+  await button('Home', true).click();
+  await button('Start round').click();
+  await page.getByText('Play', { exact: true }).click();
+  await page.locator('.pv-spot').waitFor();
+  assert.ok(Math.abs(Number(await page.locator('.pv-spot .pv-leg').textContent()) - kept[0]) <= 1, 'yards to the planned spot from where he stands');
+  await shot('10-plan-in-round');
+  await stand(50, 0, 18);
+  assert.equal(await spots(), 1);
+  assert.equal(await page.locator('.pv-spot .pv-leg').count(), 0, 'no yards to the spot from a weak position');
+  await stand(330);
+  assert.equal(await spots(), 0, 'a spot he has passed is gone');
+  await shot('11-plan-passed');
+  await stand(330, 0, 45);
+  assert.equal(await spots(), 0, 'and stays gone when GPS gets too weak');
+  await button('Next hole').click();
+  assert.equal(await spots(), 0, 'nothing on a hole without a plan');
+
   assert.deepEqual(crashes, []);
   console.log(`Preview check passed. Pictures are in ${out}`);
 } catch (error) {

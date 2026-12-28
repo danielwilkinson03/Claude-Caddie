@@ -103,6 +103,26 @@ export function pickedTee(tees: Tee[], saved: LatLon | null): Tee | null {
   return tees[0] ?? null;
 }
 
+/** A spot closer than this is as good as reached. */
+const REACHED_M = 9;
+
+export interface PlannedSpot {
+  at: LatLon;
+  /** Its number in the plan, from 1. */
+  number: number;
+}
+
+/** The planned spots he hasn't reached or passed yet. All of them when it isn't known where he is on the hole. */
+export function spotsAhead(line: LatLon[], me: LatLon | null, spots: LatLon[]): PlannedSpot[] {
+  const all = spots.map((at, i) => ({ at, number: i + 1 }));
+  if (!me) return all;
+  const flat = projectionAt(line[0]!);
+  const xy = line.map(flat.toXY);
+  const mine = progress(flat.toXY(me), xy);
+  // Everything outside a corner is level with it, so a spot level with him may still be ahead and stays.
+  return all.filter(({ at }) => distanceMetres(me, at) > REACHED_M && progress(flat.toXY(at), xy) >= mine);
+}
+
 export interface Leg {
   from: LatLon;
   to: LatLon;
