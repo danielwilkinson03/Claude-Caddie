@@ -131,16 +131,29 @@ interface PictureProps {
   panel: HTMLElement | null;
 }
 
-/** The part of the map under the hole's name and the numbers. Zero where those are hidden. */
-function useCovered(box: RefObject<HTMLDivElement | null>, panel: HTMLElement | null): Covered {
-  const [covered, setCovered] = useState({ top: 0, left: 0 });
+/**
+ * The part of the map under the hole's name and the numbers, which is nothing where those are hidden, and how many of
+ * the hazards there was room to list.
+ */
+function useOverlay(box: RefObject<HTMLDivElement | null>, panel: HTMLElement | null, hazards: number) {
+  const [{ top, left, listed }, setOverlay] = useState({ top: 0, left: 0, listed: hazards });
   useLayoutEffect(() => {
     const picture = box.current!;
     if (!panel) return;
     const read = () => {
-      if (!panel.getClientRects().length) return setCovered({ top: 0, left: 0 });
-      const [a, b] = [picture.getBoundingClientRect(), panel.getBoundingClientRect()];
-      setCovered({ top: b.top - a.top, left: b.width ? b.right - a.left : 0 });
+      if (!panel.getClientRects().length) return setOverlay({ top: 0, left: 0, listed: hazards });
+      const map = picture.getBoundingClientRect();
+      const over = panel.getBoundingClientRect();
+      const list = panel.querySelector('.hm-hazards')?.getBoundingClientRect();
+      // In a short window the numbers are a bar across the top instead of a column.
+      const bar = over.width > map.width / 2 ? panel.querySelector('.hm-green')?.getBoundingClientRect() : undefined;
+      const left = bar ? list?.right : over.width ? over.right : undefined;
+      setOverlay({
+        top: (bar ? bar.bottom : over.top) - map.top,
+        left: left === undefined ? 0 : left - map.left,
+        // Those that don't fit move to a second column, out of sight.
+        listed: list ? [...panel.querySelectorAll('.hm-hazards li')].filter((li) => li.getBoundingClientRect().left < list.right - 1).length : 0,
+      });
     };
     read();
     // The panel fills the height below the hole's name, so it changes size with anything that appears above it.
@@ -148,13 +161,14 @@ function useCovered(box: RefObject<HTMLDivElement | null>, panel: HTMLElement | 
     watch.observe(picture);
     watch.observe(panel);
     return () => watch.disconnect();
-  }, [box, panel]);
-  return useMemo(() => ({ ...covered, right: 0, bottom: covered.top ? DOCK_PX : 0 }), [covered.top, covered.left]);
+  }, [box, panel, hazards]);
+  const covered = useMemo((): Covered => ({ top, left, right: 0, bottom: top ? DOCK_PX : 0 }), [top, left]);
+  return { covered, listed };
 }
 
 function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazards, panel }: PictureProps) {
   const [box, size] = useSize();
-  const covered = useCovered(box, panel);
+  const { covered, listed } = useOverlay(box, panel, hazards.length);
   const [tapped, setTapped] = useState<{ spot: LatLon; from: LatLon | null } | null>(null);
   // Once he walks on, the spot he measured no longer matters.
   const stale = !!tapped?.from && !!me && distanceYards(tapped.from, me) > MOVED_ON_YD;
@@ -210,7 +224,7 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
             );
           })}
           {goal && <circle className="hm-pin" cx={goal.x} cy={goal.y} r={5} />}
-          <HazardBadges hazards={hazards} view={view} />
+          <HazardBadges hazards={hazards.slice(0, listed)} view={view} />
           {planned.map(({ at: spot, number }, i) => {
             const p = at(spot);
             return (

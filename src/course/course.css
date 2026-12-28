@@ -15,7 +15,10 @@
 .hm-over > .hm-status { align-self: stretch; }
 .hm-over > .btn, .hm-panel > *, .sheet-back { pointer-events: auto; }
 .hm-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
-.live .hm-green, .live .hm-hazards { width: 152px; }
+/* Wider when the phone's text is set large. */
+.live .hm-panel { width: max-content; }
+.live .hm-green { min-width: 152px; box-sizing: border-box; }
+.live .hm-hazards { width: 0; min-width: max(100%, 152px); }
 .live .hm-green { flex: none; flex-direction: column-reverse; align-items: stretch; gap: 4px; padding: 12px 8px 12px 14px; text-align: left; border-radius: 26px; background: var(--bg); }
 .live .hm-green > span { flex: none; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: 8px; }
 .live .hm-green > .hm-center { flex-direction: column-reverse; align-items: flex-start; gap: 0; }
@@ -25,6 +28,12 @@
 .live .hm-green .hm-center small { color: var(--ink); white-space: normal; line-height: 1.15; }
 .live .hm-green.rough { background: var(--warn-bg); color: var(--warn-ink); }
 .live .hm-green.rough small { color: inherit; }
+@media (max-height: 700px) {
+  .live .hm-green { width: calc(100vw - 24px); flex-direction: row; align-items: flex-end; padding: 6px 12px; text-align: center; }
+  .live .hm-green > span, .live .hm-green > .hm-center { flex: 1; flex-direction: column; align-items: center; gap: 0; }
+  .live .hm-green .hm-center b { font-size: 48px; }
+  .live .hm-hazards { min-width: 152px; }
+}
 .hm-picture { flex: 1; min-width: 0; min-height: 120px; position: relative; overflow: hidden; border-radius: 28px; background: #a9cf97; }
 .hm-picture svg { display: block; position: absolute; inset: 0; touch-action: manipulation; }
 .hm-credit { position: absolute; left: 12px; bottom: 6px; font-size: 11px; color: #0b0f0a; background: rgb(255 255 255 / 0.7); border-radius: 4px; padding: 0 4px; pointer-events: none; }
