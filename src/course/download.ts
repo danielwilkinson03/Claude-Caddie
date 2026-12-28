@@ -5,6 +5,8 @@ import { distanceMetres } from './geo';
 import type { LatLon } from './geo';
 import { parseCourses } from './osm';
 import type { OsmElement } from './osm';
+import { pack } from './pack';
+import type { PackedElement } from './pack';
 
 /** Public copies of the same map database, tried in order. */
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
@@ -27,7 +29,7 @@ export interface SavedCourse {
   id: string;
   name: string;
   downloadedAt: number;
-  elements: OsmElement[];
+  elements: PackedElement[];
 }
 
 /** An error whose message is written for the screen. */
@@ -68,7 +70,7 @@ async function overpass(query: string): Promise<OsmElement[]> {
 
 export async function findNearby(at: LatLon): Promise<FoundCourse[]> {
   const elements = await overpass(
-    `[out:json][timeout:30];wr[leisure=golf_course][name]!(around:${NEARBY_M},${at.lat.toFixed(4)},${at.lon.toFixed(4)});out tags bb;`,
+    `[out:json][timeout:30];wr[leisure=golf_course][name](around:${NEARBY_M},${at.lat.toFixed(4)},${at.lon.toFixed(4)});out tags bb;`,
   );
   return elements
     .filter((e) => e.bounds && e.tags?.name)
@@ -139,25 +141,10 @@ ${type}(${id});out geom;
 (wr[natural=water][golf!~"."](${box});way[waterway~"^(stream|river|ditch|drain|canal)$"](${box});way[natural=coastline](${box}););out geom(${box});`;
 }
 
-const KEEP_TAGS = /^(golf|golf:.*|leisure|name|ref|par|handicap|handicap:men|dist:.*|natural|waterway|tunnel)$/;
-
-/** Drops what the app never reads, so a course takes little room on the phone. */
-export function slim(e: OsmElement): OsmElement {
-  const points = (g: (LatLon | null)[] | undefined) => g?.map((p) => p && { lat: p.lat, lon: p.lon });
-  const out: OsmElement = { type: e.type, id: e.id };
-  if (e.tags) out.tags = Object.fromEntries(Object.entries(e.tags).filter(([k]) => KEEP_TAGS.test(k)));
-  if (e.geometry) out.geometry = points(e.geometry);
-  if (e.members)
-    out.members = e.members
-      .filter((m) => m.type === 'way')
-      .map((m) => ({ type: m.type, ref: m.ref, role: m.role, ...(m.geometry && { geometry: points(m.geometry) }) }));
-  return out;
-}
-
 export async function downloadCourse(found: FoundCourse, now: number): Promise<SavedCourse> {
   if (!/^(way|relation)\/\d+$/.test(found.id)) throw new CourseError('That course could not be read.');
-  const elements = (await overpass(courseQuery(found))).map(slim);
+  const elements = await overpass(courseQuery(found));
   if (!parseCourses(found.id, found.name, elements).length)
     throw new CourseError(`${found.name} is on the map, but its holes aren't drawn yet, so there are no distances for it.`);
-  return { format: 1, id: found.id, name: found.name, downloadedAt: now, elements };
+  return { format: 1, id: found.id, name: found.name, downloadedAt: now, elements: elements.map(pack) };
 }

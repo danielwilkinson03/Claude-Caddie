@@ -34,7 +34,7 @@ export function judgeGps(fix: GpsFix | null, now: number): GpsState {
   // A phone that doesn't report its accuracy can't be trusted for a distance.
   if (!(fix.accuracyM >= 0 && fix.accuracyM <= USELESS_GPS_M))
     return { state: 'useless', yards: Math.round(fix.accuracyM * YARDS_PER_METRE) };
-  const yards = Math.max(1, Math.ceil(fix.accuracyM * YARDS_PER_METRE));
+  const yards = Math.max(1, Math.round(fix.accuracyM * YARDS_PER_METRE));
   const old = age >= OLD_FIX_MS;
   if (old || fix.accuracyM > ROUGH_GPS_M) return { state: 'rough', yards, seconds: old ? Math.round(age / 1000) : null };
   return { state: 'good', yards };

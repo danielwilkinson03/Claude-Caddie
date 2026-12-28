@@ -5,6 +5,7 @@ import type { CourseSummary } from '../types';
 import type { SavedCourse } from './download';
 import { parseCourses } from './osm';
 import type { Course } from './osm';
+import { unpack } from './pack';
 
 const COLLECTION = 'courses';
 
@@ -13,7 +14,7 @@ const parsed = new WeakMap<SavedCourse, Course[]>();
 /** Reads a saved course once, then reuses the result until it is downloaded again. */
 export function coursesIn(saved: SavedCourse): Course[] {
   let courses = parsed.get(saved);
-  if (!courses) parsed.set(saved, (courses = parseCourses(saved.id, saved.name, saved.elements)));
+  if (!courses) parsed.set(saved, (courses = parseCourses(saved.id, saved.name, saved.elements.map(unpack))));
   return courses;
 }
 

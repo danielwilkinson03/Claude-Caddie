@@ -62,8 +62,8 @@ describe('GPS quality', () => {
   const fix = (accuracyM: number, at = 1000) => ({ ...fakeSpot(0), accuracyM, at });
   it('sorts good, rough, useless, old and missing', () => {
     expect(judgeGps(null, 1000).state).toBe('none');
-    expect(judgeGps(fix(4), 1000)).toEqual({ state: 'good', yards: 5 });
-    expect(judgeGps(fix(15), 1000)).toEqual({ state: 'rough', yards: 17, seconds: null });
+    expect(judgeGps(fix(4), 1000)).toEqual({ state: 'good', yards: 4 });
+    expect(judgeGps(fix(15), 1000)).toEqual({ state: 'rough', yards: 16, seconds: null });
     expect(judgeGps(fix(4), 31_000)).toMatchObject({ state: 'rough', seconds: 30 });
     expect(judgeGps(fix(50), 1000).state).toBe('useless');
     expect(judgeGps(fix(NaN), 1000).state).toBe('useless');

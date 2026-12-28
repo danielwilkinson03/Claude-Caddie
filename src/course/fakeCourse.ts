@@ -1,7 +1,6 @@
 // A made-up course for tests and screenshots. It is not a real place: it sits in the middle of an ocean.
 import { projectionAt } from './geo';
 import type { LatLon } from './geo';
-import type { SavedCourse } from './download';
 import type { OsmElement } from './osm';
 
 export const FAKE_ID = 'way/1';
@@ -49,4 +48,4 @@ const elements: OsmElement[] = [
   way({ golf: 'hole', ref: '3', par: '5' }, [fakeSpot(0, 400), fakeSpot(250, 420), fakeSpot(520, 380)]),
 ];
 
-export const fakeCourse: SavedCourse = { format: 1, id: FAKE_ID, name: 'Example Links', downloadedAt: 0, elements };
+export const fakeCourse = { id: FAKE_ID, name: 'Example Links', elements };

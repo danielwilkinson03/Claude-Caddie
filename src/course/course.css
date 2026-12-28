@@ -38,8 +38,8 @@
 .hm-hazards small { display: block; font-size: 14px; font-weight: 700; }
 .hm-hazards i { font-style: normal; margin-right: 5px; }
 .hm-hazards i::after { content: '.'; }
-.hm-hazards b { font-size: 26px; font-weight: 800; margin-right: 6px; }
-.hm-hazards span { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.hm-hazards b { display: block; font-size: 28px; font-weight: 800; line-height: 1; }
+.hm-hazards span { display: block; font-size: 17px; font-weight: 700; white-space: nowrap; }
 
 .cp { display: flex; flex-direction: column; gap: 10px; }
 .cp > .btn, .cp-play { width: 100%; }
