@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Club, GpsFix, Shot } from '../types';
 import { fakeRound } from './fakeRounds';
-import { clubSpreads, comparableRounds, finishedRounds, playedHoles, scoring, scoringOf, trend } from './stats';
+import { bestFirst, clubSpreads, comparableRounds, finishedRounds, overview, playedHoles, scoring, scoringOf, trend } from './stats';
 
 describe('scoring', () => {
   it('averages by par and scales to 18 holes', () => {
@@ -94,5 +94,22 @@ describe('club distances', () => {
   it('skips the putter and clubs out of the bag', () => {
     const clubs = [club, { ...club, id: 'p', name: 'Putter' }, { ...club, id: 'x', retired: true }];
     expect(clubSpreads(clubs, [])).toHaveLength(1);
+  });
+});
+
+describe('headline numbers', () => {
+  it('counts only complete 18-hole rounds as a best, and leaves short rounds out of the average', () => {
+    const cutShort = fakeRound(0, { day: 3 });
+    for (let hole = 6; hole <= 18; hole++) delete cutShort.scores[hole];
+    const rounds = [fakeRound(9, { day: 1 }), fakeRound(5, { day: 2 }), cutShort, fakeRound(0, { day: 4, count: 9 })];
+    // Fourteen over across the 45 holes of the three rounds long enough to count.
+    expect(overview(rounds)).toEqual({ rounds: 4, averageToParPer18Holes: 5.6, best18: 77 });
+    expect(overview([cutShort])).toEqual({ rounds: 1, averageToParPer18Holes: null, best18: null });
+  });
+  it('puts the best round first, and rounds too short to compare last', () => {
+    const short = fakeRound(0, { day: 5, count: 5 });
+    const nine = fakeRound(3, { day: 1, count: 9 });
+    const order = bestFirst([short, fakeRound(8, { day: 3 }), nine, fakeRound(4, { day: 2 })]);
+    expect(order.map((r) => r.id)).toEqual(['r2', 'r1', 'r3', 'r5']);
   });
 });

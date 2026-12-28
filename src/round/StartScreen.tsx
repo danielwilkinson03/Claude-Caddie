@@ -1,18 +1,14 @@
 import { useState } from 'react';
 import { CoursePicker, ownCourse, playingOrder, teeFor } from '../course';
-import { newId, store } from '../storage/store';
+import { store } from '../storage/store';
 import type { CourseSummary, TeeRating } from '../types';
 import { Screen } from '../ui/Screen';
-import { newRound } from './round';
+import { startRound } from './start';
 
 export function StartScreen({ onBack, onStart }: { onBack: () => void; onStart: (roundId: string) => void }) {
   const [name, setName] = useState('');
 
-  const start = (course: CourseSummary, tee: TeeRating | null, known = true) => {
-    const round = { ...newRound(newId(), course, Date.now(), known), tee };
-    void store.put('rounds', round.id, round);
-    onStart(round.id);
-  };
+  const start = (course: CourseSummary, tee: TeeRating | null, known = true) => onStart(startRound(course, tee, known));
 
   const withoutMap = (count: 9 | 18) => {
     const own = ownCourse(store.list('courseNotes'), name, count);
@@ -27,13 +23,13 @@ export function StartScreen({ onBack, onStart }: { onBack: () => void; onStart: 
     <Screen title="Start round" onBack={onBack}>
       <CoursePicker onPick={start} />
       <h2>Play without a map</h2>
-      <p className="muted">Keep score and track shots. Holes start as par 4, and you can change them as you play. Type a name to have the app remember the course and any greens you mark.</p>
+      <p className="muted">Holes start as par 4, and you can change them as you play. Type a name to keep the course and any greens you mark.</p>
       <input placeholder="Course name (optional)" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
       <div className="row">
-        <button className="btn primary" onClick={() => withoutMap(18)}>
+        <button className="btn" onClick={() => withoutMap(18)}>
           18 holes
         </button>
-        <button className="btn primary" onClick={() => withoutMap(9)}>
+        <button className="btn" onClick={() => withoutMap(9)}>
           9 holes
         </button>
       </div>

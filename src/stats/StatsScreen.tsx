@@ -1,49 +1,80 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import { MIN_SHOTS } from '../clubs/clubs';
 import { toPar } from '../round/round';
 import { useList } from '../storage/store';
-import { Screen } from '../ui/Screen';
+import { Choice } from '../ui/Choice';
+import { Icon } from '../ui/icons';
+import { useRemembered } from '../ui/remember';
+import { TabScreen } from '../ui/Screen';
+import { Tile } from '../ui/Tile';
 import { formatIndex, handicap, type Handicap, type LeftOut } from './handicap';
 import { ScoreChart } from './ScoreChart';
-import { clubSpreads, comparableRounds, finishedRounds, percent, scoringOf, trend, type ClubSpread } from './stats';
+import { clubSpreads, comparableRounds, finishedRounds, percent, scoringOf, signed, trend, type ClubSpread } from './stats';
 import './stats.css';
 
 const RECENT = 20;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-/** One decimal and a sign, such as "+4.2" or "E". */
-const signed = (n: number) => (n === 0 ? 'E' : `${n > 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}`);
 
-export function StatsScreen({ onBack, onAskClaude }: { onBack: () => void; onAskClaude: () => void }) {
+const PARTS = [['overview', 'Overview'], ['scoring', 'Scoring'], ['clubs', 'Clubs']] as const;
+const SPANS = [[5, 'Last 5'], [RECENT, `Last ${RECENT}`], [Infinity, 'All']] as const;
+
+export function StatsScreen({ onAskClaude }: { onAskClaude: () => void }) {
   const rounds = useList('rounds');
   const clubs = useList('clubs');
-  const recent = useMemo(() => finishedRounds(rounds).slice(0, RECENT), [rounds]);
+  const [part, setPart] = useRemembered<(typeof PARTS)[number][0]>('stats part', 'overview');
+  const [span, setSpan] = useRemembered<number>('stats span', RECENT);
+  const finished = useMemo(() => finishedRounds(rounds), [rounds]);
   const comparable = useMemo(() => comparableRounds(rounds).slice(0, RECENT), [rounds]);
   const estimate = useMemo(() => handicap(rounds), [rounds]);
   const spreads = useMemo(() => clubSpreads(clubs, rounds).filter((s) => s.shots > 0), [clubs, rounds]);
+  const empty = <p>Finish a round and your statistics appear here.</p>;
 
   return (
-    <Screen title="Stats" onBack={onBack}>
-      {recent.length === 0 ? (
-        <p>Finish a round and your statistics appear here.</p>
-      ) : (
-        <>
-          <HandicapCard estimate={estimate} />
-          <button className="btn primary" onClick={onAskClaude}>
-            Ask Claude about your game
-          </button>
-          {comparable.length >= 2 && (
-            <section className="stats">
-              <h2>Scores</h2>
-              <p className="muted">Strokes over par, scaled to 18 holes. Touch a round to see it.</p>
-              <ScoreChart rounds={comparable} />
-            </section>
-          )}
-          <Trend trend={trend(rounds)} />
-          <Breakdown rounds={recent} />
-        </>
-      )}
-      {spreads.length > 0 && <ClubDistances spreads={spreads} />}
-    </Screen>
+    <TabScreen title="Stats">
+      <Choice label="Statistics" options={PARTS} value={part} onChange={setPart} />
+      {part === 'overview' &&
+        (finished.length === 0 ? (
+          empty
+        ) : (
+          <>
+            <HandicapCard estimate={estimate} />
+            <button className="btn primary with-icon" onClick={onAskClaude}>
+              <Icon name="ask" />
+              Ask Claude about your game
+            </button>
+            {comparable.length >= 2 && (
+              <section className="stats panel">
+                <h2>Scores</h2>
+                <p className="muted">Strokes over par, scaled to 18 holes. Touch a round to see it.</p>
+                <ScoreChart rounds={comparable} />
+              </section>
+            )}
+            <Trend trend={trend(rounds)} />
+          </>
+        ))}
+      {part === 'scoring' &&
+        (finished.length === 0 ? (
+          empty
+        ) : (
+          <>
+            {finished.length > 5 && (
+              <Choice
+                label="Rounds counted"
+                options={SPANS.filter(([n]) => n <= RECENT || finished.length > RECENT)}
+                value={span}
+                onChange={setSpan}
+              />
+            )}
+            <Breakdown rounds={finished.slice(0, span)} />
+          </>
+        ))}
+      {part === 'clubs' &&
+        (spreads.length > 0 ? (
+          <ClubDistances spreads={spreads} />
+        ) : (
+          <p>Mark your shots during a round and choose the club. How far each one goes appears here.</p>
+        ))}
+    </TabScreen>
   );
 }
 
@@ -58,7 +89,7 @@ function HandicapCard({ estimate }: { estimate: Handicap }) {
   const reasons = (Object.keys(WHY) as LeftOut[]).filter((why) => leftOut[why] > 0);
   const counting = rounds.filter((r) => r.counts).length;
   return (
-    <section className="stats handicap">
+    <section className="stats handicap panel">
       <h2>Handicap estimate</h2>
       {index === null ? (
         <p>
@@ -129,7 +160,7 @@ function HandicapCard({ estimate }: { estimate: Handicap }) {
 function Trend({ trend: t }: { trend: ReturnType<typeof trend> }) {
   if (!t.lastFive)
     return (
-      <section className="stats">
+      <section className="stats panel">
         <h2>Trend</h2>
         <p>Play {plural(t.roundsNeeded, 'more round')} of nine holes or more to compare your last five with the five before.</p>
       </section>
@@ -143,7 +174,7 @@ function Trend({ trend: t }: { trend: ReturnType<typeof trend> }) {
     ['Penalties', before.penaltiesPer18Holes, now.penaltiesPer18Holes, (n) => n.toFixed(1)],
   ];
   return (
-    <section className="stats">
+    <section className="stats panel">
       <h2>Trend</h2>
       <p className="muted">Over par, putts and penalties are per 18 holes.</p>
       <table>
@@ -183,23 +214,14 @@ function Bar({ label, count, of }: { label: string; count: number; of: number })
   );
 }
 
-function Tile({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="tile">
-      {label}
-      <b>{value ?? '–'}</b>
-    </div>
-  );
-}
-
 function Breakdown({ rounds }: { rounds: Parameters<typeof scoringOf>[0] }) {
   const s = useMemo(() => scoringOf(rounds), [rounds]);
   const over = (n: number | null) => (n === null ? null : n === 0 ? toPar(0) : `${n > 0 ? '+' : '−'}${Math.abs(n).toFixed(2)}`);
   return (
     <>
-      <h2 className="period">{rounds.length === 1 ? 'Your last round' : `Your last ${rounds.length} rounds`}</h2>
-      <section className="stats">
-        <h3>Average over par</h3>
+      <p className="muted">From your last {rounds.length === 1 ? 'round' : `${rounds.length} rounds`}.</p>
+      <section className="stats panel">
+        <h2>Average over par</h2>
         <div className="tiles">
           <Tile label="Par 3s" value={over(s.averageToParOnPar3s)} />
           <Tile label="Par 4s" value={over(s.averageToParOnPar4s)} />
@@ -212,8 +234,8 @@ function Breakdown({ rounds }: { rounds: Parameters<typeof scoringOf>[0] }) {
           <Bar label="Double or worse" count={s.doublesOrWorse} of={s.holesScored} />
         </ul>
       </section>
-      <section className="stats">
-        <h3>Fairways</h3>
+      <section className="stats panel">
+        <h2>Fairways</h2>
         {s.fairwaysRecorded ? (
           <>
             <ul className="bars">
@@ -227,8 +249,8 @@ function Breakdown({ rounds }: { rounds: Parameters<typeof scoringOf>[0] }) {
           <p>None recorded yet.</p>
         )}
       </section>
-      <section className="stats">
-        <h3>Greens and putting</h3>
+      <section className="stats panel">
+        <h2>Greens and putting</h2>
         {s.holesWithPuttsRecorded ? (
           <>
             <ul className="bars">
@@ -248,8 +270,8 @@ function Breakdown({ rounds }: { rounds: Parameters<typeof scoringOf>[0] }) {
           <p>No putts recorded yet. Greens hit are worked out from them too.</p>
         )}
       </section>
-      <section className="stats">
-        <h3>Penalties</h3>
+      <section className="stats panel">
+        <h2>Penalties</h2>
         <div className="tiles">
           <Tile label="Total strokes" value={s.penalties} />
           <Tile label="Per 18 holes" value={s.penaltiesPer18Holes?.toFixed(1)} />
@@ -263,7 +285,7 @@ function ClubDistances({ spreads }: { spreads: ClubSpread[] }) {
   const longest = Math.max(...spreads.map((s) => (s.enough ? s.yards!.to : 0)));
   const place = (yards: number) => `${(yards / longest) * 100}%`;
   return (
-    <section className="stats">
+    <section className="stats panel">
       <h2>Club distances</h2>
       <p className="muted">
         Your middle shot, and the range that half your shots fall in. From every round, measured by GPS, including roll.

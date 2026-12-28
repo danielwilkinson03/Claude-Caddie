@@ -224,8 +224,6 @@ try {
   await page.getByLabel('Scorecard').click();
   await page.getByText('Finish round').click();
   await page.getByText(/Finish anyway/).click();
-  await page.getByText('Rounds').click();
-  await page.getByRole('button', { name: /Example Links/ }).click();
   await page.getByRole('button', { name: /Hole 1, par 4/ }).click();
   assert.equal(await page.locator('.review-map .hm-shot path').count(), 1);
   assert.equal(await page.locator('.review-map div.hm-green').first().isVisible().catch(() => false), false);
@@ -247,6 +245,7 @@ try {
     await page.getByLabel('Scorecard').click();
     await page.getByText('Finish round').click();
     await page.getByText(/Finish anyway/).click();
+    await page.getByLabel('Back', { exact: true }).click();
     await page.getByText('Start round').waitFor();
     await page.waitForTimeout(300); // Saving finishes just after the tap, and some steps reload the page next.
   };
@@ -309,6 +308,7 @@ try {
   await button('On the green?').click();
   await button('Mark the middle here').click();
   await button('Score', true).click();
+  await button('Not a par 4').click();
   await button('Raise Par').click();
   await button('Close').click();
   await finish();
@@ -334,6 +334,16 @@ try {
   await button('Remove the mark').click();
   await button('Tap again to remove it').click();
   await reads('No map for this course');
+  await finish();
+
+  // The Courses tab: the same courses, their history, and the same way to start.
+  await button('Courses', true).click();
+  await fits('19-courses');
+  await button('Example Meadow').click();
+  await page.getByText('Rounds here').waitFor();
+  await fits('20-course');
+  await button('Play 18 holes').click();
+  await page.getByText('Hole 1', { exact: true }).waitFor();
   await finish();
   assert.deepEqual(needed(), [], 'a round must not need a connection');
   assert.deepEqual(crashes, []);

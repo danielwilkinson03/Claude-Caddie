@@ -3,6 +3,7 @@ import { useHeightDownloads } from '../conditions/elevation';
 import { useGps } from '../gps/gps';
 import { useList } from '../storage/store';
 import type { CourseSummary, TeeRating } from '../types';
+import { Icon } from '../ui/icons';
 import './course.css';
 import { CourseError, downloadCourse, findByName, findNearby } from './download';
 import { CourseOptions } from './CourseOptions';
@@ -16,8 +17,18 @@ type Work = { doing: string } | { failed: string } | null;
 /** Starts a round. The course's holes are the ones to play, in playing order. */
 export type Pick = (course: CourseSummary, tee: TeeRating | null) => void;
 
-export function CoursePicker({ onPick }: { onPick: Pick }) {
-  const playable = usePlayable();
+/**
+ * Every saved course, and a way to download more. Tapping a course plays it or, with `browse`, opens its details.
+ * `onPick` is null when a round can't be started.
+ */
+export function CoursePicker({ onPick, browse = false }: { onPick: Pick | null; browse?: boolean }) {
+  const all = usePlayable();
+  const rounds = useList('rounds');
+  const lastPlayed = (id: string) => Math.max(0, ...rounds.filter((r) => r.courseId === id).map((r) => r.startedAt));
+  const playable = all
+    .map((item) => ({ item, at: lastPlayed(item.course.id) }))
+    .sort((a, b) => b.at - a.at)
+    .map(({ item }) => item);
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const chosen = playable.find((p) => p.course.id === optionsFor);
   const saved = useSavedCourses();
@@ -29,7 +40,6 @@ export function CoursePicker({ onPick }: { onPick: Pick }) {
 
   const running = useRef(false);
   const [jobs, setJobs] = useState(0);
-  const rounds = useList('rounds');
 
   const run = async (doing: string, job: () => Promise<void>) => {
     if (running.current) return;
@@ -63,9 +73,9 @@ export function CoursePicker({ onPick }: { onPick: Pick }) {
 
   return (
     <section className="cp">
-      {playable.length > 0 && <h2>Your courses</h2>}
+      {playable.length > 0 && !browse && <h2>Your courses</h2>}
       {playable.map((p) => (
-        <CourseRow key={p.course.id} item={p} onPick={onPick} onOptions={() => setOptionsFor(p.course.id)} />
+        <CourseRow key={p.course.id} item={p} browse={browse} onPick={onPick} onOptions={() => setOptionsFor(p.course.id)} />
       ))}
       {chosen && <CourseOptions key={chosen.course.id} item={chosen} onPick={onPick} onClose={() => setOptionsFor(null)} />}
 
@@ -96,7 +106,7 @@ export function CoursePicker({ onPick }: { onPick: Pick }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
-        <button className="btn cp-go" disabled={busy || !text.trim()}>
+        <button className="btn cp-search" disabled={busy || !text.trim()}>
           Search
         </button>
       </form>
@@ -128,13 +138,13 @@ export function CoursePicker({ onPick }: { onPick: Pick }) {
   );
 }
 
-function CourseRow({ item, onPick, onOptions }: { item: Playable; onPick: Pick; onOptions: () => void }) {
+function CourseRow({ item, browse, onPick, onOptions }: { item: Playable; browse: boolean; onPick: Pick | null; onOptions: () => void }) {
   const { course, mapped, notes, warnings } = item;
   const count = course.holes.length;
   return (
     <div>
       <div className="row">
-        <button className="btn item cp-play" onClick={() => onPick(course, teeFor(notes, count, count))}>
+        <button className="btn item cp-play" onClick={() => (browse || !onPick ? onOptions() : onPick(course, teeFor(notes, count, count)))}>
           <span className="grow">
             {course.name}
             <small>
@@ -142,11 +152,13 @@ function CourseRow({ item, onPick, onOptions }: { item: Playable; onPick: Pick; 
               {!mapped && ' · no map'}
             </small>
           </span>
-          <span>Play</span>
+          {browse ? <Icon name="next" /> : <span className="cp-go">Play</span>}
         </button>
-        <button className="btn cp-options" aria-label={`Options for ${course.name}`} onClick={onOptions}>
-          Options
-        </button>
+        {!browse && (
+          <button className="btn cp-options" aria-label={`Options for ${course.name}`} onClick={onOptions}>
+            Options
+          </button>
+        )}
       </div>
       {warnings.map((w) => (
         <p key={w} className="cp-warning">

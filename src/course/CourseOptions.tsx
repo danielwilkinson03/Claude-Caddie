@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { store } from '../storage/store';
+import { overview, signed } from '../stats/stats';
+import { store, useList } from '../storage/store';
 import { Sheet } from '../ui/Sheet';
+import { Tile } from '../ui/Tile';
 import type { Pick } from './CoursePicker';
 import { changeNotes, isOwn, playingOrder, readTee, teeFor } from './notes';
 import type { Part } from './notes';
@@ -14,9 +16,10 @@ const PARTS: [Part, string][] = [
 ];
 
 /** Everything about a course that isn't needed to simply tap Play. */
-export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPick: Pick; onClose: () => void }) {
+export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPick: Pick | null; onClose: () => void }) {
   const { course, notes, parsGuessed } = item;
   const count = course.holes.length;
+  const history = overview(useList('rounds').filter((r) => r.courseId === course.id && r.finishedAt !== null));
   const [part, setPart] = useState<Part>('all');
   const [start, setStart] = useState<number | null>(null);
   const [open, setOpen] = useState<'start' | 'tee' | 'pars' | 'remove' | null>(null);
@@ -31,49 +34,62 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
 
   return (
     <Sheet title={course.name} onClose={onClose}>
-      {count === 18 && (
-        <div className="row" role="group" aria-label="Holes to play">
-          {PARTS.map(([value, label]) => (
-            <button
-              key={value}
-              className={`btn ${part === value ? 'on' : ''}`}
-              aria-pressed={part === value}
-              onClick={() => {
-                setPart(value);
-                setStart(null);
-              }}
-            >
-              {label}
-            </button>
-          ))}
+      {history.rounds > 0 && (
+        <div className="tiles">
+          <Tile label="Rounds here" value={history.rounds} />
+          <Tile label="Avg over par" value={history.averageToParPer18Holes === null ? null : signed(history.averageToParPer18Holes)} />
+          <Tile label="Best 18" value={history.best18} />
         </div>
       )}
-      <button className="btn item" aria-expanded={open === 'start'} onClick={() => toggle('start')}>
-        <span className="grow">Start on hole {first}</span>
-        <span>Change</span>
-      </button>
-      {open === 'start' && (
-        <div className="card-grid" role="group" aria-label="First hole">
-          {available.map((h) => (
-            <button
-              key={h.number}
-              className={`card-hole ${h.number === first ? 'on' : ''}`}
-              aria-label={`Start on ${h.number}`}
-              onClick={() => {
-                setStart(h.number);
-                setOpen(null);
-              }}
-            >
-              <b>{h.number}</b>
-            </button>
-          ))}
-        </div>
+      {onPick ? (
+        <>
+          {count === 18 && (
+            <div className="row" role="group" aria-label="Holes to play">
+              {PARTS.map(([value, label]) => (
+                <button
+                  key={value}
+                  className={`btn ${part === value ? 'on' : ''}`}
+                  aria-pressed={part === value}
+                  onClick={() => {
+                    setPart(value);
+                    setStart(null);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="btn item opens" aria-expanded={open === 'start'} onClick={() => toggle('start')}>
+            <span className="grow">Start on hole {first}</span>
+            <span>Change</span>
+          </button>
+          {open === 'start' && (
+            <div className="card-grid" role="group" aria-label="First hole">
+              {available.map((h) => (
+                <button
+                  key={h.number}
+                  className={`card-hole ${h.number === first ? 'on' : ''}`}
+                  aria-label={`Start on ${h.number}`}
+                  onClick={() => {
+                    setStart(h.number);
+                    setOpen(null);
+                  }}
+                >
+                  <b>{h.number}</b>
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="btn primary" onClick={() => onPick({ ...course, holes }, teeFor(notes, count, holes.length))}>
+            Play {holes.length} holes
+          </button>
+        </>
+      ) : (
+        <p className="notice">Finish the round you have going before you start another.</p>
       )}
-      <button className="btn primary" onClick={() => onPick({ ...course, holes }, teeFor(notes, count, holes.length))}>
-        Play {holes.length} holes
-      </button>
 
-      <button className="btn item" aria-expanded={open === 'tee'} onClick={() => toggle('tee')}>
+      <button className="btn item opens" aria-expanded={open === 'tee'} onClick={() => toggle('tee')}>
         <span className="grow">
           Course and slope rating
           <small>{!teeText
@@ -95,7 +111,7 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
         />
       )}
 
-      <button className="btn item" aria-expanded={open === 'pars'} onClick={() => toggle('pars')}>
+      <button className="btn item opens" aria-expanded={open === 'pars'} onClick={() => toggle('pars')}>
         <span className="grow">
           Pars
           <small>
