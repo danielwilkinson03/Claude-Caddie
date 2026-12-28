@@ -92,7 +92,7 @@ describe('updates', () => {
     await store.open();
     expect(store.list('clubs')).toHaveLength(2);
     const round = store.get('rounds', 'r1')!;
-    expect(totals(round)).toEqual({ strokes: 8, toPar: 1, putts: 2, holesScored: 2 });
+    expect(totals(round)).toEqual({ strokes: 8, toPar: 1, putts: 2, puttHoles: 1, holesScored: 2 });
     expect(round.shots).toHaveLength(2);
     expect(shotLength(round.shots[0]!)).toEqual({ yards: 146 });
   });
@@ -144,6 +144,18 @@ describe('backups', () => {
     await copy.importAll(JSON.parse(JSON.stringify(store.exportAll())));
     expect(copy.exportAll().docs).toEqual(store.exportAll().docs);
   });
+
+  it.each([null, {}, { ...saved.docs[2]!.value, scores: { 1: null } }, { ...saved.docs[2]!.value, currentHole: 99 }])(
+    'saves nothing from a backup with a damaged round: %j',
+    async (value) => {
+      const backend = fakeBackend(v1Docs());
+      const store = new Store(backend);
+      await store.open();
+      const docs = [{ collection: 'clubs', id: 'new', value: club('new') }, { collection: 'rounds', id: 'r1', value }];
+      await expect(store.importAll({ app: 'claude-caddie', version: 1, exportedAt: 0, docs })).rejects.toThrow('damaged');
+      expect(backend.docs).toEqual(v1Docs());
+    },
+  );
 
   it.each([null, {}, { app: 'claude-caddie', version: 1 }, { app: 'claude-caddie', version: 1, docs: [{ id: 'x' }] }])(
     'rejects a file that is not a backup: %j',
