@@ -1,17 +1,25 @@
 # Claude Caddie
 A personal golf caddie app for one golfer, replacing 18Birdies: course maps with distances, shot tracking, scorekeeping, club suggestions, and Claude for advice and game analysis. Runs on a Pixel 9 Pro, used outdoors mid-round.
 
-## Status
-No app code yet. The first build must choose the tech stack, then fill in Commands and Layout below.
-
 ## Commands
-- Install: not set up yet
-- Build: not set up yet
-- Test: not set up yet (once it exists, run before every commit)
-- Install to phone: not set up yet
-- See it working: no way yet. The first build must include a way for Claude to open the app at Pixel 9 Pro screen size, with a simulated GPS position, and take screenshots without Daniel's phone.
+Needs Node 24 or newer. The Android build also needs Java 21 and the Android SDK (`ANDROID_HOME`).
+- Install: `npm ci`
+- Develop in a browser: `npm run dev`
+- Test: `npm run typecheck` and `npm test` (run before every commit). One file: `npx vitest run src/round/round.test.ts`
+- See it working: `npm run screens` builds the app, plays part of a round at Pixel 9 Pro size with simulated GPS and no connection, checks the result, and saves pictures to `screens/`. Extend `scripts/screens.mjs` when you add or change a screen. Needs Playwright, installed globally or with `NODE_PATH` set.
+- Build for Android: `npm run android:sync`, then in `android/` run `./gradlew testDebugUnitTest assembleDebug`. This makes "Caddie Test", which installs beside the real app with its own data.
+- Install to phone: each merge to `main` publishes a signed `claude-caddie.apk` on the repo's Releases page. Pull requests only get a test build. If Android refuses an update to the real app, don't suggest uninstalling it, because that erases Daniel's data.
 
 ## Layout
+React and TypeScript, built with Vite and wrapped as an Android app with Capacitor. The web code is the app; `android/` is a thin shell.
+- `src/types.ts`: shapes shared by every part, including everything that is saved
+- `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it.
+- `src/clubs/`: the bag, club distances and the club suggestion
+- `src/course/`: course maps, course downloads and distance calculation
+- `src/claude/`: the Claude connection
+- `src/gps/`: the one GPS watcher. Use `useGps()`, and `isAccurate()` before showing any distance as measured.
+- `src/storage/`: saved data. Use `store` and `useList`. Everything in it goes into backups, so keys never go here.
+- `android/app/src/main/java/`: `DocDatabase`, the SQLite file on the phone, and its bridge to the web code
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
 
@@ -28,7 +36,7 @@ No app code yet. The first build must choose the tech stack, then fill in Comman
 - No ads, promotions, or ad and analytics libraries.
 
 ### Saved data
-- Never lose saved clubs, rounds or shots in an update. Any change to how data is stored needs a migration and a test that upgrades data from the previous version.
+- Never lose saved clubs, rounds or shots in an update. Any change to how data is stored needs a migration in `src/storage/migrations.ts` and a test that upgrades data from the previous version (`test/fixtures/`).
 - Save every shot and score to the phone as soon as it is entered.
 
 ### Public repo

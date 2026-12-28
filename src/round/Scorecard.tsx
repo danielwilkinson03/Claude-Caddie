@@ -21,8 +21,9 @@ export function Scorecard({ round, onHole }: { round: Round; onHole?: (hole: num
               disabled={!onHole}
               onClick={() => onHole?.(hole.number)}
             >
-              <small>
-                {hole.number} · par {hole.par}
+              <small aria-label={`Hole ${hole.number}, par ${hole.par}`}>
+                <span>{hole.number}</span>
+                <span className="muted">p{hole.par}</span>
               </small>
               <b>{strokes ?? '–'}</b>
             </button>
