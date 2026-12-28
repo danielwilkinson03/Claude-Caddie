@@ -4,6 +4,7 @@ import type { Club, Round } from '../types';
 import type { Backend, Changes, Doc } from './backend';
 import { META, migrate, migrations, type Migration } from './migrations';
 import { nativeBackend } from './nativeBackend';
+import { isUsable } from './validate';
 import { webBackend } from './webBackend';
 
 /** Collections with a known shape. Any other name works too and is typed by the caller. */
@@ -116,8 +117,12 @@ export class Store {
       file.version,
       this.steps,
     );
-    await this.putAll(docs.map(({ collection, id, json }) => ({ collection, id, value: JSON.parse(json) })));
-    return docs.length;
+    const items = docs.map(({ collection, id, json }) => ({ collection, id, value: JSON.parse(json) as unknown }));
+    // Checked before anything is saved, because one broken item could stop the app from opening.
+    if (!items.every(({ collection, id, value }) => isUsable(collection, id, value)))
+      throw new Error('This backup file is damaged.');
+    await this.putAll(items);
+    return items.length;
   }
 
   subscribe = (listener: () => void) => {

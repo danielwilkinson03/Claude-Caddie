@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { store, useList } from '../storage/store';
 import type { Round } from '../types';
 import { Screen } from '../ui/Screen';
-import { toPar, totals } from './round';
+import { activeRound, toPar, totals } from './round';
 import { Scorecard } from './Scorecard';
 import { describeLength } from './ShotList';
 
@@ -10,7 +10,10 @@ const dateOf = (round: Round) =>
   new Date(round.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
 export function HistoryScreen({ onBack, onAskClaude }: { onBack: () => void; onAskClaude: (roundId: string) => void }) {
-  const rounds = useList('rounds').filter((r) => r.finishedAt !== null).sort((a, b) => b.startedAt - a.startedAt);
+  const all = useList('rounds');
+  const active = activeRound(all);
+  // The round in progress is on the home screen. Any other unfinished one, such as from a backup, is listed here.
+  const rounds = all.filter((r) => r !== active).sort((a, b) => b.startedAt - a.startedAt);
   const [openId, setOpenId] = useState<string | null>(null);
   const open = rounds.find((r) => r.id === openId);
   if (open) return <RoundDetail round={open} onBack={() => setOpenId(null)} onAskClaude={() => onAskClaude(open.id)} />;
@@ -27,7 +30,7 @@ export function HistoryScreen({ onBack, onAskClaude }: { onBack: () => void; onA
                 <span className="grow">
                   {round.courseName}
                   <small className="muted">
-                    {dateOf(round)} · {sum.holesScored} holes
+                    {dateOf(round)} · {sum.holesScored} holes{round.finishedAt === null && ' · not finished'}
                   </small>
                 </span>
                 <span className="big">
@@ -44,7 +47,7 @@ export function HistoryScreen({ onBack, onAskClaude }: { onBack: () => void; onA
 
 function RoundDetail({ round, onBack, onAskClaude }: { round: Round; onBack: () => void; onAskClaude: () => void }) {
   const clubs = useList('clubs');
-  const active = useList('rounds').some((r) => r.finishedAt === null);
+  const active = activeRound(useList('rounds'));
   const [deleting, setDeleting] = useState(false);
   return (
     <Screen title={round.courseName} onBack={onBack}>
@@ -64,6 +67,11 @@ function RoundDetail({ round, onBack, onAskClaude }: { round: Round; onBack: () 
           </li>
         ))}
       </ul>
+      {round.finishedAt === null && (
+        <button className="btn" onClick={() => void store.put('rounds', round.id, { ...round, finishedAt: Date.now() })}>
+          Mark as finished
+        </button>
+      )}
       {!active && (
         <button className="btn" onClick={() => void store.put('rounds', round.id, { ...round, finishedAt: null }).then(onBack)}>
           Reopen to make changes

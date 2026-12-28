@@ -33,7 +33,7 @@ const SPOKEN = `(?:${ONES}|a)[\\s-]+(?:hundred|${TENS})(?:(?:[\\s-]+|\\s+and\\s+
 const NOT_A_DISTANCE = String.raw`(?!\s*(?:%|percent\b)|[\s*_]+(?:\w+[\s*_]+)?(?:strokes|shots|holes|putts|points|rounds|times|swings|balls|reps|minutes|seconds|hours|days)\b)`;
 /** A bare number of this size is a yardage unless the words around it say it is a score or a count. */
 const BARE = new RegExp(
-  String.raw`(?<![\d.,$])(?<!(?<!\b(?:a|the|your|this|that|each|every)\s)\b(?:shot|scored|broke|break|breaking|score (?:of|was|is))[\s*_]+(?:an? |about |around )?)\b([1-6]\d\d|${SPOKEN})(?![\d%]|[.,]\d)\b${NOT_A_DISTANCE}`,
+  String.raw`(?<![\d.,$])(?<!(?:(?<!\b(?:a|the|your|this|that|each|every)\s)\bshot|\b(?:scored|broke|break|breaking|score (?:of|was|is)))[\s*_]+(?:an? |about |around )?)\b([1-6]\d\d|${SPOKEN})(?![\d%]|[.,]\d)\b${NOT_A_DISTANCE}`,
   'gi',
 );
 /** Shorter ones need words that make them a distance. */

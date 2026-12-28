@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { startSync } from './claude';
 import { store } from './storage/store';
+import { ErrorScreen } from './ui/ErrorScreen';
 import './styles.css';
 
 const root = createRoot(document.getElementById('root')!);
@@ -11,7 +12,9 @@ store.open().then(
   () => {
     root.render(
       <StrictMode>
-        <App />
+        <ErrorScreen>
+          <App />
+        </ErrorScreen>
       </StrictMode>,
     );
     void startSync();

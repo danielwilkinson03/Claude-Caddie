@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { activeRound } from '../round/round';
 import { store } from '../storage/store';
 import type { Club, Round } from '../types';
 import { clubStats, currentHole, gameStats, roundDetail } from './gameData';
@@ -84,7 +85,7 @@ const DISTANCES_LAST_MS = 5 * 60_000;
 export function buildDocs(rounds: Round[], clubs: Club[], measured: Measured | null = null): Record<string, string> {
   const docs: Record<string, unknown> = { stats: gameStats(rounds), clubs: clubStats(clubs, rounds) };
   for (const round of rounds) docs[`round:${round.id}`] = roundDetail(round, clubs);
-  const playing = rounds.find((r) => r.finishedAt === null);
+  const playing = activeRound(rounds);
   if (playing) {
     const current =
       measured?.roundId === playing.id &&

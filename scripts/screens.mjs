@@ -44,7 +44,7 @@ await context.route('**/*', (route) => {
 await context.setOffline(true);
 
 const page = await context.newPage();
-page.setDefaultTimeout(8000);
+page.setDefaultTimeout(12_000);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && !/favicon/.test(m.text() + m.location().url) && errors.push(m.text()));
@@ -91,6 +91,13 @@ await tap('18 holes');
 await page.getByText('Finding GPS').waitFor({ state: 'hidden' });
 await shot('05-hole');
 
+await tap('Ask Claude');
+await see("Claude can't see your golf data yet.");
+await see('No connection. Claude needs signal');
+await shot('05b-ask-claude');
+await tap('Back');
+await see('Hole 1');
+
 await tap('Mark shot');
 await shot('06-which-club');
 await tap('Driver', true);
@@ -122,6 +129,7 @@ await tap('Mark shot');
 await tap('Driver', true);
 await see('Waiting for a good GPS reading');
 await shot('10-weak-gps');
+await see("this shot can't be measured");
 
 // Closing the app mid-round loses nothing, and it reopens on the same hole.
 await page.reload();
