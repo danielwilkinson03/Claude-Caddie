@@ -1,0 +1,38 @@
+.stats { display: flex; flex-direction: column; gap: 8px; }
+.stats h3, .period { margin: 0; }
+.stats h3 { font-size: 19px; }
+.period { border-top: 2px solid var(--line); padding-top: 14px; }
+.stats table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.stats th { font-size: 16px; text-align: right; vertical-align: bottom; padding: 4px 0 4px 12px; }
+.stats td { text-align: right; padding: 8px 0 8px 12px; border-top: 1px solid var(--line); }
+.stats th:first-child, .stats td:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+
+.handicap { background: var(--panel); border-radius: 14px; padding: 14px; }
+.handicap .hero { font-size: 64px; font-weight: 800; line-height: 1; }
+.handicap summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; color: var(--accent); }
+.handicap summary::after { content: '›'; margin-left: 8px; font-size: 24px; }
+.handicap details[open] summary::after { transform: rotate(90deg); }
+.handicap details p { margin-bottom: 8px; }
+.handicap .counts { font-weight: 700; }
+.handicap td small { display: block; color: var(--accent); font-size: 15px; }
+
+.chart { margin: 0; }
+.chart svg { display: block; width: 100%; touch-action: pan-y; }
+.chart text { font-size: 15px; font-weight: 600; fill: var(--muted); }
+.chart .grid { stroke: var(--line); stroke-opacity: 0.5; }
+.chart .cross { stroke: var(--muted); }
+.chart polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+.chart figcaption { font-weight: 700; min-height: 2.7em; padding-top: 6px; overflow-wrap: anywhere; }
+
+.tiles { display: flex; gap: 8px; }
+.tile { flex: 1; background: var(--panel); border-radius: 12px; padding: 10px 12px; font-size: 16px; }
+.tile b { display: block; font-size: 26px; }
+.bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.bar { display: grid; grid-template-columns: 150px 1fr 52px; gap: 10px; align-items: center; line-height: 1.15; }
+.bar b { text-align: right; font-variant-numeric: tabular-nums; }
+.track { position: relative; height: 16px; background: var(--panel); border-radius: 0 4px 4px 0; }
+.track i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 0 4px 4px 0; }
+.club { display: grid; grid-template-columns: 1fr 96px; gap: 4px 12px; align-items: center; }
+.club .track, .club .track i { border-radius: 4px; }
+.club .big, .club > small { text-align: right; }
