@@ -21,33 +21,46 @@ export function ScoreFields({
 }) {
   const { par } = hole;
   const [changingPar, setChangingPar] = useState(false);
+  /** Most holes finish near par, so those scores come first and big. The rest are one tap away. */
+  const [all, setAll] = useState(false);
+  const near = [par - 1, par, par + 1, par + 2];
   const score = scoreOf(round, hole.number);
   const tracked = shotsOn(round, hole.number).length;
   const counted = countedScore(round, hole.number);
+  const other = score.strokes === null || near.includes(score.strokes) ? null : score.strokes;
+  const nameOf = (n: number) => (n > 1 && NAMES[n - par]) || toPar(n - par);
   const high = (score.strokes ?? 0) > 9;
   const onScore = (change: Partial<HoleScore>) => update((r) => setScore(r, hole.number, change));
   return (
     <>
-      <div className="score-grid" role="group" aria-label="Strokes">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+      <div className={`score-grid ${all ? '' : 'near'}`} role="group" aria-label="Strokes">
+        {(all ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : near).map((n) => (
           <button
             key={n}
             className={`btn ${score.strokes === n ? 'on' : ''} ${n === par ? 'par' : ''}`}
             aria-label={`${n} strokes`}
+            aria-pressed={score.strokes === n}
             onClick={() => onScore({ strokes: score.strokes === n ? null : n })}
           >
             {n}
-            <small>{(n > 1 && NAMES[n - par]) || toPar(n - par)}</small>
+            <small>{nameOf(n)}</small>
           </button>
         ))}
-        <button
-          className={`btn ${high ? 'on' : ''}`}
-          aria-label="10 or more strokes"
-          onClick={() => onScore({ strokes: high ? score.strokes! + 1 : 10 })}
-        >
-          {high ? score.strokes : '10+'}
-          <small>{high ? 'tap to add' : ''}</small>
-        </button>
+        {all ? (
+          <button
+            className={`btn ${high ? 'on' : ''}`}
+            aria-label="10 or more strokes"
+            onClick={() => onScore({ strokes: high ? score.strokes! + 1 : 10 })}
+          >
+            {high ? score.strokes : '10+'}
+            <small>{high ? 'tap to add' : ''}</small>
+          </button>
+        ) : (
+          <button className={`btn ${other === null ? '' : 'on'}`} aria-label="Other scores" onClick={() => setAll(true)}>
+            {other ?? '…'}
+            <small>{other === null ? 'other' : nameOf(other)}</small>
+          </button>
+        )}
       </div>
       <div className="row" role="group" aria-label="Putts">
         <span className="label">Putts</span>

@@ -33,6 +33,16 @@ describe('the hole on screen', () => {
     }
     expect(fitHole(one.line!, one.green, null, 280, 340, [fakeSpot(5000)]).scale).toBe(plain.scale);
   });
+  it('keeps the hole clear of what covers the map', () => {
+    const covered = { top: 90, right: 0, bottom: 28, left: 160 };
+    const v = fitHole(one.line!, one.green, null, 412, 700, [], null, covered);
+    for (const p of [fakeSpot(0), ...one.green!.rings[0]!].map(v.toScreen)) {
+      expect(p.x).toBeGreaterThan(160); expect(p.x).toBeLessThan(412);
+      expect(p.y).toBeGreaterThan(90); expect(p.y).toBeLessThan(672);
+    }
+    const spot = fakeSpot(250, -12);
+    expect(distanceYards(v.toMap(v.toScreen(spot)), spot)).toBeLessThan(0.1);
+  });
   it('plays up the screen with right on the right', () => {
     const v = fitHole(one.line!, one.green, null, 280, 340);
     expect(v.toScreen(fakeSpot(400)).y).toBeLessThan(v.toScreen(fakeSpot(0)).y);

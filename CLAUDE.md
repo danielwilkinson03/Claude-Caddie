@@ -15,7 +15,7 @@ Needs Node 24 or newer. The Android build also needs Java 21 and the Android SDK
 ## Layout
 React and TypeScript, built with Vite and wrapped as an Android app with Capacitor. The web code is the app; `android/` is a thin shell.
 - `src/types.ts`: shapes shared by every part, including everything that is saved
-- `src/ui/`: the pieces every screen shares. `Tabs.tsx` is the main menu, `TabScreen` a page in it, `Screen` a page opened from one, and `Sheet` a panel within thumb reach. Colours are the variables in `src/styles.css`.
+- `src/ui/`: the pieces every screen shares. `Tabs.tsx` is the main menu, `TabScreen` a page in it, `Screen` a page opened from one, and `Sheet` a panel within thumb reach. Colours are the variables in `src/styles.css`. Menus are soft blue tiles. The round screen (`.live`) is a full-screen map with floating controls, and orange means playing. Scorecards look like paper ones (`PaperCard`).
 - `src/home/`: the home screen
 - `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it. `screenOn.ts` keeps the screen on and over the lock screen (`RoundScreenPlugin` on the phone).
 - `src/clubs/`: the bag, club distances and the club suggestion

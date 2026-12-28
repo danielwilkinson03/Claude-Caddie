@@ -117,6 +117,21 @@ try {
   await stand(0);
   await reads('Front 385', 'Center 400', 'Back 415', 'Water right 152 clear 205', '2 bunkers left');
   assert.ok(await page.locator('.hm-photo').count(), 'photos show without a connection');
+  const inPanel = (scale) => page.locator('div.hm-green').evaluate((panel, scale) => {
+    // The phone's text size setting makes text bigger, but not the boxes around it.
+    const all = [...panel.querySelectorAll('b, small')];
+    const sizes = all.map((e) => parseFloat(getComputedStyle(e).fontSize));
+    all.forEach((e, i) => (e.style.fontSize = `${sizes[i] * scale}px`));
+    const text = document.createRange();
+    const fits = all.every((e) => (text.selectNodeContents(e), text.getBoundingClientRect().right <= panel.getBoundingClientRect().right - 6));
+    all.forEach((e) => (e.style.fontSize = ''));
+    return fits;
+  }, scale);
+  for (const scale of [1, 1.3]) assert.ok(await inPanel(scale), `the numbers fit their panel with text ${scale} times the size`);
+  const pin = await page.locator('.hm-pin').boundingBox();
+  const numbers = await page.locator('.hm-panel').boundingBox();
+  const head = await page.locator('.round-head').boundingBox();
+  assert.ok(pin.x > numbers.x + numbers.width && pin.y > head.y + head.height, 'nothing covers the flag');
   await shot('3-tee');
   const map = await page.locator('.hm-picture svg').boundingBox();
   await page.touchscreen.tap(map.x + map.width / 2, map.y + map.height / 2);
@@ -207,6 +222,23 @@ try {
   await changeSaved(10);
   assert.match(await page.locator('.suggestion').innerText(), /^Example Long/);
   await shot('7e-suggestion');
+  // A smaller window, such as split screen: the center number and the buttons still show.
+  for (const [width, height] of [[360, 640], [412, 520], [412, 450]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    const dock = await page.locator('.dock').boundingBox();
+    const mark = await page.getByText('Mark shot').boundingBox();
+    await shot(`7f-window-${width}x${height}`);
+    for (const number of await page.locator('div.hm-green b').all()) {
+      const { y, height } = await number.boundingBox();
+      assert.ok(y + height <= dock.y, `the ${width}x${height} window hides a distance`);
+    }
+    assert.ok(mark.y + mark.height <= height, `the ${width}x${height} window hides the buttons`);
+    const listed = await page.locator('.hm-hazards').evaluate((list) =>
+      [...list.children].filter((li) => li.getBoundingClientRect().left < list.getBoundingClientRect().right - 1).length);
+    assert.equal(await page.locator('.hm-badge').count(), listed, 'every number on the map is in the list');
+  }
+  await page.setViewportSize({ width: 412, height: 870 });
   await changeSaved(34);
   assert.match(await conditions.innerText(), /^34 mph, too strong for a club suggestion/);
   assert.equal(await page.locator('.suggestion').count(), 0);

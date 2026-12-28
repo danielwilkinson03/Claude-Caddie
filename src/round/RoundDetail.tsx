@@ -34,7 +34,7 @@ function Detail({ round, onBack, onAskClaude }: Props & { round: Round }) {
   return (
     <Screen title={round.courseName} onBack={onBack}>
       <p className="muted">{dateOf(round)}</p>
-      <section className="panel">
+      <section className="panel card">
         <Scorecard round={round} onHole={setHole} />
       </section>
       <p className="muted">Tap a hole to see its map or fix its score and shots.</p>

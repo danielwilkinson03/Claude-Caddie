@@ -6,6 +6,16 @@ import { mainRing } from './osm';
 import type { Course, Feature } from './osm';
 
 const MARGIN_PX = 26;
+
+/** How much of each side of the picture is covered, so the hole is kept clear of it. */
+export interface Covered {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+const NOTHING: Covered = { top: 0, right: 0, bottom: 0, left: 0 };
+
 /** Never zoom in closer than this many metres top to bottom. */
 const MIN_SPAN_M = 60;
 
@@ -45,7 +55,7 @@ const STRAY_M = 150;
 /** `also` holds places that must be in the picture too, such as where shots finished. `mark` is the green's middle when he marked it himself. */
 export function fitHole(
   line: LatLon[], green: Feature | null, me: LatLon | null, w: number, h: number, also: LatLon[] = [],
-  mark: LatLon | null = null,
+  mark: LatLon | null = null, covered: Covered = NOTHING,
 ): HoleView {
   const flat = projectionAt(line[0]!);
   const xy = line.map(flat.toXY);
@@ -62,7 +72,7 @@ export function fitHole(
 
   const along = mine ? Math.min(nearestOnLine(mine, xy).along, Math.max(0, lineLength(xy) - 1)) : 0;
   const extra = also.map(flat.toXY).filter((p) => nearestOnLine(p, xy).away <= STRAY_M);
-  return { ...frame(flat, up, [start, end, ...rest(xy, along), ...(ring ?? []), ...extra], w, h), greenCenter: middle && flat.toLatLon(middle) };
+  return { ...frame(flat, up, [start, end, ...rest(xy, along), ...(ring ?? []), ...extra], w, h, covered), greenCenter: middle && flat.toLatLon(middle) };
 }
 
 /** The whole course with north at the top, so it matches a road map. */
@@ -73,25 +83,27 @@ export function fitCourse(course: Course, w: number, h: number): CourseView {
 }
 
 /** Zooms so that all of `points` fit, with the direction `up` pointing up the screen. */
-function frame(flat: Projection, up: XY, points: XY[], w: number, h: number): CourseView {
+function frame(flat: Projection, up: XY, points: XY[], w: number, h: number, covered = NOTHING): CourseView {
   const turn = (p: XY): XY => ({ x: p.x * up.y - p.y * up.x, y: -(p.x * up.x + p.y * up.y) });
   const show = points.map(turn);
   const min = { x: Math.min(...show.map((p) => p.x)), y: Math.min(...show.map((p) => p.y)) };
   const max = { x: Math.max(...show.map((p) => p.x)), y: Math.max(...show.map((p) => p.y)) };
+  const clear = { w: w - covered.left - covered.right, h: h - covered.top - covered.bottom };
+  const center = { x: covered.left + clear.w / 2, y: covered.top + clear.h / 2 };
   const scale = Math.min(
-    Math.max(1, w - 2 * MARGIN_PX) / Math.max(max.x - min.x, MIN_SPAN_M / 2),
-    Math.max(1, h - 2 * MARGIN_PX) / Math.max(max.y - min.y, MIN_SPAN_M),
+    Math.max(1, clear.w - 2 * MARGIN_PX) / Math.max(max.x - min.x, MIN_SPAN_M / 2),
+    Math.max(1, clear.h - 2 * MARGIN_PX) / Math.max(max.y - min.y, MIN_SPAN_M),
   );
   const mid = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 };
   const place = (p: XY): XY => {
     const t = turn(p);
-    return { x: w / 2 + (t.x - mid.x) * scale, y: h / 2 + (t.y - mid.y) * scale };
+    return { x: center.x + (t.x - mid.x) * scale, y: center.y + (t.y - mid.y) * scale };
   };
   return {
     scale,
     toScreen: (p) => place(flat.toXY(p)),
     toMap: (p) => {
-      const t = { x: (p.x - w / 2) / scale + mid.x, y: (p.y - h / 2) / scale + mid.y };
+      const t = { x: (p.x - center.x) / scale + mid.x, y: (p.y - center.y) / scale + mid.y };
       return flat.toLatLon({ x: t.x * up.y - t.y * up.x, y: -t.x * up.x - t.y * up.y });
     },
     shows: (f) => {

@@ -1,20 +1,45 @@
-.hm { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-.hm-green { display: flex; align-items: flex-end; justify-content: space-between; text-align: center; padding: 0 6px; }
+.hm { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.hm-green { display: flex; align-items: flex-end; justify-content: space-between; text-align: center; padding: 10px 8px; border-radius: 28px; background: var(--sky); }
 .hm-green > span { flex: 1; }
-.hm-green .hm-center { flex: 1.5; }
-.hm-green small { display: block; font-size: 16px; font-weight: 600; color: var(--muted); white-space: nowrap; }
-.hm-green b { display: block; font-size: 38px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.hm-green .hm-center b { font-size: 72px; line-height: 0.95; }
-.hm-green.rough { background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px; }
-.hm-green.rough small { color: inherit; }
-.hm-status { background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px; padding: 10px 14px; font-weight: 600; }
+.hm-green .hm-center { flex: 1.6; }
+.hm-green small { display: block; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.hm-green b { display: block; font-size: 36px; font-weight: 700; line-height: 1; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+.hm-green .hm-center b { font-size: 70px; line-height: 0.98; letter-spacing: -2px; }
+.hm-status { background: var(--warn-bg); color: var(--warn-ink); border-radius: 22px; padding: 12px 18px; font-weight: 600; }
 .hm-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
-.hm-picture { flex: 1; min-width: 0; min-height: 120px; position: relative; overflow: hidden; border-radius: 14px; background: #7fae6b; }
+
+/* In a round the numbers float over the left of the map, back to front as they lie on the ground. */
+.live .hm-picture { position: absolute; inset: 0; border-radius: 0; }
+.live .hm-credit { bottom: 32px; }
+.hm-over { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.hm-over > .hm-status { align-self: stretch; }
+.hm-over > .btn, .hm-panel > *, .sheet-back { pointer-events: auto; }
+.hm-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+/* Wider when the phone's text is set large. */
+.live .hm-panel { width: max-content; }
+.live .hm-green { min-width: 152px; box-sizing: border-box; }
+.live .hm-hazards { width: 0; min-width: max(100%, 152px); }
+.live .hm-green { flex: none; flex-direction: column-reverse; align-items: stretch; gap: 4px; padding: 12px 8px 12px 14px; text-align: left; border-radius: 26px; background: var(--bg); }
+.live .hm-green > span { flex: none; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: 8px; }
+.live .hm-green > .hm-center { flex-direction: column-reverse; align-items: flex-start; gap: 0; }
+.live .hm-green b { font-size: 32px; }
+.live .hm-green .hm-center b { font-size: 66px; line-height: 0.95; letter-spacing: -3px; }
+.live .hm-green small { color: var(--muted); }
+.live .hm-green .hm-center small { color: var(--ink); white-space: normal; line-height: 1.15; }
+.live .hm-green.rough { background: var(--warn-bg); color: var(--warn-ink); }
+.live .hm-green.rough small { color: inherit; }
+@media (max-height: 700px) {
+  .live .hm-green { width: calc(100vw - 24px); flex-direction: row; align-items: flex-end; padding: 6px 12px; text-align: center; }
+  .live .hm-green > span, .live .hm-green > .hm-center { flex: 1; flex-direction: column; align-items: center; gap: 0; }
+  .live .hm-green .hm-center b { font-size: 48px; }
+  .live .hm-hazards { min-width: 152px; }
+}
+.hm-picture { flex: 1; min-width: 0; min-height: 120px; position: relative; overflow: hidden; border-radius: 28px; background: #a9cf97; }
 .hm-picture svg { display: block; position: absolute; inset: 0; touch-action: manipulation; }
-.hm-credit { position: absolute; left: 6px; bottom: 3px; font-size: 11px; color: #0b0f0a; background: rgb(255 255 255 / 0.7); border-radius: 4px; padding: 0 4px; pointer-events: none; }
-.hm-fairway path { fill: #a9d68f; }
-.hm-tee path { fill: #cfeabf; stroke: #3c6b2c; }
-.hm-green path { fill: #e6ffd6; stroke: #0a5c2b; stroke-width: 2; }
+.hm-credit { position: absolute; left: 12px; bottom: 6px; font-size: 11px; color: #0b0f0a; background: rgb(255 255 255 / 0.7); border-radius: 4px; padding: 0 4px; pointer-events: none; }
+.hm-fairway path { fill: #cfe9b6; }
+.hm-tee path { fill: #e0f2cf; stroke: #3c6b2c; }
+.hm-green path { fill: #f2ffe2; stroke: #2b6b2f; stroke-width: 2; }
 .hm-bunker path { fill: #ffe9a8; stroke: #6b4e00; stroke-width: 1.5; }
 .hm-water path { fill: #2f8fdc; stroke: #0b4f8a; stroke-width: 1.5; }
 .hm-picture path.open { fill: none; }
@@ -33,24 +58,33 @@
 .hm-aim text { font-size: 28px; font-weight: 800; text-anchor: middle; fill: #0b0f0a; stroke: #fff; stroke-width: 5; paint-order: stroke; }
 .hm-aim .rest { font-size: 17px; }
 .hm-hazards { list-style: none; margin: 0; padding: 0; width: 118px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
-.hm-hazards li { border-radius: 10px; padding: 4px 8px; line-height: 1.1; background: #fff3cf; color: #2c2000; border-left: 6px solid #6b4e00; }
-.hm-hazards li.water { background: #d9ecfb; color: #06294a; border-left-color: #0b4f8a; }
-.hm-hazards small { display: block; font-size: 14px; font-weight: 700; }
+.hm-hazards li { border-radius: 20px; padding: 7px 10px; line-height: 1.1; background: #ffe6ab; color: #2c2000; }
+.hm-hazards li.water { background: #bfdffb; color: #06294a; }
+.hm-hazards small { display: block; font-size: 15px; font-weight: 600; }
 .hm-hazards i { font-style: normal; margin-right: 5px; }
 .hm-hazards i::after { content: '.'; }
-.hm-hazards b { display: block; font-size: 28px; font-weight: 800; line-height: 1; }
-.hm-hazards span { display: block; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.hm-hazards b { display: block; font-size: 28px; line-height: 1; }
+.hm-hazards span { display: block; font-size: 17px; font-weight: 600; white-space: nowrap; }
+/* A tag that doesn't fit starts a second column, which is out of sight, rather than being cut in half. */
+.live .hm-hazards { flex: 1; min-height: 0; flex-wrap: wrap; align-content: flex-start; pointer-events: none; }
+/* Something already in the column lets even the first tag move over. */
+.live .hm-hazards::before { content: ''; width: 100%; margin-bottom: -6px; }
+.live .hm-hazards li { box-sizing: border-box; width: 100%; border-radius: 16px; padding: 6px 10px 7px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: #fff; background: #0c1624; }
+.live .hm-hazards li small { flex: 1 0 100%; }
+.live .hm-hazards i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 14px; font-weight: 800; background: #6b4e00; }
+.live .hm-hazards .water i { background: #0b5fa8; }
+.live .hm-hazards i::after { content: none; }
 
-.hm > .hm-mark { min-height: 52px; }
+.live .field .hm-mark { background: var(--bg); }
 
 .cp { display: flex; flex-direction: column; gap: 10px; }
 .cp > .btn, .cp-play { width: 100%; }
 .cp .cp-search { flex: none; }
-.cp-go { background: var(--accent); color: var(--on-accent); border-radius: 10px; padding: 8px 14px; }
+.cp-go { background: var(--accent); color: var(--on-accent); border-radius: 18px; padding: 8px 16px; }
 .cp .row > .cp-options { flex: none; padding: 8px 12px; }
 .cp-warning { font-size: 16px; padding: 6px 4px 0; }
 .cp-credit { font-size: 14px; }
-.card-hole.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.card-hole.card-hole.on { background: var(--accent); color: var(--on-accent); }
 .cp-photos { font-size: 15px; padding: 4px 4px 0; }
 
 /* On a photo: light lines with a dark edge show on grass, trees and sand alike. */

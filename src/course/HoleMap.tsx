@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import type { RefObject } from 'react';
 import { useDoc } from '../storage/store';
 import type { GpsFix, LatLon, Shot } from '../types';
 import './course.css';
@@ -15,6 +16,7 @@ import type { PlannedSpot } from './plan';
 import './preview.css';
 import { useCourse } from './saved';
 import { fitHole } from './view';
+import type { Covered } from './view';
 
 export interface HoleMapProps {
   courseId: string | null;
@@ -30,6 +32,8 @@ export interface HoleMapProps {
 
 const MAX_HAZARDS = 4;
 const MOVED_ON_YD = 30;
+/** The panel of buttons rises this far over the bottom of the map. */
+const DOCK_PX = 28;
 const NO_SPOTS: PlannedSpot[] = [];
 
 export function HoleMap(props: HoleMapProps) {
@@ -71,20 +75,13 @@ export function HoleMap(props: HoleMapProps) {
   // A course without a map is only known by its notes, so there must be some to add to.
   const canMark = !!onTargetYards && !!courseId && (!!course || !!notes) && !hole?.green;
 
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
+  const hazards = mapped ? pickHazards(measured?.hazards ?? [], MAX_HAZARDS, green?.center ?? null) : [];
+
   return (
     <div className="hm">
-      {status ? <p className="hm-status">{status}</p> : <GreenNumbers green={green} roughYards={gps.state === 'rough' ? gps.yards : null} marked={!hole?.green} />}
-      {canMark && (
-        <GreenMark
-          courseId={courseId}
-          courseName={course?.name ?? notes!.name}
-          hole={props.hole}
-          mark={mark}
-          end={hole?.line?.at(-1) ?? null}
-        />
-      )}
       {mapped && (
-        <MappedHole
+        <HolePicture
           course={course}
           hole={hole}
           line={hole.line!}
@@ -93,19 +90,26 @@ export function HoleMap(props: HoleMapProps) {
           planned={planned}
           sure={gps.state === 'good'}
           shots={props.shots}
-          hazards={pickHazards(measured?.hazards ?? [], MAX_HAZARDS, green?.center ?? null)}
+          hazards={hazards}
+          panel={panel}
         />
       )}
-    </div>
-  );
-}
-
-function MappedHole(props: PictureProps) {
-  const { hazards } = props;
-  return (
-    <div className="hm-body">
-      <HolePicture {...props} />
-      <HazardList hazards={hazards} />
+      <div className="hm-over">
+        {status && <p className="hm-status">{status}</p>}
+        {canMark && (
+          <GreenMark
+            courseId={courseId}
+            courseName={course?.name ?? notes!.name}
+            hole={props.hole}
+            mark={mark}
+            end={hole?.line?.at(-1) ?? null}
+          />
+        )}
+        <div className="hm-panel" ref={setPanel}>
+          {!status && <GreenNumbers green={green} roughYards={gps.state === 'rough' ? gps.yards : null} marked={!hole?.green} />}
+          <HazardList hazards={hazards} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -123,10 +127,48 @@ interface PictureProps {
   /** The position is good enough to show the distance to a planned spot. */
   sure: boolean;
   hazards: ReturnType<typeof pickHazards>;
+  /** The numbers over the left of the map. */
+  panel: HTMLElement | null;
 }
 
-function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazards }: PictureProps) {
+/**
+ * The part of the map under the hole's name and the numbers, which is nothing where those are hidden, and how many of
+ * the hazards there was room to list.
+ */
+function useOverlay(box: RefObject<HTMLDivElement | null>, panel: HTMLElement | null, hazards: number) {
+  const [{ top, left, listed }, setOverlay] = useState({ top: 0, left: 0, listed: hazards });
+  useLayoutEffect(() => {
+    const picture = box.current!;
+    if (!panel) return;
+    const read = () => {
+      if (!panel.getClientRects().length) return setOverlay({ top: 0, left: 0, listed: hazards });
+      const map = picture.getBoundingClientRect();
+      const over = panel.getBoundingClientRect();
+      const list = panel.querySelector('.hm-hazards')?.getBoundingClientRect();
+      // In a short window the numbers are a bar across the top instead of a column.
+      const bar = over.width > map.width / 2 ? panel.querySelector('.hm-green')?.getBoundingClientRect() : undefined;
+      const left = bar ? list?.right : over.width ? over.right : undefined;
+      setOverlay({
+        top: (bar ? bar.bottom : over.top) - map.top,
+        left: left === undefined ? 0 : left - map.left,
+        // Those that don't fit move to a second column, out of sight.
+        listed: list ? [...panel.querySelectorAll('.hm-hazards li')].filter((li) => li.getBoundingClientRect().left < list.right - 1).length : 0,
+      });
+    };
+    read();
+    // The panel fills the height below the hole's name, so it changes size with anything that appears above it.
+    const watch = new ResizeObserver(read);
+    watch.observe(picture);
+    watch.observe(panel);
+    return () => watch.disconnect();
+  }, [box, panel, hazards]);
+  const covered = useMemo((): Covered => ({ top, left, right: 0, bottom: top ? DOCK_PX : 0 }), [top, left]);
+  return { covered, listed };
+}
+
+function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazards, panel }: PictureProps) {
   const [box, size] = useSize();
+  const { covered, listed } = useOverlay(box, panel, hazards.length);
   const [tapped, setTapped] = useState<{ spot: LatLon; from: LatLon | null } | null>(null);
   // Once he walks on, the spot he measured no longer matters.
   const stale = !!tapped?.from && !!me && distanceYards(tapped.from, me) > MOVED_ON_YD;
@@ -135,18 +177,18 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
   const view = useMemo(() => {
     // Looking back at a hole, every shot belongs in the picture. While playing, what is left of the hole matters more.
     const ends = me ? [] : shots.flatMap((s) => [s.start, s.end]).filter((p) => p !== null);
-    return fitHole(line, hole.green, me, size.w, size.h, [...ends, ...planned.map((s) => s.at)], mark);
-  }, [line, hole.green, me, shots, planned, size.w, size.h, mark]);
+    return fitHole(line, hole.green, me, size.w, size.h, [...ends, ...planned.map((s) => s.at)], mark, covered);
+  }, [line, hole.green, me, shots, planned, size.w, size.h, mark, covered]);
   const backdrop = useBackdrop(view, size.w, size.h);
   const pin = view.greenCenter;
   const at = (p: LatLon) => view.toScreen(p);
   const mine = me && at(me);
   const goal = pin && at(pin);
   const aimed = aim && at(aim);
-  // Keeps labels on screen when the point is near an edge.
+  // Keeps labels in sight when the point is near an edge.
   const label = (p: { x: number; y: number }) => ({
-    x: Math.min(size.w - 58, Math.max(58, p.x)),
-    y: p.y < 70 ? p.y + 40 : p.y - 26,
+    x: Math.min(size.w - 58, Math.max(covered.left + 58, p.x)),
+    y: p.y < covered.top + 70 ? p.y + 40 : p.y - 26,
   });
 
   return (
@@ -182,7 +224,7 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
             );
           })}
           {goal && <circle className="hm-pin" cx={goal.x} cy={goal.y} r={5} />}
-          <HazardBadges hazards={hazards} view={view} />
+          <HazardBadges hazards={hazards.slice(0, listed)} view={view} />
           {planned.map(({ at: spot, number }, i) => {
             const p = at(spot);
             return (

@@ -211,6 +211,9 @@ await see('Shot 1 · Driver');
 await tap('Previous hole');
 await see('Score 4');
 await tap('Score 4');
+await tap('Other scores');
+await tap('8 strokes');
+await shot('10d-other-scores');
 await tap('5 strokes');
 await tap('Close');
 await tap('Scorecard');
@@ -267,7 +270,7 @@ await shot('14-home-with-rounds');
 await tap('Ask Claude');
 await shot('14b-ask-claude-home');
 await tap('Back');
-await tap('See your stats');
+await tap('Stats', true);
 await see('From your best 8 rounds of the last 20.');
 assert.equal(await page.locator('.handicap .hero').textContent(), '16.8'); // The lowest 8 of the last 20 average 16.75.
 await shot('15-stats-overview');
