@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Club, GpsFix, Round, Shot } from '../types';
+import { fakeRound } from '../stats/fakeRounds';
 import { clubStats, currentHole, gameStats, roundDetail, roundSummary } from './gameData';
 
 // Made-up golfer, course and numbers.
@@ -85,6 +86,34 @@ describe('scoring', () => {
   });
   it('handles no rounds at all', () => {
     expect(gameStats([]).allRounds).toMatchObject({ holesScored: 0, averageToParPerHole: null });
+  });
+});
+
+describe('handicap, fairways and trend', () => {
+  it('gives the same estimate as the Stats screen, and says it is not official', () => {
+    const rounds = [0, 1, 2, 3, 4].map((day) => fakeRound(10, { day }));
+    expect(gameStats(rounds).handicap).toMatchObject({ estimatedHandicapIndex: '10.0', official: false, roundsUsable: 5 });
+    expect(gameStats(rounds).trend).toEqual({ roundsNeeded: 5 });
+  });
+  it('says why there is no handicap', () => {
+    expect(gameStats([round]).handicap).toMatchObject({
+      estimatedHandicapIndex: null,
+      moreHolesNeeded: 54,
+      roundsLeftOut: [{ rounds: 1, why: 'no course rating and slope entered' }],
+    });
+  });
+  it('lists a round with shots but no scores without letting it into the averages', () => {
+    const stats = gameStats([{ ...round, scores: {} }]);
+    expect(stats.recentRounds).toHaveLength(1);
+    expect(stats.allRounds.holesScored).toBe(0);
+  });
+  it('includes the fairway on par 4s and 5s, and marks mishits', () => {
+    const detail = roundDetail(
+      { ...round, scores: { 1: { ...round.scores[1]!, fairway: 'left' } }, shots: [{ ...shot('1', 1, 'c7', 40), mishit: true }] },
+      clubs,
+    );
+    expect(detail.holes[0]).toMatchObject({ fairway: 'left', shots: [{ mishit: true }] });
+    expect(detail.holes[1]).not.toHaveProperty('fairway');
   });
 });
 

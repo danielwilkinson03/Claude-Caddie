@@ -19,6 +19,8 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 - `src/course/`: course maps, course downloads and distance calculation. `geo.ts` is the maths, `osm.ts` reads OpenStreetMap data, `distances.ts` decides what can honestly be shown. Saved courses are raw map data (`pack.ts`), so better reading needs no migration.
 - `src/claude/`: Ask Claude, the phone's side of the Claude connection, and the optional paid chat. `gameData.ts` is everything Claude is told.
 - `server/`: the private service the Claude app reads (Cloudflare Worker, MCP). It has its own `package.json`. Install and test it with `npm ci --prefix server` and `npm test --prefix server`.
+- `src/conditions/`: weather, wind and the plays-like estimate
+- `src/stats/`: the statistics screen and handicap
 - `src/gps/`: the one GPS watcher. Use `useGps()`, and `isAccurate()` before showing any distance as measured.
 - `src/storage/`: saved data. Use `store` and `useList`. Everything in it goes into backups, so keys never go here.
 - `android/app/src/main/java/`: `DocDatabase`, the SQLite file on the phone, and its bridge to the web code

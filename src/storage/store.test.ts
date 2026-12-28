@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import saved from '../../test/fixtures/saved-v1.json';
+import savedV2 from '../../test/fixtures/saved-v2.json';
 import { shotLength, totals } from '../round/round';
 import type { Backend, Doc } from './backend';
 import { migrate, NewerDataError, type Migration } from './migrations';
@@ -97,6 +98,13 @@ describe('updates', () => {
     expect(shotLength(round.shots[0]!)).toEqual({ yards: 145 });
   });
 
+  it('changes nothing in version 1 data when moving to version 2', async () => {
+    const backend = fakeBackend(v1Docs());
+    await new Store(backend).open();
+    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":2}' });
+    for (const doc of v1Docs().slice(1)) expect(backend.docs).toContainEqual(doc);
+  });
+
   const rename: Migration = (docs) =>
     docs.map((d) => (d.collection === 'clubs' ? { ...d, json: JSON.stringify({ ...JSON.parse(d.json), loft: null }) } : d));
   const move: Migration = (docs) => docs.map((d) => (d.collection === 'clubs' ? { ...d, collection: 'bag' } : d));
@@ -136,6 +144,24 @@ describe('backups', () => {
     expect(store.list('rounds')).toHaveLength(1);
   });
 
+  it('restores a version 2 backup with fairways, tees, weather and course notes', async () => {
+    const store = new Store(fakeBackend());
+    await store.open();
+    expect(await store.importAll(savedV2 as unknown as ExportFile)).toBe(4);
+    expect(store.get('rounds', 'r1')).toMatchObject({ tee: { slope: 128 }, scores: { 1: { fairway: 'left' } } });
+    expect(store.get('courseNotes', 'way/1')!.greens[1]).toBeDefined();
+  });
+
+  it.each([{ greens: { 1: null } }, { tee: { rating: 'x', slope: 1 } }, { holes: null }])(
+    'refuses damaged course notes: %j',
+    async (broken) => {
+      const store = new Store(fakeBackend());
+      await store.open();
+      const docs = savedV2.docs.slice(3).map((d) => ({ ...d, value: { ...d.value, ...broken } }));
+      await expect(store.importAll({ ...savedV2, docs } as unknown as ExportFile)).rejects.toThrow('damaged');
+    },
+  );
+
   it('round-trips', async () => {
     const store = new Store(fakeBackend(v1Docs()));
     await store.open();
@@ -151,9 +177,10 @@ describe('backups', () => {
       const backend = fakeBackend(v1Docs());
       const store = new Store(backend);
       await store.open();
+      const before = [...backend.docs];
       const docs = [{ collection: 'clubs', id: 'new', value: club('new') }, { collection: 'rounds', id: 'r1', value }];
       await expect(store.importAll({ app: 'claude-caddie', version: 1, exportedAt: 0, docs })).rejects.toThrow('damaged');
-      expect(backend.docs).toEqual(v1Docs());
+      expect(backend.docs).toEqual(before);
     },
   );
 

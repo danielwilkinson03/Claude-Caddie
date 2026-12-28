@@ -7,8 +7,14 @@ const isText = (v: unknown) => typeof v === 'string';
 
 const isFix = orNull((v) => isObject(v) && [v.lat, v.lon, v.accuracyM, v.at].every(isNumber));
 const isHole = (v: unknown) => isObject(v) && isNumber(v.number) && isNumber(v.par);
+const optional = (test: (v: unknown) => boolean) => (v: unknown) => v === undefined || v === null || test(v);
+const isTee = (v: unknown) => isObject(v) && isNumber(v.rating) && isNumber(v.slope);
+const isWeather = (v: unknown) =>
+  isObject(v) && [v.at, v.tempF, v.windMph, v.windFromDeg].every(isNumber) && orNull(isNumber)(v.gustMph);
+const isFairway = (v: unknown) => v === 'hit' || v === 'left' || v === 'right';
 const isScore = (v: unknown) =>
-  isObject(v) && orNull(isNumber)(v.strokes) && orNull(isNumber)(v.putts) && isNumber(v.penalties);
+  isObject(v) && orNull(isNumber)(v.strokes) && orNull(isNumber)(v.putts) && isNumber(v.penalties) &&
+  optional(isFairway)(v.fairway);
 const isShot = (v: unknown) =>
   isObject(v) && isText(v.id) && isNumber(v.hole) && orNull(isText)(v.club) && isFix(v.start) && isFix(v.end) && isNumber(v.at);
 
@@ -24,7 +30,16 @@ const isRound = (v: Fields) =>
   isObject(v.scores) &&
   Object.values(v.scores).every(isScore) &&
   Array.isArray(v.shots) &&
-  v.shots.every(isShot);
+  v.shots.every(isShot) &&
+  optional(isTee)(v.tee) &&
+  optional(isWeather)(v.weather);
+const isNotes = (v: Fields) =>
+  isText(v.name) &&
+  Array.isArray(v.holes) &&
+  v.holes.every(isHole) &&
+  isObject(v.greens) &&
+  Object.values(v.greens).every((g) => g !== null && isFix(g)) &&
+  orNull(isTee)(v.tee);
 
 const isLine = (v: unknown) =>
   v === undefined || (Array.isArray(v) && v.every((run) => Array.isArray(run) && run.length % 2 === 0 && run.every(isNumber)));
@@ -47,5 +62,6 @@ export function isUsable(collection: string, id: string, value: unknown): boolea
   if (collection === 'clubs') return value.id === id && isClub(value);
   if (collection === 'rounds') return value.id === id && isRound(value);
   if (collection === 'courses') return value.id === id && isCourse(value);
+  if (collection === 'courseNotes') return value.id === id && isNotes(value);
   return true;
 }

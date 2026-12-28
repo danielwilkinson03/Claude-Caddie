@@ -45,12 +45,50 @@ export interface Shot {
   /** True when he tapped "Ball is here", rather than the end coming from where the next shot began. */
   endMarked?: boolean;
   at: number;
+  /** A duff or a punch-out, so it doesn't count towards the club's distance. */
+  mishit?: boolean;
 }
+
+export type Fairway = 'hit' | 'left' | 'right';
 
 export interface HoleScore {
   strokes: number | null;
   putts: number | null;
   penalties: number;
+  /** Where the tee shot finished on a par 4 or 5. Missing when he didn't say. */
+  fairway?: Fairway | null;
+}
+
+/** The numbers printed on a scorecard for the tees he plays. Needed for a handicap. */
+export interface TeeRating {
+  /** Course rating, such as 71.4. */
+  rating: number;
+  /** Slope rating, 55 to 155. */
+  slope: number;
+  /** True when the numbers are for nine holes. */
+  nineHoles?: boolean;
+}
+
+/** What Daniel has added about a course himself. Kept apart from the downloaded map, which gets replaced. */
+export interface CourseNotes {
+  /** The course id a round uses, including courses he plays without a map. */
+  id: string;
+  name: string;
+  /** Pars and handicaps as he last corrected them. */
+  holes: HoleInfo[];
+  /** Middle of the green by hole number, recorded by GPS while he stood on it. */
+  greens: Record<number, GpsFix>;
+  tee: TeeRating | null;
+}
+
+/** Live weather when it was last fetched. */
+export interface Weather {
+  at: number;
+  tempF: number;
+  windMph: number;
+  gustMph: number | null;
+  /** Compass direction the wind blows from, in degrees. */
+  windFromDeg: number;
 }
 
 export interface Round {
@@ -64,4 +102,7 @@ export interface Round {
   currentHole: number;
   scores: Record<number, HoleScore>;
   shots: Shot[];
+  /** Copied from the course notes at the start. */
+  tee?: TeeRating | null;
+  weather?: Weather | null;
 }
