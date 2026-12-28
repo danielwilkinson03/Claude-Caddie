@@ -22,6 +22,17 @@ describe('the hole on screen', () => {
       expect(distanceYards(v.toMap(v.toScreen(spot)), spot)).toBeLessThan(0.1);
     });
   }
+  it('zooms out to include shots that missed the hole, but not a stray reading', () => {
+    const plain = fitHole(one.line!, one.green, null, 280, 340);
+    const [long, wide] = [fakeSpot(460), fakeSpot(250, 110)];
+    expect(plain.toScreen(long).y).toBeLessThan(0);
+    const v = fitHole(one.line!, one.green, null, 280, 340, [long, wide]);
+    for (const p of [fakeSpot(0), long, wide].map(v.toScreen)) {
+      expect(p.x).toBeGreaterThan(0); expect(p.x).toBeLessThan(280);
+      expect(p.y).toBeGreaterThan(0); expect(p.y).toBeLessThan(340);
+    }
+    expect(fitHole(one.line!, one.green, null, 280, 340, [fakeSpot(5000)]).scale).toBe(plain.scale);
+  });
   it('plays up the screen with right on the right', () => {
     const v = fitHole(one.line!, one.green, null, 280, 340);
     expect(v.toScreen(fakeSpot(400)).y).toBeLessThan(v.toScreen(fakeSpot(0)).y);
