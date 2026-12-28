@@ -7,6 +7,7 @@ import { holeDistances } from './holeDistances';
 import { parseCourses } from './osm';
 import type { OsmElement } from './osm';
 import { pack, unpack } from './pack';
+import { isUsable } from '../storage/validate';
 import { getCourse, saveCourse, summarise } from './saved';
 
 const found: FoundCourse = {
@@ -99,6 +100,19 @@ describe('a saved course', () => {
     expect(summarise(getCourse(FAKE_ID)!).holes[0]).toEqual({ number: 1, par: 4, strokeIndex: 7 });
     expect(getCourse('way/2')).toBeNull();
     expect(calls).toHaveLength(0);
+  });
+  it('is accepted from a backup only when it is whole', async () => {
+    const saved = await (async () => {
+      answer = () => reply({ elements: fakeCourse.elements });
+      return JSON.parse(JSON.stringify(await downloadCourse(found, 5))) as Record<string, unknown> & { elements: object[] };
+    })();
+    const broken = (change: object) => isUsable('courses', FAKE_ID, { ...saved, ...change });
+    expect(broken({})).toBe(true);
+    expect(broken({ id: 'way/2' })).toBe(false);
+    expect(broken({ elements: null })).toBe(false);
+    expect(broken({ elements: [null] })).toBe(false);
+    expect(broken({ elements: [{ ...saved.elements[1], line: [[1, 'x']] }] })).toBe(false);
+    expect(broken({ elements: [{ ...saved.elements[1], tags: { golf: 5 } }] })).toBe(false);
   });
   it('gives Claude measured distances, or a reason there are none', async () => {
     const fix = (accuracyM: number, up = 0) => ({ ...fakeSpot(up), accuracyM, at: 1000 });
