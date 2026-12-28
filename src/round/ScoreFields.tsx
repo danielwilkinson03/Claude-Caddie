@@ -2,9 +2,9 @@ import type { Fairway, HoleInfo, HoleScore, Round } from '../types';
 import { countedScore, scoreOf, setPar, setScore, shotsOn, toPar } from './round';
 
 const FAIRWAY: { value: Fairway; label: string }[] = [
-  { value: 'left', label: '‹ Left' },
+  { value: 'left', label: 'Left' },
   { value: 'hit', label: 'Hit' },
-  { value: 'right', label: 'Right ›' },
+  { value: 'right', label: 'Right' },
 ];
 
 /** Everything he can enter about a hole. Used during a round and when fixing a finished one. */
