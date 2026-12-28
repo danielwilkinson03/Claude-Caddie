@@ -1,3 +1,4 @@
+import { rememberPar } from '../course';
 import type { Fairway, HoleInfo, HoleScore, Round } from '../types';
 import { countedScore, scoreOf, setPar, setScore, shotsOn, toPar } from './round';
 
@@ -74,7 +75,16 @@ export function ScoreFields({
       )}
       <div className="row">
         <Stepper label="Penalties" value={score.penalties} min={0} max={9} onChange={(penalties) => onScore({ penalties })} />
-        <Stepper label="Par" value={par} min={3} max={6} onChange={(to) => update((r) => setPar(r, hole.number, to))} />
+        <Stepper
+          label="Par"
+          value={par}
+          min={3}
+          max={6}
+          onChange={(to) => {
+            update((r) => setPar(r, hole.number, to));
+            rememberPar(round.courseId, round.courseName, hole.number, to);
+          }}
+        />
       </div>
       {score.strokes === null && counted !== null ? (
         <button className="btn" onClick={() => onScore({ strokes: counted })}>

@@ -45,6 +45,7 @@ try {
     return route.fulfill({ json: { elements }, headers: { 'access-control-allow-origin': '*' } });
   });
   const page = await context.newPage();
+  page.setDefaultTimeout(8000);
   const crashes = [];
   page.on('pageerror', (e) => crashes.push(e.message));
   const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
@@ -114,9 +115,111 @@ try {
   assert.equal(await page.locator('.review-map .hm-shot path').count(), 1);
   assert.equal(await page.locator('.review-map div.hm-green').first().isVisible().catch(() => false), false);
   await shot('8-review');
+
+  // A green missing from the map: he marks it once, and later rounds measure to it.
+  const button = (name, exact = false) => page.getByRole('button', { name, exact }).first();
+  const fits = async (name) => {
+    const cut = await page.evaluate(() =>
+      [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.offsetHeight < 48).map((b) => b.textContent));
+    assert.deepEqual(cut, [], name);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} is too wide`);
+    await shot(name);
+  };
+  const finish = async () => {
+    await page.getByLabel('Scorecard').click();
+    await page.getByText('Finish round').click();
+    await page.getByText(/Finish anyway/).click();
+    await page.getByText('Start round').waitFor();
+    await page.waitForTimeout(300); // Saving finishes just after the tap, and some steps reload the page next.
+  };
+  await page.goto('http://localhost:4198/');
+  await page.getByText('Start round').click();
+  await button('Options for').click();
+  await fits('9-options');
+  await button('Course and slope rating').click();
+  await page.getByLabel('Rating', { exact: true }).fill('71.4');
+  await page.getByLabel('Slope').fill('128');
+  await button('Save rating').click();
+  await page.getByText('Enter the one for nine holes').waitFor();
+  await page.getByLabel('Rating', { exact: true }).fill('35.7');
+  await fits('10-rating');
+  await button('Save rating').click();
+  await page.getByText('35.7 / 128').waitFor();
+  await button('Pars').click();
+  await button('Hole 4, par 4').click();
+  await button('Hole 4, par 5').waitFor();
+  await fits('11-pars');
+  await button('Pars').click();
+  await button('Start on hole 1').click();
+  await button('Start on 3', true).click();
+  await fits('12-start-hole');
+  await button('Play 9 holes').click();
+  await page.getByText('Hole 3', { exact: true }).waitFor();
+  await stand(515, 380, 25);
+  await button('On the green?').click();
+  await page.getByText('Waiting for a good GPS reading').waitFor();
+  assert.ok(await button('Mark the middle here').isDisabled(), 'a weak position must not be marked');
+  await stand(0, 400);
+  await page.getByText(/finishing \d+ yd from you/).waitFor();
+  await fits('13-mark-far-from-green');
+  await stand(520, 380);
+  await button('Mark the middle here').click();
+  await stand(320, 380);
+  await reads('Center, your mark 200');
+  await fits('14-marked-green');
+  await page.getByLabel('Next hole').click();
+  await page.getByText('Par 5').waitFor();
+  await finish();
+  await page.reload();
+  await page.getByText('Start round').click();
+  assert.ok(!(await page.locator('.cp').innerText()).includes('No green distances'));
+  await page.getByText('Play', { exact: true }).click();
+  await page.getByLabel('Next hole').click();
+  await page.getByLabel('Next hole').click();
+  await stand(320, 380);
+  await reads('Center, your mark 200');
+  await finish();
+
+  // A course with no map at all is remembered too.
+  await page.getByText('Start round').click();
+  await page.getByPlaceholder('Course name (optional)').fill('Example Meadow');
+  await button('18 holes', true).click();
+  await stand(0, 2000);
+  await reads('No map for this course');
+  await fits('15-no-map');
+  await button('On the green?').click();
+  await button('Mark the middle here').click();
+  await button('Score', true).click();
+  await button('Raise Par').click();
+  await button('Close').click();
+  await finish();
+  await page.reload();
+  await stand(150, 2000);
+  await page.getByText('Start round').click();
+  await page.getByText('18 holes · par 73 · no map').waitFor();
+  await fits('16-your-courses');
+  await button('Options for Example Meadow').click();
+  await button('Back 9').click();
+  await button('Start on hole 10').waitFor();
+  await button('Front 9').click();
+  await button('Play 9 holes').click();
+  await page.getByText('Par 5').waitFor();
+  await stand(150, 2000);
+  await reads('Center, your mark 150');
+  await fits('17-no-map-marked');
+  await button('Change green mark').click();
+  await page.getByText('The mark is 150 yd from you').waitFor();
+  await fits('18-change-mark');
+  await button('Remove the mark').click();
+  await button('Tap again to remove it').click();
+  await reads('No map for this course');
+  await finish();
   assert.deepEqual(blocked, [], 'a round must not need a connection');
   assert.deepEqual(crashes, []);
   console.log(`Course check passed. Pictures are in ${out}`);
+} catch (error) {
+  await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(out, 'failed.png') });
+  throw error;
 } finally {
   await browser.close();
   await server.close();

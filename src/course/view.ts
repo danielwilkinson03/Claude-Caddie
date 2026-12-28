@@ -41,12 +41,13 @@ const STRAY_M = 150;
 
 /** `also` holds places that must be in the picture too, such as where shots finished. */
 export function fitHole(
-  line: LatLon[], green: Feature | null, me: LatLon | null, w: number, h: number, also: LatLon[] = [],
+  line: LatLon[], green: Feature | null, me: LatLon | null, w: number, h: number,
+  mark: LatLon | null = null, also: LatLon[] = [],
 ): HoleView {
   const flat = projectionAt(line[0]!);
   const xy = line.map(flat.toXY);
   const ring = green && mainRing(green, flat.toXY);
-  const middle = ring && centroid(ring);
+  const middle = ring ? centroid(ring) : mark && flat.toXY(mark);
   const end = middle ?? xy[xy.length - 1]!;
   const mine = me && flat.toXY(me);
   const start = mine ?? xy[0]!;
