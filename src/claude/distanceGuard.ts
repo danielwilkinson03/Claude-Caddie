@@ -30,7 +30,7 @@ const AFTER_VERB = new RegExp(
   'gi',
 );
 const SPOKEN = `(?:${ONES}|a)[\\s-]+(?:hundred|${TENS})(?:(?:[\\s-]+|\\s+and\\s+)(?:${ONES}|${TENS}))*`;
-const NOT_A_DISTANCE = String.raw`(?!\s*(?:%|percent\b)|[\s*_]+(?:\w+[\s*_]+)?(?:strokes|shots|holes|putts|points|rounds|times|swings|balls|reps|minutes|seconds|hours|days)\b)`;
+const NOT_A_DISTANCE = String.raw`(?!\s*(?:%|percent\b)|[\s*_]+(?:per|an?|every)[\s*_]+(?:18|nine|round|hole)\b|[\s*_]+(?:\w+[\s*_]+)?(?:strokes|shots|holes|putts|points|rounds|times|swings|balls|reps|minutes|seconds|hours|days)\b)`;
 /** A bare number of this size is a yardage unless the words around it say it is a score or a count. */
 const BARE = new RegExp(
   String.raw`(?<![\d.,$])(?<!(?:(?<!\b(?:a|the|your|this|that|each|every)\s)\bshot|\b(?:scored|broke|break|breaking|score (?:of|was|is)))[\s*_]+(?:an? |about |around )?)\b([1-6]\d\d|${SPOKEN})(?![\d%]|[.,]\d)\b${NOT_A_DISTANCE}`,
@@ -39,7 +39,7 @@ const BARE = new RegExp(
 /** Shorter ones need words that make them a distance. */
 const AWAY = new RegExp(String.raw`(?<![\d.])(${RANGE})(?=[\s*_]+(?:away|from (?:here|there)|club|left to)\b)`, 'gi');
 const AFTER_PLACE = new RegExp(
-  String.raw`(\b(?:pin|flag|green|front|back|middle|bunker|water|averages?|distance)\b(?:'s|[\s*_]+(?:is|sits|at|of))?[\s*_]+(?:(?:about|around|roughly|only|just|at)[\s*_]+)*)(${RANGE})(?![\d%])${NOT_A_DISTANCE}`,
+  String.raw`(?<!\b(?:putting|putts|scoring)[\s*_]+)(\b(?:pin|flag|green|front|back|middle|bunker|water|averages?|distance)\b(?:'s|[\s*_]+(?:is|sits|at|of))?[\s*_]+(?:(?:about|around|roughly|only|just|at)[\s*_]+)*)(${RANGE})(?![\d%]|[.,]\d)${NOT_A_DISTANCE}`,
   'gi',
 );
 /** Numbers smaller than this without a unit are far more likely strokes or holes than yards. */

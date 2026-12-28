@@ -23,6 +23,11 @@ describe('removeUnknownDistances', () => {
     'You found the green 45% of the time.',
     'You averaged 92 and 34 putts in 2026.',
     'Your 7 iron averages 150, and you are 162 away.',
+    'Your putting average is 34.2 per 18 holes.',
+    'You average 34.2 putts.',
+    'Your putting average is 34.2, down from 36.',
+    'You average 36.5 per round.',
+    'Your average is **38.0** a round.',
   ])('keeps %s', (text) => expect(clean(text)).toBe(text));
 
   it.each([
@@ -42,6 +47,8 @@ describe('removeUnknownDistances', () => {
     ['It is about 155 from here.', `It is about ${LEFT_OUT} from here.`],
     ['The pin is 155.', `The pin is ${LEFT_OUT}.`],
     ["The pin's about 85.", `The pin's about ${LEFT_OUT}.`],
+    ['Your 7 iron averages 155.5.', `Your 7 iron averages ${LEFT_OUT}.`],
+    ['Your average is 140 per club.', `Your average is ${LEFT_OUT} per club.`],
     ['Your 7 iron averages 155.', `Your 7 iron averages ${LEFT_OUT}.`],
     ['Pull your 155 club.', `Pull your ${LEFT_OUT} club.`],
     ['That was a shot 155 or so.', `That was a shot ${LEFT_OUT} or so.`],
