@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useHeightDownloads } from '../conditions/elevation';
 import { useGps } from '../gps/gps';
 import { useList } from '../storage/store';
 import type { CourseSummary, TeeRating } from '../types';
@@ -32,7 +31,6 @@ export function CoursePicker({ onPick, onLook }: { onPick: Pick | null; onLook?:
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const chosen = playable.find((p) => p.course.id === optionsFor);
   const saved = useSavedCourses();
-  useHeightDownloads(saved);
   const [text, setText] = useState('');
   const { work, found } = useJob();
   const busy = !!work && 'doing' in work;

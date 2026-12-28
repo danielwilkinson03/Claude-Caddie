@@ -1,3 +1,4 @@
+export { CourseHeights } from './CourseHeights';
 export { CoursePicker } from './CoursePicker';
 export { CoursesScreen } from './CoursesScreen';
 export { HoleMap } from './HoleMap';

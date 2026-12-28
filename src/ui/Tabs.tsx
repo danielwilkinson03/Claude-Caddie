@@ -30,7 +30,7 @@ export function Tabs({ current, onOpen }: { current: Tab; onOpen: (tab: Tab) => 
   );
 }
 
-/** The keyboard leaves little room, so the tabs make way for it. It takes far more height than anything else can. */
+/** The keyboard leaves little room, so the tabs make way for it. Split screen is short too, but nothing is being typed. */
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -40,7 +40,7 @@ function useKeyboardOpen() {
       const height = Math.min(innerHeight, visualViewport?.height ?? innerHeight);
       if (innerWidth !== width) [width, tallest] = [innerWidth, 0]; // The phone was turned.
       tallest = Math.max(tallest, height);
-      setOpen(height < tallest - 150);
+      setOpen(height < tallest - 150 && document.activeElement instanceof HTMLInputElement);
     };
     check();
     addEventListener('resize', check);

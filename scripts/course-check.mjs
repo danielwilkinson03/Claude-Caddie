@@ -80,6 +80,7 @@ try {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
+  const button = (name, exact = false) => page.getByRole('button', { name, exact }).first();
   const crashes = [];
   page.on('pageerror', (e) => crashes.push(e.message));
   const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
@@ -102,6 +103,7 @@ try {
   await page.getByText('Download', { exact: true }).click();
   await page.getByText('Play', { exact: true }).waitFor();
   await shot('2-downloaded');
+  await button('Back').click(); // Heights still arrive after he leaves.
 
   // Ground heights follow in the background.
   await page.waitForFunction(
@@ -236,7 +238,6 @@ try {
   assert.deepEqual(needed(), [], 'a round must not need a connection');
 
   // A green missing from the map: he marks it once, and later rounds measure to it.
-  const button = (name, exact = false) => page.getByRole('button', { name, exact }).first();
   const fits = async (name) => {
     const cut = await page.evaluate(() =>
       [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.offsetHeight < 48).map((b) => b.textContent));
@@ -355,6 +356,10 @@ try {
 
   // A search that fails while he is on another menu still says so when he comes back.
   await button('Courses', true).click();
+  await page.setViewportSize({ width: 412, height: 520 }); // Split screen.
+  await page.waitForTimeout(200);
+  assert.ok(await page.getByLabel('Main menu').isVisible(), 'split screen keeps the menu');
+  await page.setViewportSize({ width: 412, height: 870 });
   await page.getByLabel('Course name').fill('Example');
   await page.setViewportSize({ width: 412, height: 520 }); // The keyboard opens.
   await page.getByLabel('Main menu').waitFor({ state: 'hidden' });

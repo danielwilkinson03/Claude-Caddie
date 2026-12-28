@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ClaudeScreen } from './claude';
 import { ClubsScreen } from './clubs/ClubsScreen';
-import { CoursePreview, CoursesScreen } from './course';
+import { CourseHeights, CoursePreview, CoursesScreen } from './course';
 import { HomeScreen } from './home/HomeScreen';
 import { HistoryScreen } from './round/HistoryScreen';
 import { RoundDetail } from './round/RoundDetail';
@@ -43,6 +43,7 @@ export function App() {
           </button>
         </div>
       )}
+      {view.name !== 'round' && <CourseHeights />}
       {view.name === 'home' && (
         <HomeScreen
           onStart={() => setView({ name: 'start' })}
