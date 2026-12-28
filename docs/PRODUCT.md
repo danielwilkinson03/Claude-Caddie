@@ -1,0 +1,35 @@
+# Product principles
+
+## Who it's for
+One golfer, Daniel, on a Pixel 9 Pro. It replaces 18Birdies and adds Claude at the center. It is not built for other users, so skip accounts, social features and onboarding flows.
+
+## What it does
+- Course maps with distances to greens, hazards and other targets
+- Shot tracking and scorekeeping
+- Club suggestions
+- Claude, for questions, round analysis and ways to improve
+
+## Principles
+When two ideas conflict, the higher one wins.
+
+1. **Honest beats complete.** A missing distance is better than a wrong one. Say when the app isn't sure.
+2. **Easy on the course beats everything else a feature could offer.** Judge each in-round screen by whether it reads at a glance in bright sun and works one-handed. <!-- verify: one-handed -->
+3. **Fewer taps beats more detail.** Logging a shot or score must be quick. Ask for optional detail after the round.
+4. **No clutter in a round.** History, statistics, settings and long analysis stay off the in-round screens.
+5. **Claude is the center, not an add-on.** Claude can use rounds, shots and club data to answer, so new features should make their data available to it.
+6. **Works without signal.** Playing a round never depends on a connection.
+7. **Advice comes from Daniel's own game.** Base club suggestions and analysis on his recorded shots. When there are too few, say so.
+
+## Not now
+- Tournament mode
+- Ads of any kind (never)
+
+## Needs Daniel's OK first
+- Anything that costs money, including paid course data, paid maps and Claude usage
+- Adding anything to the in-round screens beyond distances, map, club suggestion, shot tracking, score and Claude <!-- verify -->
+- Removing a feature he uses
+- Deleting or resetting saved data
+
+## Still to decide
+- How the app connects to Claude, and what that costs
+- Where course maps and hazard locations come from
