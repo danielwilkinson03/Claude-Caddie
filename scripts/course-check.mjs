@@ -160,12 +160,19 @@ try {
   assert.match(says, /^150 plays like 17[01] 10 mph · up 1[67] ft 5 min ago · Open-Meteo$/);
   assert.equal(await conditions.getByRole('img').getAttribute('aria-label'), 'Wind into you');
   const fits = await conditions.evaluate((e) => {
-    // The longest wording it can ever hold.
+    // The longest wordings, in ordinary text and in text half as wide again.
     const [plays, row] = [e.querySelector('.cl-plays'), e.querySelector('.cl-row')];
     const kept = [plays.innerHTML, row.lastChild.textContent];
     plays.innerHTML = '280 plays like <b>388</b>';
-    row.lastChild.textContent = '30 mph · hills unknown';
-    const ok = e.scrollWidth <= e.clientWidth && plays.getBoundingClientRect().right < row.getBoundingClientRect().left;
+    const ok = ['', '0.25em'].every((spacing) =>
+      ['30 mph · hills unknown', '34 mph, too strong for a club suggestion'].every((words) => {
+        e.style.letterSpacing = spacing;
+        row.lastChild.textContent = words;
+        const [a, b] = [plays.getBoundingClientRect(), row.parentElement.getBoundingClientRect()];
+        return e.scrollWidth <= e.clientWidth && (a.right <= b.left || a.bottom <= b.top + 1);
+      }),
+    );
+    e.style.letterSpacing = '';
     plays.innerHTML = kept[0];
     row.lastChild.textContent = kept[1];
     return ok;
