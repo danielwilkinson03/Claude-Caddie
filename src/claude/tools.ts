@@ -15,7 +15,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'get_game_stats',
     description:
-      'Scoring, putting and penalty statistics across all finished rounds and the last five, plus a list of recent rounds with their roundId. Start here for questions about trends, a past round, or what to improve.',
+      'Handicap estimate, trend, and scoring, fairway, green, putting and penalty statistics across all finished rounds, the last twenty and the last five, plus a list of recent rounds with their roundId. Start here for questions about trends, a past round, or what to improve.',
     input_schema: noInput,
   },
   {
@@ -27,7 +27,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'get_round',
     description:
-      'One round hole by hole: score, putts, penalties, and each tracked shot. Get the roundId from get_game_stats.',
+      'One round hole by hole: score, putts, fairway, penalties, and each tracked shot. Get the roundId from get_game_stats.',
     input_schema: {
       type: 'object',
       properties: { roundId: { type: 'string' } },

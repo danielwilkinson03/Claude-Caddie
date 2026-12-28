@@ -57,7 +57,7 @@ function server(locker: LockerStub): McpServer {
     {
       title: 'Game statistics',
       description:
-        'Scoring, putting and penalty statistics across all finished rounds and the last five, plus recent rounds with their roundId. Start here for trends, a past round, or what to improve.',
+        'Handicap estimate, trend, and scoring, fairway, green, putting and penalty statistics across all finished rounds, the last twenty and the last five, plus recent rounds with their roundId. Start here for trends, a past round, or what to improve.',
       annotations: readOnly,
     },
     () => answer('stats', nothingYet),
@@ -77,7 +77,7 @@ function server(locker: LockerStub): McpServer {
     {
       title: 'One round',
       description:
-        'One round hole by hole: score, putts, penalties and each tracked shot. Get the roundId from get_game_stats.',
+        'One round hole by hole: score, putts, fairway, penalties and each tracked shot. Get the roundId from get_game_stats.',
       inputSchema: z.object({ roundId: z.string().max(100) }),
       annotations: readOnly,
     },

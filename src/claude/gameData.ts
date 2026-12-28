@@ -1,81 +1,22 @@
-import { bagOf, isPutter, lengthsByClub, MIN_SHOTS } from '../clubs/clubs';
 import { shotLength } from '../round/round';
-import type { Club, HoleScore, Round, Shot } from '../types';
+import { formatIndex, handicap } from '../stats/handicap';
+import {
+  clubSpreads, finishedRounds, greenInRegulation, playedHoles, scoring, scoringOf, trend,
+} from '../stats/stats';
+import type { Club, Round, Shot } from '../types';
 
 // Everything Claude is told about the game is worked out here, in app code.
 // Rules: every distance lives under a key containing "Yards" (the distance guard
 // relies on it), and GPS positions never leave the phone.
 
-function quantile(sorted: number[], q: number): number {
-  const at = (sorted.length - 1) * q;
-  const low = Math.floor(at);
-  const high = Math.ceil(at);
-  return Math.round(sorted[low]! + (sorted[high]! - sorted[low]!) * (at - low));
-}
-
-const mean = (values: number[]) =>
-  values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 100) / 100 : null;
-
 export function clubStats(clubs: Club[], rounds: Round[]) {
-  const measured = lengthsByClub(rounds);
-  return bagOf(clubs)
-    .filter((club) => !isPutter(club))
-    .map((club) => {
-      const lengths = [...(measured.get(club.id) ?? [])].sort((a, b) => a - b);
-      return {
-        club: club.name,
-        enteredCarryYards: club.carryYards,
-        measuredShots: lengths.length,
-        enoughShotsToTrust: lengths.length >= MIN_SHOTS,
-        ...(lengths.length > 0 && {
-          medianTotalYards: quantile(lengths, 0.5),
-          middleHalfFromYards: quantile(lengths, 0.25),
-          middleHalfToYards: quantile(lengths, 0.75),
-        }),
-      };
-    });
-}
-
-interface PlayedHole {
-  number: number;
-  par: number;
-  strokes: number;
-  score: HoleScore;
-}
-
-function playedHoles(round: Round): PlayedHole[] {
-  return round.holes.flatMap((hole) => {
-    const score = round.scores[hole.number];
-    return score && score.strokes !== null
-      ? [{ number: hole.number, par: hole.par, strokes: score.strokes, score }]
-      : [];
-  });
-}
-
-/** Reached the green with two putts left for par. Null when putts weren't recorded. */
-function greenInRegulation(hole: PlayedHole): boolean | null {
-  return hole.score.putts === null ? null : hole.strokes - hole.score.putts <= hole.par - 2;
-}
-
-function scoring(holes: PlayedHole[]) {
-  const withPutts = holes.filter((h) => h.score.putts !== null);
-  const toPar = (list: PlayedHole[]) => mean(list.map((h) => h.strokes - h.par));
-  return {
-    holesScored: holes.length,
-    averageToParPerHole: toPar(holes),
-    averageToParOnPar3s: toPar(holes.filter((h) => h.par === 3)),
-    averageToParOnPar4s: toPar(holes.filter((h) => h.par === 4)),
-    averageToParOnPar5s: toPar(holes.filter((h) => h.par === 5)),
-    birdiesOrBetter: holes.filter((h) => h.strokes < h.par).length,
-    pars: holes.filter((h) => h.strokes === h.par).length,
-    bogeys: holes.filter((h) => h.strokes === h.par + 1).length,
-    doublesOrWorse: holes.filter((h) => h.strokes >= h.par + 2).length,
-    penalties: holes.reduce((sum, h) => sum + h.score.penalties, 0),
-    holesWithPuttsRecorded: withPutts.length,
-    averagePuttsPerHole: mean(withPutts.map((h) => h.score.putts ?? 0)),
-    threePuttsOrWorse: withPutts.filter((h) => (h.score.putts ?? 0) >= 3).length,
-    greensInRegulation: withPutts.filter((h) => greenInRegulation(h)).length,
-  };
+  return clubSpreads(clubs, rounds).map(({ club, shots, enough, yards }) => ({
+    club: club.name,
+    enteredCarryYards: club.carryYards,
+    measuredShots: shots,
+    enoughShotsToTrust: enough,
+    ...(yards && { medianTotalYards: yards.median, middleHalfFromYards: yards.from, middleHalfToYards: yards.to }),
+  }));
 }
 
 const day = (at: number) => {
@@ -100,12 +41,40 @@ export function roundSummary(round: Round) {
   };
 }
 
+const NOT_IN_HANDICAP = {
+  'no-rating': 'no course rating and slope entered',
+  'wrong-rating': 'the rating entered is for a different number of holes',
+  'missing-scores': 'not every hole has a score',
+};
+
+/** The handicap written the way golfers write it, so a plus handicap can't be mistaken for a high one. */
+export function handicapEstimate(rounds: Round[]) {
+  const h = handicap(rounds);
+  return {
+    estimatedHandicapIndex: h.index === null ? null : formatIndex(h.index),
+    official: false,
+    ...(h.index === null && { moreHolesNeeded: h.holesNeeded }),
+    roundsUsable: h.rounds.length,
+    roundsAveraged: h.rounds.filter((r) => r.counts).length,
+    includesNineHoleRounds: h.usesNineHoles,
+    mayBeSlightlyHigh: h.guessedLimits,
+    roundsLeftOut: Object.entries(h.leftOut)
+      .filter(([, count]) => count > 0)
+      .map(([why, count]) => ({ rounds: count, why: NOT_IN_HANDICAP[why as keyof typeof NOT_IN_HANDICAP] })),
+  };
+}
+
 export function gameStats(rounds: Round[]) {
+  // A round with shots but no scores is still listed, so Claude can look it up.
   const finished = rounds.filter((r) => r.finishedAt !== null).sort((a, b) => b.startedAt - a.startedAt);
+  const scored = finishedRounds(rounds);
   return {
     finishedRounds: finished.length,
-    allRounds: scoring(finished.flatMap(playedHoles)),
-    lastFiveRounds: scoring(finished.slice(0, 5).flatMap(playedHoles)),
+    handicap: handicapEstimate(rounds),
+    allRounds: scoringOf(scored),
+    lastTwentyRounds: scoringOf(scored.slice(0, 20)),
+    lastFiveRounds: scoringOf(scored.slice(0, 5)),
+    trend: trend(rounds),
     recentRounds: finished.slice(0, 20).map((r) => {
       const { roundId, date, course, holesScored, totalStrokes, toPar } = roundSummary(r);
       return { roundId, date, course, holesScored, totalStrokes, toPar };
@@ -128,6 +97,7 @@ function describeShots(shots: Shot[], clubs: Club[]) {
       return {
         club: shot.club === null ? 'not recorded' : (names.get(shot.club) ?? 'removed club'),
         measuredYards: length.yards,
+        ...(shot.mishit && { mishit: true }),
         ...(length.yards === null && { whyNotMeasured: NO_LENGTH[length.why] }),
       };
     });
@@ -145,6 +115,7 @@ export function roundDetail(round: Round, clubs: Club[]) {
         strokes: score?.strokes ?? null,
         putts: score?.putts ?? null,
         penalties: score?.penalties ?? 0,
+        ...(hole.par >= 4 && { fairway: score?.fairway ?? null }),
         greenInRegulation: played ? greenInRegulation(played) : null,
         shots: describeShots(
           round.shots.filter((s) => s.hole === hole.number),
