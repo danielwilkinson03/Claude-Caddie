@@ -36,7 +36,13 @@ function rest(line: XY[], along: number): XY[] {
   return out.length ? out : [line[line.length - 1]!];
 }
 
-export function fitHole(line: LatLon[], green: Feature | null, me: LatLon | null, w: number, h: number): HoleView {
+/** Something further than this from the hole is a stray reading, and would shrink the hole to a dot. */
+const STRAY_M = 150;
+
+/** `also` holds places that must be in the picture too, such as where shots finished. */
+export function fitHole(
+  line: LatLon[], green: Feature | null, me: LatLon | null, w: number, h: number, also: LatLon[] = [],
+): HoleView {
   const flat = projectionAt(line[0]!);
   const xy = line.map(flat.toXY);
   const ring = green && mainRing(green, flat.toXY);
@@ -52,7 +58,8 @@ export function fitHole(line: LatLon[], green: Feature | null, me: LatLon | null
   const turn = (p: XY): XY => ({ x: p.x * up.y - p.y * up.x, y: -(p.x * up.x + p.y * up.y) });
 
   const along = mine ? Math.min(nearestOnLine(mine, xy).along, Math.max(0, lineLength(xy) - 1)) : 0;
-  const show = [start, end, ...rest(xy, along), ...(ring ?? [])].map(turn);
+  const extra = also.map(flat.toXY).filter((p) => nearestOnLine(p, xy).away <= STRAY_M);
+  const show = [start, end, ...rest(xy, along), ...(ring ?? []), ...extra].map(turn);
   const min = { x: Math.min(...show.map((p) => p.x)), y: Math.min(...show.map((p) => p.y)) };
   const max = { x: Math.max(...show.map((p) => p.x)), y: Math.max(...show.map((p) => p.y)) };
   const scale = Math.min(

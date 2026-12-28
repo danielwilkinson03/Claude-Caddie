@@ -125,7 +125,11 @@ function HolePicture({ course, hole, line, me, shots, hazards }: PictureProps) {
     return () => watch.disconnect();
   }, []);
 
-  const view = useMemo(() => fitHole(line, hole.green, me, size.w, size.h), [line, hole.green, me, size.w, size.h]);
+  const view = useMemo(() => {
+    // Looking back at a hole, every shot belongs in the picture. While playing, what is left of the hole matters more.
+    const ends = me ? [] : shots.flatMap((s) => [s.start, s.end]).filter((p) => p !== null);
+    return fitHole(line, hole.green, me, size.w, size.h, ends);
+  }, [line, hole.green, me, shots, size.w, size.h]);
   const path = (points: LatLon[], close: boolean) => {
     const d = points.map((p) => view.toScreen(p)).map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`);
     return `M${d.join('L')}${close ? 'Z' : ''}`;
