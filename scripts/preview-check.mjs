@@ -181,6 +181,8 @@ try {
   await stand(330);
   assert.equal(await spots(), 0, 'a spot he has passed is gone');
   await shot('11-plan-passed');
+  await stand(330, 0, 45);
+  assert.equal(await spots(), 0, 'and stays gone when GPS gets too weak');
   await button('Next hole').click();
   assert.equal(await spots(), 0, 'nothing on a hole without a plan');
 

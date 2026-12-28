@@ -50,7 +50,11 @@ export function HoleMap(props: HoleMapProps) {
   // The plan is only for playing the hole, not for looking back at it.
   const plan = useDoc('holePlans', onTargetYards && course && hole?.line ? planId(course, hole) : null);
   const here = measured?.away ? null : me;
-  const planned = useMemo(() => (hole?.line && plan ? spotsAhead(hole.line, here, plan.spots) : NO_SPOTS), [hole, here, plan]);
+  // When GPS drops out, spots he has already passed must not come back.
+  const [lastHere, setLastHere] = useState(here);
+  if (here && here !== lastHere) setLastHere(here);
+  const known = here ?? lastHere;
+  const planned = useMemo(() => (hole?.line && plan ? spotsAhead(hole.line, known, plan.spots) : NO_SPOTS), [hole, known, plan]);
 
   // Only a good position is used to suggest a club.
   const target = gps.state === 'good' && green ? green.center : null;

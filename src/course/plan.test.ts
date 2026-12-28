@@ -83,6 +83,12 @@ describe('planned shots', () => {
     expect(left(fakeSpot(260, -40))).toEqual([2]);
     expect(left(fakeSpot(390))).toEqual([]);
   });
+  it('keeps a spot beyond the corner of a dogleg while he stands short of it', () => {
+    const line = [fakeSpot(0), fakeSpot(250), fakeSpot(250, 200)];
+    const spots = [fakeSpot(280, -30)];
+    expect(spotsAhead(line, fakeSpot(255, -5), spots)).toHaveLength(1);
+    expect(spotsAhead(line, fakeSpot(255, 40), spots)).toHaveLength(0);
+  });
   it('has no shot to a green that is not on the map, unless he marked it', () => {
     expect(legsOf(fakeSpot(0, 400), [], greenMiddle(three, null))).toEqual([]);
     near(legsOf(fakeSpot(320, 380), [], greenMiddle(three, fakeSpot(520, 380)))[0]!.yards, 200);

@@ -119,7 +119,8 @@ export function spotsAhead(line: LatLon[], me: LatLon | null, spots: LatLon[]): 
   const flat = projectionAt(line[0]!);
   const xy = line.map(flat.toXY);
   const mine = progress(flat.toXY(me), xy);
-  return all.filter(({ at }) => distanceMetres(me, at) > REACHED_M && progress(flat.toXY(at), xy) > mine);
+  // Everything outside a corner is level with it, so a spot level with him may still be ahead and stays.
+  return all.filter(({ at }) => distanceMetres(me, at) > REACHED_M && progress(flat.toXY(at), xy) >= mine);
 }
 
 export interface Leg {
