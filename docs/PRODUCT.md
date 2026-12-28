@@ -16,6 +16,7 @@ When two ideas conflict, the higher one wins.
 2. **Easy on the course beats everything else a feature could offer.** Judge each in-round screen by whether it reads at a glance in bright sun and works one-handed. <!-- verify: one-handed -->
 3. **Fewer taps beats more detail.** Logging a shot or score must be quick. Ask for optional detail after the round.
 4. **No clutter in a round.** History, statistics, settings and long analysis stay off the in-round screens.
+   Outside a round the opposite holds: the menus can be full of detail, as long as each page leads with what matters most.
 5. **Claude is the center, not an add-on.** Claude can use rounds, shots and club data to answer, so new features should make their data available to it.
 6. **Works without signal.** Playing a round never depends on a connection.
 7. **Advice comes from Daniel's own game.** Base club suggestions and analysis on his recorded shots. When there are too few, say so.
@@ -39,6 +40,6 @@ When two ideas conflict, the higher one wins.
 - Wind and temperature come from Open-Meteo (free for personal use; credit and link it wherever its numbers show). Ground heights come from the open Terrain Tiles on AWS and are saved with the course.
 - "Plays like" uses common rules of thumb: 1% longer per mph into the wind, 0.5% shorter per mph of helping wind, about 2 yards per 10°F on a 250 yard shot, and a yard for every yard up or down. It shows only from 40 to 280 yards and in winds up to 30 mph. In a stronger wind the app suggests no club. Weather over an hour old is dropped.
 
-- The course preview measures from the tee drawn on the map, or another tee box Daniel picks, never from GPS. It says so on screen, because tee markers move. It leaves out wind and hills. Plans are saved per hole. During a round the hole map shows the planned spots still ahead, and nothing on a hole without a plan.
+- The course preview measures from the tee drawn on the map, or another tee box Daniel picks, never from GPS. It says so on screen, because tee markers move. It leaves out wind and hills. It opens from the Courses menu, under Look at the holes. Plans are saved per hole. During a round the hole map shows the planned spots still ahead, and nothing on a hole without a plan.
 
 ## Still to decide

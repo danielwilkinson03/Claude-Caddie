@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGps } from '../gps/gps';
 import { useDoc } from '../storage/store';
+import { Icon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
 import type { ClaudeScreenProps } from './ClaudeScreen';
 import { measureFromHere } from './distances';
@@ -56,11 +57,15 @@ export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) 
       {SUGGESTIONS[place].map(({ label, question }) => (
         <button
           key={label}
-          className="btn huge"
+          className="btn item"
           disabled={!link.connected || !online || waiting !== null}
           onClick={() => void ask(`${now}${question}${about} Use my Claude Caddie data.`)}
         >
-          {label}
+          <span className="grow">
+            {label}
+            <small className="muted">{question}</small>
+          </span>
+          <Icon name="next" />
         </button>
       ))}
       {waiting && (

@@ -79,6 +79,12 @@ try {
     return all.map((t) => Number(t.match(/\n\s*(\d+)\s*\n/)[1]));
   };
 
+  const look = async () => {
+    await button('Courses', true).click();
+    await button(/holes · par/).click();
+    await button('Look at the holes').click();
+  };
+
   await page.goto(ORIGIN);
   await button('Clubs').click();
   await button('Start with a common set').click();
@@ -87,20 +93,18 @@ try {
     await page.getByLabel('Your usual distance, in yards').fill(String(yards));
     await button('Save', true).click();
   }
-  await button('Back').click();
-  await button('Preview a course').click();
+  await button('Courses', true).click();
   await shot('1-no-courses');
   await page.getByLabel('Course name').fill('Example');
   await button('Search', true).click();
   await page.getByText('Download', { exact: true }).click();
-  await page.getByText('View', { exact: true }).waitFor();
+  await button(/holes · par/).waitFor();
   await shot('2-courses');
 
   // Airplane mode from here, including closing and reopening the app.
   online = false;
   await page.reload();
-  await button('Preview a course').click();
-  await button(/View$/).click();
+  await look();
   await page.getByLabel(/Map of the course/).waitFor();
   assert.equal(await page.locator('.pv-number').count(), 3, 'every hole on the map has its number');
   await shot('3-whole-course');
@@ -148,8 +152,7 @@ try {
   await shot('9-hole-not-mapped');
   await page.waitForTimeout(300);
   await page.reload();
-  await button('Preview a course').click();
-  await button(/View$/).click();
+  await look();
   // On the course map, a tap on a hole opens it.
   const number = await page.locator('.pv-number circle').first().boundingBox();
   await page.touchscreen.tap(number.x + 10, number.y + 10);
@@ -157,8 +160,7 @@ try {
   assert.deepEqual(await legs(), kept, 'the plan and tee are remembered');
   await button('All holes').click();
   await button('Back').click();
-  await button('Back').click();
-  await button('Start round').waitFor();
+  await button(/holes · par/).waitFor();
 
   assert.deepEqual(blocked.filter((url) => !url.includes('elevation-tiles')), [], 'the preview must not need a connection');
 
@@ -170,6 +172,7 @@ try {
   };
   await context.grantPermissions(['geolocation']);
   await stand(50);
+  await button('Home', true).click();
   await button('Start round').click();
   await page.getByText('Play', { exact: true }).click();
   await page.locator('.pv-spot').waitFor();

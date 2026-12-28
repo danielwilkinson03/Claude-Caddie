@@ -54,9 +54,11 @@ try {
     permissions: ['geolocation'], geolocation: spot(0),
   });
   let online = false;
+  let held = null; // While set, the search waits for it before failing.
   const blocked = [];
   await context.route((url) => url.hostname !== 'localhost', async (route) => {
     if (!online) {
+      if (route.request().url().includes('nominatim')) await held;
       blocked.push(route.request().url());
       return route.abort();
     }
@@ -78,6 +80,7 @@ try {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
+  const button = (name, exact = false) => page.getByRole('button', { name, exact }).first();
   const crashes = [];
   page.on('pageerror', (e) => crashes.push(e.message));
   const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
@@ -100,6 +103,7 @@ try {
   await page.getByText('Download', { exact: true }).click();
   await page.getByText('Play', { exact: true }).waitFor();
   await shot('2-downloaded');
+  await button('Back').click(); // Heights still arrive after he leaves.
 
   // Ground heights follow in the background.
   await page.waitForFunction(
@@ -210,6 +214,7 @@ try {
   };
   await changeSaved(10);
   assert.match(await page.locator('.suggestion').innerText(), /^Example Long/);
+  await shot('7e-suggestion');
   await changeSaved(34);
   assert.match(await conditions.innerText(), /^34 mph, too strong for a club suggestion/);
   assert.equal(await page.locator('.suggestion').count(), 0);
@@ -224,8 +229,6 @@ try {
   await page.getByLabel('Scorecard').click();
   await page.getByText('Finish round').click();
   await page.getByText(/Finish anyway/).click();
-  await page.getByText('Rounds').click();
-  await page.getByRole('button', { name: /Example Links/ }).click();
   await page.getByRole('button', { name: /Hole 1, par 4/ }).click();
   assert.equal(await page.locator('.review-map .hm-shot path').count(), 1);
   assert.equal(await page.locator('.review-map div.hm-green').first().isVisible().catch(() => false), false);
@@ -235,7 +238,6 @@ try {
   assert.deepEqual(needed(), [], 'a round must not need a connection');
 
   // A green missing from the map: he marks it once, and later rounds measure to it.
-  const button = (name, exact = false) => page.getByRole('button', { name, exact }).first();
   const fits = async (name) => {
     const cut = await page.evaluate(() =>
       [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.offsetHeight < 48).map((b) => b.textContent));
@@ -247,6 +249,7 @@ try {
     await page.getByLabel('Scorecard').click();
     await page.getByText('Finish round').click();
     await page.getByText(/Finish anyway/).click();
+    await page.getByLabel('Back', { exact: true }).click();
     await page.getByText('Start round').waitFor();
     await page.waitForTimeout(300); // Saving finishes just after the tap, and some steps reload the page next.
   };
@@ -309,6 +312,7 @@ try {
   await button('On the green?').click();
   await button('Mark the middle here').click();
   await button('Score', true).click();
+  await button('Not a par 4').click();
   await button('Raise Par').click();
   await button('Close').click();
   await finish();
@@ -334,6 +338,51 @@ try {
   await button('Remove the mark').click();
   await button('Tap again to remove it').click();
   await reads('No map for this course');
+  await finish();
+
+  // He can't remove a course while playing it.
+  await page.getByText('Start round').click();
+  await button('Example Meadow').click();
+  await page.getByText('Hole 1', { exact: true }).waitFor();
+  await button('Scorecard').click();
+  await button('Main menu').click();
+  await button('Courses', true).click();
+  await button('Example Meadow').click();
+  await page.getByText('Finish the round you have going').waitFor();
+  assert.equal(await page.getByText('Remove this course').count(), 0);
+  await button('Close').click();
+  await button('Resume round').click();
+  await finish();
+
+  // A search that fails while he is on another menu still says so when he comes back.
+  await button('Courses', true).click();
+  await page.setViewportSize({ width: 412, height: 520 }); // Split screen.
+  await page.waitForTimeout(200);
+  assert.ok(await page.getByLabel('Main menu').isVisible(), 'split screen keeps the menu');
+  await page.setViewportSize({ width: 412, height: 870 });
+  await page.getByLabel('Course name').fill('Example');
+  await page.setViewportSize({ width: 412, height: 520 }); // The keyboard opens.
+  await page.getByLabel('Main menu').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 412, height: 870 });
+  let release;
+  held = new Promise((done) => (release = done));
+  await button('Search', true).click();
+  await page.getByText('Searching').waitFor();
+  await button('Stats', true).click();
+  release();
+  await button('Courses', true).click();
+  await page.locator('.cp .notice').waitFor({ timeout: 20_000 });
+  assert.match(blocked.pop(), /nominatim/); // The one connection he asked for.
+  await button('Home', true).click();
+
+  // The Courses tab: the same courses, their history, and the same way to start.
+  await button('Courses', true).click();
+  await fits('19-courses');
+  await button('Example Meadow').click();
+  await page.getByText('Rounds here').waitFor();
+  await fits('20-course');
+  await button('Play 18 holes').click();
+  await page.getByText('Hole 1', { exact: true }).waitFor();
   await finish();
   assert.deepEqual(needed(), [], 'a round must not need a connection');
   assert.deepEqual(crashes, []);

@@ -1,18 +1,26 @@
 import { useState } from 'react';
 import { ClaudeScreen } from './claude';
 import { ClubsScreen } from './clubs/ClubsScreen';
-import { PreviewScreen } from './course';
+import { CourseHeights, CoursePreview, CoursesScreen } from './course';
+import { HomeScreen } from './home/HomeScreen';
 import { HistoryScreen } from './round/HistoryScreen';
+import { RoundDetail } from './round/RoundDetail';
 import { RoundScreen } from './round/RoundScreen';
 import { StartScreen } from './round/StartScreen';
 import { activeRound, toPar, totals } from './round/round';
+import { startRound } from './round/start';
 import { StatsScreen } from './stats';
 import { SettingsScreen } from './SettingsScreen';
 import { store, useList, useSaveError } from './storage/store';
+import type { Round } from './types';
+import { Icon } from './ui/icons';
+import { isTab, Tabs, type Tab } from './ui/Tabs';
 
 type View =
-  | { name: 'home' | 'start' | 'clubs' | 'history' | 'stats' | 'settings' | 'preview' }
+  | { name: Tab | 'start' | 'settings' }
   | { name: 'round'; id: string }
+  | { name: 'preview'; courseId: string }
+  | { name: 'finished'; id: string; back: View }
   | { name: 'claude'; roundId: string | null; hole: number | null; back: View };
 
 export function App() {
@@ -21,6 +29,9 @@ export function App() {
   const [view, setView] = useState<View>(active ? { name: 'round', id: active.id } : { name: 'home' });
   const saveError = useSaveError();
   const home = () => setView({ name: 'home' });
+  const play = (id: string) => setView({ name: 'round', id });
+  const openRound = (id: string) => setView({ name: 'finished', id, back: view });
+  const askClaude = (roundId: string | null, hole: number | null) => setView({ name: 'claude', roundId, hole, back: view });
 
   return (
     <>
@@ -32,75 +43,62 @@ export function App() {
           </button>
         </div>
       )}
+      {view.name !== 'round' && <CourseHeights />}
       {view.name === 'home' && (
-        <main className="screen home">
-          <h1>Claude Caddie</h1>
-          {active ? (
-            <button className="btn primary huge" onClick={() => setView({ name: 'round', id: active.id })}>
-              Resume round
-              <small>
-                {active.courseName} · hole {active.currentHole} · {toPar(totals(active).toPar)}
-              </small>
-            </button>
-          ) : (
-            <button className="btn primary huge" onClick={() => setView({ name: 'start' })}>
-              Start round
-            </button>
-          )}
-          <button
-            className="btn huge"
-            onClick={() => setView({ name: 'claude', roundId: null, hole: null, back: { name: 'home' } })}
-          >
-            Ask Claude
-          </button>
-          <button className="btn" onClick={() => setView({ name: 'preview' })}>
-            Preview a course
-          </button>
-          <div className="spacer" />
-          <nav className="row">
-            <button className="btn" onClick={() => setView({ name: 'history' })}>
-              Rounds
-            </button>
-            <button className="btn" onClick={() => setView({ name: 'stats' })}>
-              Stats
-            </button>
-          </nav>
-          <nav className="row">
-            <button className="btn" onClick={() => setView({ name: 'clubs' })}>
-              Clubs
-            </button>
-            <button className="btn" onClick={() => setView({ name: 'settings' })}>
-              Settings
-            </button>
-          </nav>
-        </main>
+        <HomeScreen
+          onStart={() => setView({ name: 'start' })}
+          onResume={play}
+          onOpenRound={openRound}
+          onOpenTab={(tab) => setView({ name: tab })}
+          onAskClaude={() => askClaude(null, null)}
+          onSettings={() => setView({ name: 'settings' })}
+        />
       )}
-      {view.name === 'start' && <StartScreen onBack={home} onStart={(id) => setView({ name: 'round', id })} />}
+      {view.name === 'rounds' && <HistoryScreen onOpen={openRound} />}
+      {view.name === 'stats' && <StatsScreen onAskClaude={() => askClaude(null, null)} />}
+      {view.name === 'clubs' && <ClubsScreen />}
+      {view.name === 'courses' && (
+        <CoursesScreen
+          onPick={active ? null : (course, tee) => play(startRound(course, tee))}
+          onLook={(courseId) => setView({ name: 'preview', courseId })}
+        />
+      )}
+      {view.name === 'preview' && (
+        <CoursePreview courseId={view.courseId} onBack={() => setView({ name: 'courses' })} />
+      )}
+      {view.name === 'start' && <StartScreen onBack={home} onStart={play} />}
       {view.name === 'round' && (
         <RoundScreen
           roundId={view.id}
           onExit={home}
-          onAskClaude={(hole) => setView({ name: 'claude', roundId: view.id, hole, back: view })}
+          onFinish={() => setView({ name: 'finished', id: view.id, back: { name: 'home' } })}
+          onAskClaude={(hole) => askClaude(view.id, hole)}
         />
+      )}
+      {view.name === 'finished' && (
+        <RoundDetail roundId={view.id} onBack={() => setView(view.back)} onAskClaude={() => askClaude(view.id, null)} />
       )}
       {view.name === 'claude' && (
         <ClaudeScreen roundId={view.roundId} hole={view.hole} onClose={() => setView(view.back)} />
       )}
-      {view.name === 'preview' && <PreviewScreen onBack={home} />}
-      {view.name === 'clubs' && <ClubsScreen onBack={home} />}
-      {view.name === 'history' && (
-        <HistoryScreen
-          onBack={home}
-          onAskClaude={(roundId) => setView({ name: 'claude', roundId, hole: null, back: { name: 'history' } })}
-        />
-      )}
-      {view.name === 'stats' && (
-        <StatsScreen
-          onBack={home}
-          onAskClaude={() => setView({ name: 'claude', roundId: null, hole: null, back: { name: 'stats' } })}
-        />
-      )}
       {view.name === 'settings' && <SettingsScreen onBack={home} />}
+      {active && isTab(view.name) && view.name !== 'home' && <RoundBar round={active} onResume={() => play(active.id)} />}
+      {isTab(view.name) && <Tabs current={view.name} onOpen={(tab) => setView({ name: tab })} />}
     </>
+  );
+}
+
+/** The way back to a round in progress from anywhere in the menus. */
+function RoundBar({ round, onResume }: { round: Round; onResume: () => void }) {
+  const sum = totals(round);
+  return (
+    <button className="round-bar" onClick={onResume}>
+      <span className="grow">
+        Hole {round.currentHole}
+        {sum.holesScored > 0 && ` · ${toPar(sum.toPar)}`}
+      </span>
+      Resume round
+      <Icon name="next" />
+    </button>
   );
 }

@@ -6,8 +6,8 @@ import { bagOf, clubDistance, isPutter, lengthsByClub, suggestClub } from '../cl
 import { store, useDoc, useList } from '../storage/store';
 import type { HoleInfo, HolePlan, LatLon } from '../types';
 import { useBack } from '../ui/back';
+import { Icon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
-import { CoursePicker } from './CoursePicker';
 import { measureHole } from './distances';
 import { dist, nearestOnLine } from './geo';
 import type { XY } from './geo';
@@ -24,16 +24,6 @@ import { fitCourse } from './view';
 const CLUB_FITS_YD = 15;
 
 const NO_SPOTS: LatLon[] = [];
-
-export function PreviewScreen({ onBack }: { onBack: () => void }) {
-  const [courseId, setCourseId] = useState<string | null>(null);
-  if (courseId) return <CoursePreview courseId={courseId} onBack={() => setCourseId(null)} />;
-  return (
-    <Screen title="Preview a course" onBack={onBack}>
-      <CoursePicker preview onPick={(course) => setCourseId(course.id)} />
-    </Screen>
-  );
-}
 
 /** One downloaded course: all of it first, then hole by hole. */
 export function CoursePreview({ courseId, onBack }: { courseId: string; onBack: () => void }) {
@@ -126,7 +116,7 @@ function HolePreview({ course, holes, info, onHole }: { course: Course; holes: H
     <main className="round">
       <header className="round-head">
         <button className="btn step" aria-label="Previous hole" disabled={index === 0} onClick={() => step(-1)}>
-          ‹
+          <Icon name="back" />
         </button>
         <div className="hole-name">
           <b>Hole {info.number}</b>
@@ -136,7 +126,7 @@ function HolePreview({ course, holes, info, onHole }: { course: Course; holes: H
           </span>
         </div>
         <button className="btn step" aria-label="Next hole" disabled={index === holes.length - 1} onClick={() => step(1)}>
-          ›
+          <Icon name="next" />
         </button>
         <button className="btn pv-all" onClick={() => onHole(null)}>
           All holes

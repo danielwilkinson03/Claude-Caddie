@@ -1,120 +1,79 @@
-import { useState } from 'react';
-import { TeeForm } from '../course';
-import { store, useList } from '../storage/store';
+import { useMemo } from 'react';
+import { bestFirst, overview, signed } from '../stats/stats';
+import { useList } from '../storage/store';
 import type { Round } from '../types';
-import { Screen } from '../ui/Screen';
-import { activeRound, toPar, totals } from './round';
-import { HoleEditor } from './HoleEditor';
-import { Scorecard } from './Scorecard';
-import { describeLength } from './ShotList';
+import { Choice } from '../ui/Choice';
+import { useRemembered } from '../ui/remember';
+import { TabScreen } from '../ui/Screen';
+import { Tile } from '../ui/Tile';
+import { activeRound } from './round';
+import { RoundRow } from './RoundRow';
 
-const dateOf = (round: Round) =>
-  new Date(round.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const monthOf = (round: Round) =>
+  new Date(round.startedAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 
-export function HistoryScreen({ onBack, onAskClaude }: { onBack: () => void; onAskClaude: (roundId: string) => void }) {
+export function HistoryScreen({ onOpen }: { onOpen: (roundId: string) => void }) {
   const all = useList('rounds');
+  const [wanted, setCourse] = useRemembered('rounds course', '');
+  const [order, setOrder] = useRemembered<'newest' | 'best'>('rounds order', 'newest');
+  // The round in progress has its own bar above the tabs. Any other unfinished one, such as from a backup, is listed here.
   const active = activeRound(all);
-  // The round in progress is on the home screen. Any other unfinished one, such as from a backup, is listed here.
-  const rounds = all.filter((r) => r !== active).sort((a, b) => b.startedAt - a.startedAt);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const open = rounds.find((r) => r.id === openId);
-  if (open) return <RoundDetail round={open} onBack={() => setOpenId(null)} onAskClaude={() => onAskClaude(open.id)} />;
+  const rounds = useMemo(() => all.filter((r) => r !== active).sort((a, b) => b.startedAt - a.startedAt), [all, active]);
+  const courses = [...new Set(rounds.map((r) => r.courseName))].sort((a, b) => a.localeCompare(b));
+  const course = courses.includes(wanted) ? wanted : '';
+  const shown = course ? rounds.filter((r) => r.courseName === course) : rounds;
+  const groups =
+    order === 'best' ? [{ title: 'Fewest over par first', rounds: bestFirst(shown) }] : byMonth(shown);
+  const sum = overview(shown);
 
   return (
-    <Screen title="Rounds" onBack={onBack}>
+    <TabScreen title="Rounds">
       {rounds.length === 0 && <p>Finished rounds appear here.</p>}
-      <ul className="list">
-        {rounds.map((round) => {
-          const sum = totals(round);
-          return (
-            <li key={round.id}>
-              <button className="btn item" onClick={() => setOpenId(round.id)}>
-                <span className="grow">
-                  {round.courseName}
-                  <small className="muted">
-                    {dateOf(round)} · {sum.holesScored} holes{round.finishedAt === null && ' · not finished'}
-                  </small>
-                </span>
-                <span className="big">
-                  {sum.holesScored ? `${sum.strokes} (${toPar(sum.toPar)})` : '–'}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </Screen>
+      {rounds.length > 1 && (
+        <>
+          {courses.length > 1 && (
+            <select aria-label="Course" value={course} onChange={(e) => setCourse(e.target.value)}>
+              <option value="">All courses</option>
+              {courses.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          )}
+          <div className="tiles">
+            <Tile label="Rounds" value={sum.rounds} />
+            <Tile label="Avg over par" value={sum.averageToParPer18Holes === null ? null : signed(sum.averageToParPer18Holes)} />
+            <Tile label="Best 18" value={sum.best18} />
+          </div>
+          <Choice
+            label="Order"
+            options={[['newest', 'Newest'], ['best', 'Best']] as const}
+            value={order}
+            onChange={setOrder}
+          />
+        </>
+      )}
+      {groups.map(({ title, rounds }) => (
+        <section key={title} className="group">
+          <h2>{title}</h2>
+          <ul className="list">
+            {rounds.map((round) => (
+              <li key={round.id}>
+                <RoundRow round={round} onOpen={() => onOpen(round.id)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </TabScreen>
   );
 }
 
-function RoundDetail({ round, onBack, onAskClaude }: { round: Round; onBack: () => void; onAskClaude: () => void }) {
-  const clubs = useList('clubs');
-  const active = activeRound(useList('rounds'));
-  const [deleting, setDeleting] = useState(false);
-  const [rating, setRating] = useState(false);
-  const [hole, setHole] = useState<number | null>(null);
-  if (hole !== null) return <HoleEditor key={hole} round={round} hole={hole} onHole={setHole} onBack={() => setHole(null)} />;
-  return (
-    <Screen title={round.courseName} onBack={onBack}>
-      <p className="muted">{dateOf(round)}</p>
-      <Scorecard round={round} onHole={setHole} />
-      <p className="muted">Tap a hole to see its map or fix its score and shots.</p>
-      <button className="btn primary" onClick={onAskClaude}>
-        Ask Claude about this round
-      </button>
-      {round.shots.length > 0 && <h2>Shots</h2>}
-      <ul className="list">
-        {round.shots.map((shot) => (
-          <li key={shot.id} className="row">
-            <span className="grow">
-              Hole {shot.hole} · {clubs.find((c) => c.id === shot.club)?.name ?? 'No club'}
-              {shot.mishit && ' · mishit'}
-            </span>
-            <span>{describeLength(shot)}</span>
-          </li>
-        ))}
-      </ul>
-      {(round.holes.length === 18 || round.holes.length === 9) && (
-        <button className="btn item" aria-expanded={rating} onClick={() => setRating(!rating)}>
-          <span className="grow">
-            Course and slope rating
-            <small>
-              {round.tee ? `${round.tee.rating.toFixed(1)} / ${round.tee.slope}` : 'Not entered, so not in your handicap'}
-            </small>
-          </span>
-        </button>
-      )}
-      {rating && (
-        <TeeForm
-          holes={round.holes.length}
-          rating={round.tee ? String(round.tee.rating) : ''}
-          slope={round.tee ? String(round.tee.slope) : ''}
-          onSave={(tee) => {
-            void store.put('rounds', round.id, { ...round, tee });
-            setRating(false);
-          }}
-        />
-      )}
-      {round.finishedAt === null && (
-        <button className="btn" onClick={() => void store.put('rounds', round.id, { ...round, finishedAt: Date.now() })}>
-          Mark as finished
-        </button>
-      )}
-      {!active && (
-        <button className="btn" onClick={() => void store.put('rounds', round.id, { ...round, finishedAt: null }).then(onBack)}>
-          Reopen to make changes
-        </button>
-      )}
-      <button
-        className="btn danger"
-        onClick={() => {
-          if (!deleting) return setDeleting(true);
-          void store.delete('rounds', round.id);
-          onBack();
-        }}
-      >
-        {deleting ? 'Tap again to delete for good' : 'Delete round'}
-      </button>
-    </Screen>
-  );
+function byMonth(rounds: Round[]) {
+  const groups: { title: string; rounds: Round[] }[] = [];
+  for (const round of rounds) {
+    const title = monthOf(round);
+    if (groups.at(-1)?.title !== title) groups.push({ title, rounds: [] });
+    groups.at(-1)!.rounds.push(round);
+  }
+  return groups;
 }
