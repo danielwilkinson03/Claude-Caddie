@@ -22,7 +22,7 @@ export function png(size, paint) {
 
 const COLOURS = { bunker: 0xe8d9b0, green: 0x8fbf6a, water: 0x1f3a4d, tee: 0x86b062, fairway: 0x6f9a50 };
 
-/** Answers a photo request. `course` is the parsed made-up course and `inRing` is `pointInRing`. */
+/** Answers a photo request. Send it as image/jpeg, which is how the service marks a photo that fills its square. `course` is the parsed made-up course and `inRing` is `pointInRing`. */
 export function fakePhoto(url, course, inRing) {
   const [west, south, east] = url.searchParams.get('bbox').split(',').map(Number);
   const size = 256;

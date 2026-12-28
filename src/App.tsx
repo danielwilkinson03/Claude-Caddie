@@ -3,7 +3,7 @@ import { ClaudeScreen } from './claude';
 import { ClubsScreen } from './clubs/ClubsScreen';
 import { PreviewScreen } from './course';
 import { usePhotoDownloads } from './course/photos';
-import { useSavedCourses } from './course/saved';
+import { propertyId, useSavedCourses } from './course/saved';
 import { HistoryScreen } from './round/HistoryScreen';
 import { RoundScreen } from './round/RoundScreen';
 import { StartScreen } from './round/StartScreen';
@@ -22,7 +22,8 @@ export function App() {
   // Reopening the app mid-round goes straight back to the hole.
   const [view, setView] = useState<View>(active ? { name: 'round', id: active.id } : { name: 'home' });
   const saveError = useSaveError();
-  usePhotoDownloads(useSavedCourses());
+  const courses = useSavedCourses();
+  usePhotoDownloads(active ? courses.filter((c) => active.courseId && propertyId(active.courseId) === c.id) : courses);
   const home = () => setView({ name: 'home' });
 
   return (

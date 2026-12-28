@@ -5,7 +5,7 @@
 
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { LatLon } from '../types';
 import type { SavedCourse } from './download';
 import type { XY } from './geo';
@@ -24,14 +24,20 @@ const SIDE_PX = 768;
 /** Room around the holes, for what else is on screen beside them. */
 const NEAR_PAD_M = 120;
 const FAR_PAD_M = 250;
+/** The whole-course picture is nearly square, so a long, narrow course has a lot of ground on screen beside it. */
+const FAR_SHAPE = 1.3;
 /** Only the largest resorts come close to this. */
 const MAX_SQUARES = 500;
 /** More than this at once would strain the phone's memory. */
 const MAX_NEAR_ON_SCREEN = 24;
-const AT_ONCE = 4;
-const GIVE_UP_AFTER = 4;
+const AT_ONCE = 6;
+/** Failures in a row. */
+const GIVE_UP_AFTER = 6;
 const TIMEOUT_MS = 40_000;
 const RETRY_MS = 2 * 60_000;
+const SLOWEST_RETRY_MS = 30 * 60_000;
+/** The survey grows, and a service can have a bad day, so "no photo here" is checked again after this long. */
+const RECHECK_MS = 30 * 24 * 60 * 60_000;
 const M_PER_DEGREE = 111_320;
 /** Half the width of the web map's world, in its own metres. */
 const HALF_WORLD = Math.PI * 6378137;
@@ -76,6 +82,17 @@ function squaresAround(points: LatLon[], z: number, padM = 0): Square[] {
   return out;
 }
 
+/** The box around some points, widened to the shape of the picture. */
+function pictureBox(points: LatLon[]): LatLon[] {
+  const lats = points.map((p) => p.lat);
+  const lons = points.map((p) => p.lon);
+  const [south, north, west, east] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+  const perLon = Math.cos((south * Math.PI) / 180);
+  const half = (Math.max(north - south, (east - west) * perLon) / 2) * FAR_SHAPE;
+  const middle = { lat: (south + north) / 2, lon: (west + east) / 2 };
+  return [-half, half].map((d) => ({ lat: middle.lat + d, lon: middle.lon + d / perLon }));
+}
+
 const wanted = new WeakMap<SavedCourse, Square[]>();
 
 /** What a course needs, the wide view first so there is soon something to show. */
@@ -85,7 +102,7 @@ export function squaresFor(course: SavedCourse): Square[] {
     const holes = coursesIn(course).flatMap((c) => c.holes.map((h) => [...(h.line ?? []), ...(h.green?.rings.flat() ?? [])]));
     const points = holes.flat();
     const all = [
-      ...(points.length ? squaresAround(points, FAR, FAR_PAD_M) : []),
+      ...(points.length ? squaresAround(pictureBox(points), FAR, FAR_PAD_M) : []),
       // Along each hole in short steps, so a long diagonal hole doesn't bring in everything beside it.
       ...holes.flatMap((h) =>
         h.slice(1).flatMap((b, i) => {
@@ -101,18 +118,24 @@ export function squaresFor(course: SavedCourse): Square[] {
   return list;
 }
 
-/** What is on the phone: the address of each photo, or null where the survey has no photo. */
-type Saved = ReadonlyMap<string, string | null>;
+export interface Photo {
+  url: string;
+  /** False when the survey stops partway across. The rest is see-through. */
+  whole: boolean;
+}
+
+/** What is on the phone. Null is a square that the survey has no photo of. */
+type Saved = ReadonlyMap<string, Photo | null>;
 
 let saved: Saved = new Map();
 let opening: Promise<void> | null = null;
 let folderUrl = '';
 const listeners = new Set<() => void>();
 
-function change(key: string, url: string | null | undefined) {
+function change(key: string, photo: Photo | null | undefined) {
   const next = new Map(saved);
-  if (url === undefined) next.delete(key);
-  else next.set(key, url);
+  if (photo === undefined) next.delete(key);
+  else next.set(key, photo);
   saved = next;
   listeners.forEach((l) => l());
 }
@@ -123,8 +146,19 @@ const subscribe = (listener: () => void) => {
 };
 const useSaved = () => useSyncExternalStore(subscribe, () => saved);
 
-const photoFile = (key: string) => `${FOLDER}/${key}.jpg`;
-const urlOf = (key: string, base64: string) => (Capacitor.isNativePlatform() ? `${folderUrl}/${key}.jpg` : `data:image/jpeg;base64,${base64}`);
+/** A photo as it arrives, in base64. Whole ones are JPEG. PNG is for the rest, because it can be see-through. */
+export interface Picture {
+  base64: string;
+  whole: boolean;
+}
+
+/** The file's ending says what is in it. */
+const fileOf = (key: string, picture: { whole: boolean } | null) => `${key}.${picture ? (picture.whole ? 'jpg' : 'png') : 'none'}`;
+
+const photoOf = (key: string, { base64, whole }: Picture): Photo => ({
+  url: Capacitor.isNativePlatform() ? `${folderUrl}/${fileOf(key, { whole })}` : `data:image/${whole ? 'jpeg' : 'png'};base64,${base64}`,
+  whole,
+});
 
 /** Lists the photos already on the phone. */
 export function openPhotos(): Promise<void> {
@@ -132,11 +166,15 @@ export function openPhotos(): Promise<void> {
     await Filesystem.mkdir({ path: FOLDER, directory, recursive: true }).catch(() => undefined); // Already there.
     if (Capacitor.isNativePlatform()) folderUrl = Capacitor.convertFileSrc((await Filesystem.getUri({ path: FOLDER, directory })).uri);
     const found = new Map(saved);
-    for (const { name } of (await Filesystem.readdir({ path: FOLDER, directory })).files) {
-      const [, key, kind] = name.match(/^(\d+-\d+-\d+)\.(jpg|none)$/) ?? [];
+    for (const { name, mtime } of (await Filesystem.readdir({ path: FOLDER, directory })).files) {
+      const [, key, kind] = name.match(/^(\d+-\d+-\d+)\.(jpg|png|none)$/) ?? [];
       if (!key) continue;
-      const read = async () => (await Filesystem.readFile({ path: photoFile(key), directory })).data as string;
-      found.set(key, kind === 'none' ? null : urlOf(key, Capacitor.isNativePlatform() ? '' : await read()));
+      if (kind === 'none') {
+        if (!found.has(key) && Date.now() - mtime < RECHECK_MS) found.set(key, null);
+        continue;
+      }
+      const base64 = Capacitor.isNativePlatform() ? '' : ((await Filesystem.readFile({ path: `${FOLDER}/${name}`, directory })).data as string);
+      found.set(key, photoOf(key, { base64, whole: kind === 'jpg' }));
     }
     saved = found;
     listeners.forEach((l) => l());
@@ -146,8 +184,8 @@ export function openPhotos(): Promise<void> {
   }));
 }
 
-/** The photo as base64, or null when the survey doesn't cover the square. Throws when it can't be reached. */
-export type LoadPhoto = (s: Square) => Promise<string | null>;
+/** The photo, or null when the survey doesn't cover the square. Throws when it can't be reached. */
+export type LoadPhoto = (s: Square) => Promise<Picture | null>;
 
 export function photoAddress({ z, x, y }: Square): string {
   const size = (2 * HALF_WORLD) / 2 ** z;
@@ -157,7 +195,8 @@ export function photoAddress({ z, x, y }: Square): string {
     bboxSR: '3857',
     imageSR: '3857',
     size: `${SIDE_PX},${SIDE_PX}`,
-    format: 'jpg',
+    // JPEG, or PNG where part of the square has no photo.
+    format: 'jpgpng',
     compressionQuality: '80',
     interpolation: 'RSP_BilinearInterpolation',
     renderingRule: '{"rasterFunction":"NaturalColor"}',
@@ -166,19 +205,19 @@ export function photoAddress({ z, x, y }: Square): string {
   return `${SERVICE}?${params}`;
 }
 
-/** Outside the area it covers, the service answers with one flat colour. */
+/** A square with no photo at all is see-through, or one flat colour. */
 async function isBlank(photo: Blob): Promise<boolean> {
   const picture = await createImageBitmap(photo);
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 32;
+  canvas.width = canvas.height = 64;
   const draw = canvas.getContext('2d', { willReadFrequently: true })!;
-  draw.drawImage(picture, 0, 0, 32, 32);
+  draw.drawImage(picture, 0, 0, 64, 64);
   picture.close();
-  const { data } = draw.getImageData(0, 0, 32, 32);
+  const { data } = draw.getImageData(0, 0, 64, 64);
   return data.every((v, i) => Math.abs(v - data[i % 4]!) <= 3);
 }
 
-async function loadPhoto(s: Square): Promise<string | null> {
+async function loadPhoto(s: Square): Promise<Picture | null> {
   const reply = await fetch(photoAddress(s), { signal: AbortSignal.timeout(TIMEOUT_MS) });
   const photo = await reply.blob();
   // Its errors arrive as text with an "OK" status.
@@ -186,32 +225,35 @@ async function loadPhoto(s: Square): Promise<string | null> {
   if (await isBlank(photo)) return null;
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve((reader.result as string).split(',')[1]!);
+    reader.onload = () => resolve({ base64: (reader.result as string).split(',')[1]!, whole: photo.type === 'image/jpeg' });
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(photo);
   });
 }
 
-async function keep(key: string, base64: string | null) {
+async function keep(key: string, picture: Picture | null) {
   // Written under another name first, so closing the app halfway can't leave half a photo.
   const part = `${FOLDER}/${key}.part`;
-  await Filesystem.writeFile({ path: part, directory, data: base64 ?? 'AA==' });
-  await Filesystem.rename({ from: part, to: base64 === null ? `${FOLDER}/${key}.none` : photoFile(key), directory });
-  change(key, base64 === null ? null : urlOf(key, base64));
+  await Filesystem.writeFile({ path: part, directory, data: picture?.base64 ?? 'AA==' });
+  await Filesystem.rename({ from: part, to: `${FOLDER}/${fileOf(key, picture)}`, directory });
+  change(key, picture && photoOf(key, picture));
 }
 
 /** Gets whatever these courses are still missing. Stops early when the service can't be reached. */
-export async function downloadPhotos(courses: SavedCourse[], load: LoadPhoto = loadPhoto): Promise<void> {
+export async function downloadPhotos(courses: SavedCourse[], load: LoadPhoto = loadPhoto, stop = () => false): Promise<void> {
   await openPhotos();
   // Courses beside each other share squares.
   const todo = [...new Map(courses.flatMap(squaresFor).map((s) => [s.key, s])).values()].filter((s) => !saved.has(s.key));
   let failures = 0;
   const work = async () => {
-    for (let s = todo.shift(); s && failures < GIVE_UP_AFTER; s = todo.shift()) {
+    for (let s = todo.shift(); s && failures < GIVE_UP_AFTER && !stop(); s = todo.shift()) {
       try {
         await keep(s.key, await load(s));
+        failures = 0;
       } catch {
+        // The service drops a request now and then, so this one goes to the back of the line.
         failures++;
+        todo.push(s);
       }
     }
   };
@@ -219,38 +261,58 @@ export async function downloadPhotos(courses: SavedCourse[], load: LoadPhoto = l
 }
 
 let queue: Promise<void> = Promise.resolve();
+let getMissing: (() => void) | null = null;
 
-/** Fetches missing photos in the background while the app is open, now and every couple of minutes until they arrive. */
+/**
+ * Fetches missing photos in the background while the app is open. While photos are missing it keeps trying, less and
+ * less often. During a round, pass only the course being played, to spare the battery and a weak signal.
+ */
 export function usePhotoDownloads(courses: SavedCourse[]) {
+  // Saving anything, such as a shot, makes a new list. Only a new or updated course should start this again.
+  const which = courses.map((c) => `${c.id}@${c.downloadedAt}`).join();
+  const latest = useRef(courses);
+  useEffect(() => {
+    latest.current = courses;
+  });
   useEffect(() => {
     let stopped = false;
     let waiting = false;
+    let pause = RETRY_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const go = () => {
       if (waiting) return;
       waiting = true;
+      clearTimeout(timer);
       // One run at a time, so a course downloaded while another is still coming in gets its turn.
       queue = queue
         .then(async () => {
           if (stopped) return;
           await openPhotos();
-          if (navigator.onLine) await downloadPhotos(courses);
+          if (navigator.onLine) await downloadPhotos(latest.current, loadPhoto, () => stopped);
         })
-        // Tried again shortly. Until then the drawn map shows.
+        // Until the next try the drawn map shows.
         .catch(() => undefined)
         .finally(() => {
           waiting = false;
+          if (stopped || latest.current.flatMap(squaresFor).every((s) => saved.has(s.key))) return;
+          timer = setTimeout(go, pause);
+          pause = Math.min(pause * 2, SLOWEST_RETRY_MS);
         });
     };
+    const online = () => {
+      pause = RETRY_MS;
+      go();
+    };
     go();
-    // Costs nothing once every photo is here.
-    const timer = setInterval(go, RETRY_MS);
-    window.addEventListener('online', go);
+    getMissing = go;
+    window.addEventListener('online', online);
     return () => {
       stopped = true;
-      clearInterval(timer);
-      window.removeEventListener('online', go);
+      if (getMissing === go) getMissing = null;
+      clearTimeout(timer);
+      window.removeEventListener('online', online);
     };
-  }, [courses]);
+  }, [which]);
 }
 
 /** How many of a course's photo squares are on the phone, and whether any has a photo. */
@@ -290,21 +352,23 @@ export function backdropFor(have: Saved, view: CourseView, w: number, h: number)
     });
   const place = (squares: Square[]): PlacedPhoto[] =>
     squares.flatMap((s) => {
-      const url = have.get(s.key);
+      const url = have.get(s.key)?.url;
       if (!url) return [];
       const [o, right, down] = [[0, 0], [1, 0], [0, 1]].map(([dx, dy]) => view.toScreen(cornerAt(s.z, s.x + dx!, s.y + dy!))) as [XY, XY, XY];
       const matrix = [right.x - o.x, right.y - o.y, down.x - o.x, down.y - o.y, o.x, o.y].map((n) => n.toFixed(3));
       return [{ key: s.key, url, transform: `matrix(${matrix.join(' ')})` }];
     });
-  const known = (squares: Square[]) => squares.every((s) => have.has(s.key)) && squares.some((s) => have.get(s.key));
-  const full = (squares: Square[]) => squares.every((s) => have.get(s.key));
+  const full = (squares: Square[]) => squares.every((s) => have.get(s.key)?.whole);
 
   const near = onScreen(NEAR);
   const sharp = near.length <= MAX_NEAR_ON_SCREEN ? near : [];
   if (sharp.length && full(sharp)) return { photos: place(sharp), shown: true, gaps: false };
   const far = onScreen(FAR);
-  if (!known(far)) return NOTHING;
-  return { photos: [...place(far), ...place(sharp)], shown: true, gaps: !full(far) };
+  const photos = [...place(far), ...place(sharp)];
+  // A square he has can still be missing beside him when he is far from the hole. The one in the middle matters most.
+  const middle = squarePosition(view.toMap({ x: w / 2, y: h / 2 }), FAR);
+  const started = photos.length > 0 && have.has(square(FAR, Math.floor(middle.x), Math.floor(middle.y)).key);
+  return started && far.filter((s) => have.has(s.key)).length * 2 >= far.length ? { photos, shown: true, gaps: !full(far) } : NOTHING;
 }
 
 export function useBackdrop(view: CourseView, w: number, h: number): Backdrop {
@@ -312,8 +376,15 @@ export function useBackdrop(view: CourseView, w: number, h: number): Backdrop {
   return useMemo(() => backdropFor(have, view, w, h), [have, view, w, h]);
 }
 
-/** A photo that won't open is removed, so that it is downloaded again. */
-export function dropPhoto(key: string) {
-  change(key, undefined);
-  void Filesystem.deleteFile({ path: photoFile(key), directory }).catch(() => undefined);
+const hidden = new Set<string>();
+
+/**
+ * Stops showing a photo that won't open. The file stays, because it may only be a passing problem and there may be no
+ * signal to replace it. With signal, a new copy is written over it, once.
+ */
+export function hidePhoto(key: string) {
+  change(key, hidden.has(key) ? null : undefined);
+  if (hidden.has(key)) return;
+  hidden.add(key);
+  getMissing?.();
 }

@@ -6,7 +6,7 @@ import './course.css';
 import type { GreenDistances, Hazard } from './distances';
 import { hazardName } from './holeDistances';
 import type { Course, FeatureKind } from './osm';
-import { dropPhoto } from './photos';
+import { hidePhoto } from './photos';
 import type { Backdrop } from './photos';
 import type { CourseView } from './view';
 
@@ -43,7 +43,7 @@ export const Ground = memo(function Ground({ course, view, backdrop }: { course:
       {backdrop.gaps && <MapShapes course={course} view={view} layers={LAYERS} />}
       {backdrop.photos.map((p) => (
         // A touch over size, so no hairline shows between neighbours.
-        <image key={p.key} className="hm-photo" href={p.url} width={1.002} height={1.002} preserveAspectRatio="none" transform={p.transform} onError={() => dropPhoto(p.key)} />
+        <image key={p.key} className="hm-photo" href={p.url} width={1.002} height={1.002} preserveAspectRatio="none" transform={p.transform} onError={() => hidePhoto(p.key)} />
       ))}
       {backdrop.shown && (
         <g className="hm-outline">

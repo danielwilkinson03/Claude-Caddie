@@ -40,7 +40,7 @@ try {
     const url = new URL(route.request().url());
     const headers = { 'access-control-allow-origin': '*' };
     if (url.hostname === 'imagery.nationalmap.gov')
-      return photosUp ? route.fulfill({ body: fakePhoto(url, drawn, pointInRing), contentType: 'image/png', headers }) : route.abort();
+      return photosUp ? route.fulfill({ body: fakePhoto(url, drawn, pointInRing), contentType: 'image/jpeg', headers }) : route.abort();
     const name = 'Example Links of the Very Long Name Golf and Country Club';
     if (url.hostname === 'nominatim.openstreetmap.org')
       return route.fulfill({ json: [{ osm_type: 'way', osm_id: 1, type: 'golf_course', name, display_name: name, boundingbox: ['29.99', '30.01', '-40.01', '-39.99'] }], headers });

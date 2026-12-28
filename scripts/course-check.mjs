@@ -51,7 +51,7 @@ try {
     const url = new URL(route.request().url());
     const headers = { 'access-control-allow-origin': '*' };
     if (url.hostname === 'imagery.nationalmap.gov')
-      return route.fulfill({ body: fakePhoto(url, drawn, pointInRing), contentType: 'image/png', headers });
+      return route.fulfill({ body: fakePhoto(url, drawn, pointInRing), contentType: 'image/jpeg', headers });
     const tile = url.pathname.match(/terrarium\/14\/\d+\/(\d+)\.png$/);
     if (tile) return route.fulfill({ body: heightTile(+tile[1]), contentType: 'image/png', headers });
     if (url.hostname === 'api.open-meteo.com') {

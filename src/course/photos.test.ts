@@ -7,13 +7,16 @@ import { distanceMetres } from './geo';
 import { parseCourses } from './osm';
 import { pack } from './pack';
 import { backdropFor, cornerAt, downloadPhotos, photoAddress, squarePosition, squaresFor } from './photos';
+import type { Photo } from './photos';
+import { coursesIn } from './saved';
 import { fitCourse, fitHole } from './view';
 
 vi.stubGlobal('window', globalThis); // The browser version of the file plugin looks for its database there.
 
 const course = parseCourses(FAKE_ID, 'Example', fakeCourse.elements)[0]!;
 const property: SavedCourse = { format: 1, id: FAKE_ID, name: 'Example', downloadedAt: 0, elements: fakeCourse.elements.map(pack) };
-const all = (url: string | null = 'x') => new Map(squaresFor(property).map((s) => [s.key, url]));
+const photo: Photo = { url: 'x', whole: true };
+const all = (what: Photo | null = photo) => new Map(squaresFor(property).map((s) => [s.key, what]));
 
 it('puts a place back where it was', () => {
   const p = fakeSpot(250, 40);
@@ -60,6 +63,28 @@ it('shows the drawn map until photos arrive, and where there are none', () => {
   expect(backdropFor(have, view, 380, 460)).toMatchObject({ shown: true, gaps: true });
 });
 
+it('keeps the drawing behind a photo that stops partway', () => {
+  const view = fitHole(course.holes[0]!.line!, course.holes[0]!.green, null, 280, 600);
+  expect(backdropFor(all({ url: 'x', whole: false }), view, 280, 600)).toMatchObject({ shown: true, gaps: true });
+});
+
+it('has photos for the whole of a long, narrow course', () => {
+  for (const [up, right] of [[2200, 300], [300, 2200], [1600, 700]] as const)
+    for (const from of [0, 170, 390, 610]) {
+      const ends = [[from, from], [from + up, from + right]].map(([u, r]) => fakeSpot(u!, r!));
+      const long: SavedCourse = {
+        format: 1, id: 'way/2', name: 'Long', downloadedAt: 0,
+        elements: [
+          { type: 'way' as const, id: 2, tags: { leisure: 'golf_course' }, geometry: [ends[0]!, fakeSpot(from, from + right), ends[1]!, fakeSpot(from + up, from), ends[0]!] },
+          ...ends.map((p, i) => ({ type: 'way' as const, id: 3 + i, tags: { golf: 'hole', ref: String(i + 1), par: '3' }, geometry: [p, { lat: p.lat + 0.001, lon: p.lon }] })),
+        ].map(pack),
+      };
+      const [read] = coursesIn(long);
+      const have = new Map(squaresFor(long).map((s) => [s.key, photo]));
+      for (const [w, h] of [[380, 460], [430, 380]] as const) expect(backdropFor(have, fitCourse(read!, w, h), w, h)).toMatchObject({ shown: true, gaps: false });
+    }
+});
+
 it('asks only for a map square', () => {
   const url = new URL(photoAddress(squaresFor(property)[0]!));
   expect(url.protocol).toBe('https:');
@@ -70,13 +95,14 @@ it('carries on where it stopped, and gives up when nothing answers', async () =>
   const total = squaresFor(property).length;
   const none = vi.fn(() => Promise.reject(new Error('offline')));
   await downloadPhotos([property], none);
-  expect(none.mock.calls.length).toBeLessThan(10);
+  expect(none.mock.calls.length).toBeLessThan(14);
 
   let left = 5;
-  await downloadPhotos([property], () => (left-- > 0 ? Promise.resolve('AAAA') : Promise.reject(new Error('lost signal'))));
-  const rest = vi.fn(() => Promise.resolve(null));
+  await downloadPhotos([property], () => (left-- > 0 ? Promise.resolve({ base64: 'AAAA', whole: true }) : Promise.reject(new Error('lost signal'))));
+  // One request in three fails, which mustn't stop the rest.
+  let asked = 0;
+  const rest = vi.fn(() => (++asked % 3 ? Promise.resolve(null) : Promise.reject(new Error('busy'))));
   await downloadPhotos([property, property], rest);
-  expect(rest).toHaveBeenCalledTimes(total - 5);
   const names = (await Filesystem.readdir({ path: 'photos', directory: Directory.Data })).files.map((f) => f.name);
   expect(names.filter((n) => n.endsWith('.jpg'))).toHaveLength(5);
   expect(names.filter((n) => n.endsWith('.none'))).toHaveLength(total - 5);
