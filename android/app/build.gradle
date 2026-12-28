@@ -1,14 +1,24 @@
 apply plugin: 'com.android.application'
 
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
 android {
+    buildFeatures {
+        resValues = true
+    }
     namespace = "com.danielwilkinson03.claudecaddie"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.danielwilkinson03.claudecaddie"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // GitHub's build number, so each build installs over the last one.
+        versionCode((System.getenv('BUILD_NUMBER') ?: '1').toInteger())
+        versionName "0.1.${System.getenv('BUILD_NUMBER') ?: 'local'}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,17 +26,31 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    buildTypes {
+    signingConfigs {
+        // The key never lives in this repo. Without it, a release build comes out unsigned and won't install.
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (System.getenv('KEYSTORE_FILE')) {
+                storeFile file(System.getenv('KEYSTORE_FILE'))
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
         }
     }
-}
-
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+    buildTypes {
+        // Installs beside the real app under its own name, with its own data, so trying a test build is always safe.
+        debug {
+            applicationIdSuffix ".test"
+            resValue "string", "app_name", "Caddie Test"
+        }
+        release {
+            resValue "string", "app_name", "Claude Caddie"
+            minifyEnabled false
+            if (System.getenv('KEYSTORE_FILE')) signingConfig = signingConfigs.release
+        }
     }
 }
 
@@ -37,9 +61,10 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.robolectric:robolectric:4.16"
+    testImplementation "androidx.test:core:1.7.0"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'

@@ -6,7 +6,7 @@ import type { GpsFix } from '../types';
 /** Worse than this and a distance could be a club or more out, so the app won't show it as measured. */
 export const GOOD_ACCURACY_M = 10;
 /** Older than this and the golfer may have moved on. */
-export const FRESH_MS = 10_000;
+export const FRESH_MS = 5_000;
 
 export type GpsStatus = 'off' | 'searching' | 'ok' | 'weak' | 'denied' | 'unavailable';
 
@@ -141,8 +141,11 @@ export function useGps(): GpsState {
   return currentGps();
 }
 
-/** The next fresh, accurate reading, or the best weak one after `waitMs`, or null. */
-export function waitForFix(waitMs = 15_000): Promise<GpsFix | null> {
+/**
+ * The next fresh, accurate reading, or the best weak one after `waitMs`, or null. The wait is short because the
+ * golfer hits and walks off, and a later reading would be from somewhere else.
+ */
+export function waitForFix(waitMs = 8_000): Promise<GpsFix | null> {
   return new Promise((resolve) => {
     const done = (result: GpsFix | null) => {
       listeners.delete(check);
