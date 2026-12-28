@@ -6,8 +6,9 @@ import type { CourseSummary, TeeRating } from '../types';
 import './course.css';
 import { CourseError, downloadCourse, findByName, findNearby } from './download';
 import { CourseOptions } from './CourseOptions';
-import type { FoundCourse } from './download';
+import type { FoundCourse, SavedCourse } from './download';
 import { teeFor } from './notes';
+import { usePhotoProgress } from './photos';
 import { propertyId, saveCourse, usePlayable, useSavedCourses } from './saved';
 import type { Playable } from './saved';
 
@@ -67,12 +68,12 @@ export function CoursePicker({ onPick, preview = false }: { onPick: Pick; previe
     <section className="cp">
       {playable.length > 0 && <h2>Your courses</h2>}
       {playable.map((p) => (
-        <CourseRow key={p.course.id} item={p} preview={preview} onPick={onPick} onOptions={() => setOptionsFor(p.course.id)} />
+        <CourseRow key={p.course.id} item={p} saved={saved.find((s) => s.id === propertyId(p.course.id))} preview={preview} onPick={onPick} onOptions={() => setOptionsFor(p.course.id)} />
       ))}
       {chosen && <CourseOptions key={chosen.course.id} item={chosen} onPick={onPick} onClose={() => setOptionsFor(null)} />}
 
       <h2>{playable.length ? 'Get another course' : 'Get a course map'}</h2>
-      <p className="muted">Do this once on Wi-Fi or signal. After that the map and distances work without it.</p>
+      <p className="muted">Do this once on Wi-Fi or signal. After that the map and distances work without it. Satellite photos follow, so keep the app open until they're saved.</p>
       <NearMe
         key={jobs}
         busy={busy}
@@ -125,14 +126,15 @@ export function CoursePicker({ onPick, preview = false }: { onPick: Pick; previe
           ))}
         </ul>
       )}
-      <p className="muted cp-credit">Course maps © OpenStreetMap contributors (openstreetmap.org/copyright). Ground heights: Mapzen terrain tiles, U.S. Geological Survey 3DEP and others.</p>
+      <p className="muted cp-credit">Course maps © OpenStreetMap contributors (openstreetmap.org/copyright). Photos: USDA and U.S. Geological Survey, taken from the air and often a few years old. Ground heights: Mapzen terrain tiles, U.S. Geological Survey 3DEP and others.</p>
     </section>
   );
 }
 
-function CourseRow({ item, preview, onPick, onOptions }: { item: Playable; preview: boolean; onPick: Pick; onOptions: () => void }) {
+function CourseRow({ item, saved, preview, onPick, onOptions }: { item: Playable; saved: SavedCourse | undefined; preview: boolean; onPick: Pick; onOptions: () => void }) {
   const { course, mapped, notes, warnings } = item;
   const count = course.holes.length;
+  const photos = usePhotoProgress(saved);
   return (
     <div>
       <div className="row">
@@ -152,6 +154,15 @@ function CourseRow({ item, preview, onPick, onOptions }: { item: Playable; previ
           </button>
         )}
       </div>
+      {photos.total > 0 && (
+        <p className="cp-photos muted">
+          {photos.done < photos.total
+            ? `Saving satellite photos, ${photos.done} of ${photos.total}`
+            : photos.some
+              ? 'Satellite photos saved'
+              : 'No satellite photos here, so the map is drawn'}
+        </p>
+      )}
       {warnings.map((w) => (
         <p key={w} className="cp-warning">
           {w}

@@ -13,7 +13,8 @@ import { dist, nearestOnLine } from './geo';
 import type { XY } from './geo';
 import { markOf, useNotes, withNotes } from './notes';
 import type { Course, CourseHole } from './osm';
-import { GreenNumbers, HazardList, MapShapes, pathOf, useSize } from './picture';
+import { Credit, GreenNumbers, Ground, HazardList, pathOf, useSize } from './picture';
+import { useBackdrop } from './photos';
 import { greenMiddle, legsOf, MAX_SPOTS, pickedTee, planId, teesFor } from './plan';
 import { PlanMap } from './PlanMap';
 import './preview.css';
@@ -55,6 +56,7 @@ export function CoursePreview({ courseId, onBack }: { courseId: string; onBack: 
 function Overview({ course, holes, onHole, onBack }: { course: Course; holes: HoleInfo[]; onHole: (n: number) => void; onBack: () => void }) {
   const [box, size] = useSize();
   const view = useMemo(() => fitCourse(course, size.w, size.h), [course, size.w, size.h]);
+  const backdrop = useBackdrop(view, size.w, size.h);
   // A nine played twice has two numbers on each hole.
   const drawn = course.holes.flatMap((h) => {
     const numbers = course.holes.filter((o) => o.wayId === h.wayId).map((o) => o.number);
@@ -62,7 +64,7 @@ function Overview({ course, holes, onHole, onBack }: { course: Course; holes: Ho
   });
   return (
     <Screen title={course.name} onBack={onBack}>
-      <div className="hm-picture pv-course" ref={box}>
+      <div className={`hm-picture pv-course ${backdrop.shown ? 'photo' : ''}`} ref={box}>
         {size.w > 0 && size.h > 0 && (
           <svg
             width={size.w}
@@ -82,7 +84,7 @@ function Overview({ course, holes, onHole, onBack }: { course: Course; holes: Ho
               if (hit) onHole(hit.number);
             }}
           >
-            <MapShapes course={course} view={view} />
+            <Ground course={course} view={view} backdrop={backdrop} />
             {drawn.map((h) => (
               <path key={h.number} className="pv-hole" d={pathOf(view, h.line)} />
             ))}
@@ -99,7 +101,7 @@ function Overview({ course, holes, onHole, onBack }: { course: Course; holes: Ho
             })}
           </svg>
         )}
-        <span className="hm-credit">© OpenStreetMap · north is up</span>
+        <Credit backdrop={backdrop}> · north is up</Credit>
       </div>
       <p className="muted">Each number is at the tee. Tap a hole to look at it and plan your shots.</p>
       <div className="card-grid">

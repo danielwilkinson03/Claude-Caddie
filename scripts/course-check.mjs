@@ -5,8 +5,8 @@ import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { crc32, deflateSync } from 'node:zlib';
 import { createServer, preview } from 'vite';
+import { fakePhoto, png } from './fakePhotos.mjs';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -18,23 +18,8 @@ try {
 const { chromium } = playwright;
 
 /** A map square in which the ground rises a foot for every pixel north: 16 or 17 ft over 150 yards here. */
-function heightTile(x, y) {
-  const rows = Buffer.alloc(256 * (1 + 256 * 3));
-  for (let r = 0; r < 256; r++)
-    for (let c = 0; c < 256; c++) {
-      const metres = 50 + 0.3048 * (6768 * 256 - (y * 256 + r));
-      rows.writeUIntBE(Math.round((metres + 32768) * 256), r * 769 + 1 + c * 3, 3);
-    }
-  const chunk = (type, data) => {
-    const body = Buffer.concat([Buffer.from(type), data]);
-    const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
-    size.writeUInt32BE(data.length);
-    sum.writeUInt32BE(crc32(body));
-    return Buffer.concat([size, body, sum]);
-  };
-  const head = Buffer.from([0, 0, 1, 0, 0, 0, 1, 0, 8, 2, 0, 0, 0]);
-  const start = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-  return Buffer.concat([start, chunk('IHDR', head), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+function heightTile(y) {
+  return png(256, (_, r) => Math.round((50 + 0.3048 * (6768 * 256 - (y * 256 + r)) + 32768) * 256));
 }
 
 const out = 'screens/course';
@@ -42,6 +27,9 @@ mkdirSync(out, { recursive: true });
 
 const tools = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 const { fakeCourse, fakeSpot } = await tools.ssrLoadModule('/src/course/fakeCourse.ts');
+const { parseCourses } = await tools.ssrLoadModule('/src/course/osm.ts');
+const { pointInRing } = await tools.ssrLoadModule('/src/course/geo.ts');
+const drawn = parseCourses('way/1', 'Example', fakeCourse.elements)[0];
 const server = await preview({ preview: { port: 4198, strictPort: true }, logLevel: 'error' });
 const browser = await chromium.launch();
 try {
@@ -62,8 +50,10 @@ try {
     }
     const url = new URL(route.request().url());
     const headers = { 'access-control-allow-origin': '*' };
-    const tile = url.pathname.match(/terrarium\/14\/(\d+)\/(\d+)\.png$/);
-    if (tile) return route.fulfill({ body: heightTile(+tile[1], +tile[2]), contentType: 'image/png', headers });
+    if (url.hostname === 'imagery.nationalmap.gov')
+      return route.fulfill({ body: fakePhoto(url, drawn, pointInRing), contentType: 'image/png', headers });
+    const tile = url.pathname.match(/terrarium\/14\/\d+\/(\d+)\.png$/);
+    if (tile) return route.fulfill({ body: heightTile(+tile[1]), contentType: 'image/png', headers });
     if (url.hostname === 'api.open-meteo.com') {
       const time = Math.floor(Date.now() / 1000) - 5 * 60;
       return route.fulfill({
@@ -99,6 +89,7 @@ try {
   await page.getByText('Courses near me').click();
   await page.getByText('Download', { exact: true }).click();
   await page.getByText('Play', { exact: true }).waitFor();
+  await page.getByText('Satellite photos saved').waitFor({ timeout: 60_000 });
   await shot('2-downloaded');
 
   // Ground heights follow in the background.
@@ -121,6 +112,7 @@ try {
   await page.getByText('Play', { exact: true }).click();
   await stand(0);
   await reads('Front 385', 'Center 400', 'Back 415', 'Water right 152 clear 205', '2 bunkers left');
+  assert.ok(await page.locator('.hm-photo').count(), 'photos show without a connection');
   await shot('3-tee');
   const map = await page.locator('.hm-picture svg').boundingBox();
   await page.touchscreen.tap(map.x + map.width / 2, map.y + map.height / 2);

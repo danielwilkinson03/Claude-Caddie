@@ -36,6 +36,7 @@ When two ideas conflict, the higher one wins.
 
 ## Decided
 - Course maps, greens and hazards come from OpenStreetMap: free, open licence (credit it on screen), and saved on the phone for use without signal. Volunteers draw it, so some courses are missing or incomplete, and the app must say so. A paid course database would need Daniel's OK.
+- The picture under the map is a real aerial photo from the U.S. government's NAIP survey (USDA and USGS): free, no key, and allowed to be saved for use without signal. The usual satellite pictures, such as Google's, limit saving them, and paid ones need Daniel's OK. Photos cover the lower 48 states, are taken every few years, and can sit a few yards off the map, so distances never come from them. The green's mapped outline is drawn on the photo because green distances are measured to it. Where there is no photo, the drawn map shows.
 - Wind and temperature come from Open-Meteo (free for personal use; credit and link it wherever its numbers show). Ground heights come from the open Terrain Tiles on AWS and are saved with the course.
 - "Plays like" uses common rules of thumb: 1% longer per mph into the wind, 0.5% shorter per mph of helping wind, about 2 yards per 10°F on a 250 yard shot, and a yard for every yard up or down. It shows only from 40 to 280 yards and in winds up to 30 mph. In a stronger wind the app suggests no club. Weather over an hour old is dropped.
 

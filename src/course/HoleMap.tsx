@@ -8,7 +8,8 @@ import { distanceYards } from './geo';
 import { GreenMark } from './GreenMark';
 import { markOf, useNotes } from './notes';
 import type { Course, CourseHole } from './osm';
-import { GreenNumbers, HazardBadges, HazardList, MapShapes, pathOf, useSize } from './picture';
+import { Credit, GreenNumbers, Ground, HazardBadges, HazardList, pathOf, useSize } from './picture';
+import { useBackdrop } from './photos';
 import { planId, spotsAhead } from './plan';
 import type { PlannedSpot } from './plan';
 import './preview.css';
@@ -136,6 +137,7 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
     const ends = me ? [] : shots.flatMap((s) => [s.start, s.end]).filter((p) => p !== null);
     return fitHole(line, hole.green, me, size.w, size.h, [...ends, ...planned.map((s) => s.at)], mark);
   }, [line, hole.green, me, shots, planned, size.w, size.h, mark]);
+  const backdrop = useBackdrop(view, size.w, size.h);
   const pin = view.greenCenter;
   const at = (p: LatLon) => view.toScreen(p);
   const mine = me && at(me);
@@ -148,7 +150,7 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
   });
 
   return (
-    <div className="hm-picture" ref={box}>
+    <div className={`hm-picture ${backdrop.shown ? 'photo' : ''}`} ref={box}>
       {size.w > 0 && size.h > 0 && (
         <svg
           width={size.w}
@@ -162,7 +164,7 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
             setTapped(aimed && Math.hypot(aimed.x - x, aimed.y - y) < 28 ? null : { spot: view.toMap({ x, y }), from: me });
           }}
         >
-          <MapShapes course={course} view={view} />
+          <Ground course={course} view={view} backdrop={backdrop} />
           {!(mine && goal) && <path className="hm-line" d={pathOf(view, line)} />}
           {mine && goal && (
             <path className="hm-line" d={pathOf(view, [me, ...(aim ? [aim] : planned.map((s) => s.at)), pin])} />
@@ -219,7 +221,7 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
           )}
         </svg>
       )}
-      <span className="hm-credit">© OpenStreetMap</span>
+      <Credit backdrop={backdrop} />
     </div>
   );
 }

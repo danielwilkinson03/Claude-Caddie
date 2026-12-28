@@ -4,7 +4,8 @@ import type { LatLon } from '../types';
 import type { Hazard } from './distances';
 import type { XY } from './geo';
 import type { Course, CourseHole } from './osm';
-import { HazardBadges, MapShapes, pathOf, useSize } from './picture';
+import { Credit, Ground, HazardBadges, pathOf, useSize } from './picture';
+import { useBackdrop } from './photos';
 import { legsOf, MAX_SPOTS } from './plan';
 import type { Tee } from './plan';
 import { fitHole } from './view';
@@ -42,6 +43,7 @@ export function PlanMap({ course, hole, line, mark, tees, tee, green, spots, haz
     () => fitHole(line, hole.green, null, size.w, size.h, [...tees.map((t) => t.at), ...spots], mark),
     [line, hole.green, size.w, size.h, tees, spots, mark],
   );
+  const backdrop = useBackdrop(view, size.w, size.h);
   const shown = moving ? spots.map((s, i) => (i === moving.index ? moving.spot : s)) : spots;
   const legs = legsOf(tee, shown, green);
 
@@ -88,7 +90,7 @@ export function PlanMap({ course, hole, line, mark, tees, tee, green, spots, haz
   const pin = green && at(green);
 
   return (
-    <div className="hm-picture pv-map" ref={box}>
+    <div className={`hm-picture pv-map ${backdrop.shown ? 'photo' : ''}`} ref={box}>
       {size.w > 0 && size.h > 0 && (
         <svg
           width={size.w}
@@ -100,7 +102,7 @@ export function PlanMap({ course, hole, line, mark, tees, tee, green, spots, haz
           onPointerUp={up}
           onPointerCancel={cancel}
         >
-          <MapShapes course={course} view={view} />
+          <Ground course={course} view={view} backdrop={backdrop} />
           <path className="hm-line" d={shown.length ? pathOf(view, [tee, ...shown, ...(green ? [green] : [])]) : pathOf(view, [tee, ...line.slice(1)])} />
           {pin && <circle className="hm-pin" cx={pin.x} cy={pin.y} r={5} />}
           <HazardBadges hazards={hazards} view={view} />
@@ -134,7 +136,7 @@ export function PlanMap({ course, hole, line, mark, tees, tee, green, spots, haz
             })}
         </svg>
       )}
-      <span className="hm-credit">© OpenStreetMap</span>
+      <Credit backdrop={backdrop} />
     </div>
   );
 }

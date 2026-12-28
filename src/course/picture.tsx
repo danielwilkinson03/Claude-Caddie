@@ -6,6 +6,8 @@ import './course.css';
 import type { GreenDistances, Hazard } from './distances';
 import { hazardName } from './holeDistances';
 import type { Course, FeatureKind } from './osm';
+import { dropPhoto } from './photos';
+import type { Backdrop } from './photos';
 import type { CourseView } from './view';
 
 /** Painted in this order, so greens and sand sit on top of fairways. */
@@ -31,9 +33,39 @@ export function pathOf(view: CourseView, points: LatLon[], close = false): strin
   return `M${d.join('L')}${close ? 'Z' : ''}`;
 }
 
-/** Fairways, greens, sand and water. Redrawn only when the view changes, because a big course has thousands of points. */
-export const MapShapes = memo(function MapShapes({ course, view }: { course: Course; view: CourseView }) {
-  return LAYERS.map((kind) => (
+/** On a photo only the greens are outlined, because the green distances are measured to that outline. */
+const ON_PHOTO: FeatureKind[] = ['green'];
+
+/** The course itself: aerial photos where the phone has them, and the drawn map where it doesn't. */
+export const Ground = memo(function Ground({ course, view, backdrop }: { course: Course; view: CourseView; backdrop: Backdrop }) {
+  return (
+    <>
+      {backdrop.gaps && <MapShapes course={course} view={view} layers={LAYERS} />}
+      {backdrop.photos.map((p) => (
+        // A touch over size, so no hairline shows between neighbours.
+        <image key={p.key} className="hm-photo" href={p.url} width={1.002} height={1.002} preserveAspectRatio="none" transform={p.transform} onError={() => dropPhoto(p.key)} />
+      ))}
+      {backdrop.shown && (
+        <g className="hm-outline">
+          <MapShapes course={course} view={view} layers={ON_PHOTO} />
+        </g>
+      )}
+    </>
+  );
+});
+
+export function Credit({ backdrop, children }: { backdrop: Backdrop; children?: string }) {
+  return (
+    <span className="hm-credit">
+      © OpenStreetMap{backdrop.shown && ' · Photo: USDA, USGS'}
+      {children}
+    </span>
+  );
+}
+
+/** Redrawn only when the view changes, because a big course has thousands of points. */
+const MapShapes = memo(function MapShapes({ course, view, layers }: { course: Course; view: CourseView; layers: FeatureKind[] }) {
+  return layers.map((kind) => (
     <g key={kind} className={`hm-${kind}`}>
       {course.features
         .filter((f) => f.kind === kind && view.shows(f))
