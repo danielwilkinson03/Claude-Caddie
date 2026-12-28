@@ -38,8 +38,9 @@ export function PlanMap({ course, hole, line, mark, tees, tee, green, spots, haz
   const [moving, setMoving] = useState<{ index: number; spot: LatLon } | null>(null);
   const touch = useRef<{ start: XY; index: number; moved: boolean } | null>(null);
   const view = useMemo(
-    () => fitHole(line, hole.green, null, size.w, size.h, tees.map((t) => t.at), mark),
-    [line, hole.green, size.w, size.h, tees, mark],
+    // The spots too, because the map gets narrower when there are hazards to list beside it.
+    () => fitHole(line, hole.green, null, size.w, size.h, [...tees.map((t) => t.at), ...spots], mark),
+    [line, hole.green, size.w, size.h, tees, spots, mark],
   );
   const shown = moving ? spots.map((s, i) => (i === moving.index ? moving.spot : s)) : spots;
   const legs = legsOf(tee, shown, green);

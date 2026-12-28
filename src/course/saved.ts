@@ -1,11 +1,12 @@
 // Courses kept on the phone. Reading them never needs a connection.
 
+import { useMemo } from 'react';
 import { store, useDoc, useList } from '../storage/store';
 import type { CourseNotes, CourseSummary, GpsFix } from '../types';
 import type { SavedCourse } from './download';
 import { changeNotes, isOwn, warningsFor, withGreen, withNotes, withPar } from './notes';
 import { parseCourses } from './osm';
-import type { Course } from './osm';
+import type { Course, CourseHole } from './osm';
 import { unpack } from './pack';
 
 const COLLECTION = 'courses';
@@ -31,6 +32,14 @@ export function getCourse(courseId: string): Course | null {
 
 export function useCourse(courseId: string | null): Course | null {
   return pick(useDoc<string, SavedCourse>(COLLECTION, courseId && propertyId(courseId)), courseId);
+}
+
+const NO_HOLES: CourseHole[] = [];
+
+/** Every hole on the same property, including those of its other courses. */
+export function usePropertyHoles(courseId: string): CourseHole[] {
+  const saved = useDoc<string, SavedCourse>(COLLECTION, propertyId(courseId));
+  return useMemo(() => (saved ? coursesIn(saved).flatMap((c) => c.holes) : NO_HOLES), [saved]);
 }
 
 export const useSavedCourses = () => useList<string, SavedCourse>(COLLECTION);

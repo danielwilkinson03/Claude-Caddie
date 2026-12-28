@@ -3,7 +3,7 @@ import { FAKE_ID, fakeCourse, fakeSpot } from './fakeCourse';
 import { distanceYards } from './geo';
 import { parseCourses } from './osm';
 import type { CourseHole, Feature } from './osm';
-import { greenMiddle, legsOf, pickedTee, teesFor } from './plan';
+import { greenMiddle, legsOf, pickedTee, planId, teesFor } from './plan';
 import { fitCourse } from './view';
 
 const course = parseCourses(FAKE_ID, 'Example', fakeCourse.elements)[0]!;
@@ -31,6 +31,23 @@ describe('tees', () => {
     const crowded = { ...withTees(teeBox(80, 38)), holes: [one, neighbour] };
     expect(teesFor(crowded, one)).toHaveLength(2);
   });
+  it('finds a tee well behind the start, even beside the previous green', () => {
+    const before = { ...two, wayId: -1, line: [fakeSpot(300, -90), fakeSpot(-55, -15)] };
+    const tees = teesFor({ ...withTees(teeBox(-60, 0)), holes: [before, one] }, one);
+    expect(tees).toHaveLength(3);
+    near(tees[1]!.yards, 460);
+  });
+  it("leaves out tees of the property's other courses", () => {
+    const blue = { ...two, wayId: -1, line: [fakeSpot(80, 34), fakeSpot(400, 90)] };
+    const map = withTees(teeBox(84, 34));
+    expect(teesFor(map, one)).toHaveLength(3);
+    expect(teesFor(map, one, null, [...course.holes, blue])).toHaveLength(2);
+  });
+  it('picks the tee he tapped when another is only a few yards away', () => {
+    const tees = teesFor(withTees(teeBox(8, 0)), { ...one, line: [fakeSpot(0), fakeSpot(400)] });
+    const close = tees.find((t) => t.yards > 385 && t.yards < 395)!;
+    expect(pickedTee(tees, close.at)).toBe(close);
+  });
   it('measures a dogleg along its corners', () => {
     const [tee] = teesFor(course, three);
     near(tee!.yards, distanceYards(fakeSpot(0, 400), fakeSpot(250, 420)) + distanceYards(fakeSpot(250, 420), fakeSpot(520, 380)));
@@ -44,6 +61,11 @@ describe('tees', () => {
     expect(pickedTee(tees, fakeSpot(90))).toBe(tees[0]);
     expect(pickedTee(tees, null)).toBe(tees[0]);
   });
+});
+
+it('keeps separate plans for each time round a nine', () => {
+  const twice = { ...course, holes: [one, { ...one, number: 10 }] };
+  expect(twice.holes.map((h) => planId(twice, h))).toEqual([String(one.wayId), `${one.wayId}#10`]);
 });
 
 describe('planned shots', () => {

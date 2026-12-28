@@ -1,7 +1,7 @@
 // The maths behind the course preview: which tees a hole has, how long it plays from each, and each planned shot.
 // Everything is measured on the map, so nothing here needs GPS.
 
-import { centroid, dist, distanceYards, lineLength, nearestOnLine, pointInRing, progress, projectionAt, YARDS_PER_METRE } from './geo';
+import { centroid, dist, distanceMetres, distanceYards, lineLength, nearestOnLine, pointInRing, progress, projectionAt, YARDS_PER_METRE } from './geo';
 import type { XY } from './geo';
 import type { LatLon } from '../types';
 import { mainRing } from './osm';
@@ -10,8 +10,10 @@ import type { Course, CourseHole } from './osm';
 /** Enough for a par 5 with a lay-up. More would hide the hole. */
 export const MAX_SPOTS = 3;
 
-/** A tee box further than this from the playing line belongs to another hole. */
-const TEE_NEAR_M = 40;
+/** A tee box further than this to the side of the playing line belongs to another hole. */
+const TEE_SIDE_M = 40;
+/** Back tees can be well behind where the map starts the hole. */
+const TEE_BEHIND_M = 90;
 /** Forward tees are in the first part of a hole. Anything later is probably the next hole's tee. */
 const TEE_SHARE = 0.4;
 /** Tee boxes that play this close to the same length are shown as one. */
@@ -44,8 +46,29 @@ function lengthFrom(p: XY, line: XY[]): number {
   return dist(p, line[line.length - 1]!);
 }
 
-/** The tee boxes drawn for a hole. The first is where the map starts the hole, then the others, longest first. */
-export function teesFor(course: Course, hole: CourseHole, mark: LatLon | null = null): Tee[] {
+/** Metres from a tee box to a hole it could belong to, or null when it isn't placed like one of that hole's tees. */
+function teeAway(p: XY, line: XY[]): number | null {
+  const { away } = nearestOnLine(p, line);
+  const along = progress(p, line);
+  if (along < -TEE_BEHIND_M || along > lineLength(line) * TEE_SHARE) return null;
+  // Behind the start, only the distance to the side says whether it lines up with the hole.
+  const side = along < 0 ? Math.sqrt(Math.max(0, away * away - along * along)) : away;
+  return side > TEE_SIDE_M ? null : away;
+}
+
+/**
+ * What a hole's plan is saved under. It is the map's own hole id, except that the second time round a nine
+ * gets plans of its own.
+ */
+export function planId(course: Course, hole: CourseHole): string {
+  const first = course.holes.find((h) => h.wayId === hole.wayId)!;
+  return first.number === hole.number ? String(hole.wayId) : `${hole.wayId}#${hole.number}`;
+}
+
+/**
+ * The tee boxes drawn for a hole. `neighbours` are all the holes on the property, whose tees must not be offered here.
+ * The first is where the map starts the hole, then the others, longest first. */
+export function teesFor(course: Course, hole: CourseHole, mark: LatLon | null = null, neighbours: CourseHole[] = course.holes): Tee[] {
   if (!hole.line) return [];
   const start = hole.line[0]!;
   const flat = projectionAt(start);
@@ -54,16 +77,15 @@ export function teesFor(course: Course, hole: CourseHole, mark: LatLon | null = 
   if (middle) line[line.length - 1] = flat.toXY(middle);
   const tee = (p: XY): Tee => ({ at: flat.toLatLon(p), yards: Math.round(lengthFrom(p, line) * YARDS_PER_METRE) });
   const tees: Tee[] = [{ at: start, yards: tee(line[0]!).yards }];
-  const others = course.holes.filter((h) => h.line && h.wayId !== hole.wayId).map((h) => h.line!.map(flat.toXY));
+  const others = neighbours.filter((h) => h.line && h.wayId !== hole.wayId).map((h) => h.line!.map(flat.toXY));
   const boxes = course.features
     .filter((f) => f.kind === 'tee')
     .flatMap((f) => f.rings.map((r) => r.map(flat.toXY)))
     .filter((ring) => !pointInRing(line[0]!, ring))
     .map(centroid)
     .filter((p) => {
-      const { away } = nearestOnLine(p, line);
-      if (away > TEE_NEAR_M || progress(p, line) > lineLength(line) * TEE_SHARE) return false;
-      return others.every((o) => nearestOnLine(p, o).away >= away);
+      const away = teeAway(p, line);
+      return away !== null && others.every((o) => (teeAway(p, o) ?? Infinity) >= away);
     })
     .map(tee)
     .sort((a, b) => b.yards - a.yards);
@@ -73,8 +95,12 @@ export function teesFor(course: Course, hole: CourseHole, mark: LatLon | null = 
 
 /** The tee he picked, if the map still has it. */
 export function pickedTee(tees: Tee[], saved: LatLon | null): Tee | null {
-  const same = saved && tees.find((t) => distanceYards(t.at, saved) / YARDS_PER_METRE < MOVED_TEE_M);
-  return same || tees[0] || null;
+  if (saved) {
+    const away = (t: Tee) => distanceMetres(t.at, saved);
+    const nearest = [...tees].sort((a, b) => away(a) - away(b))[0];
+    if (nearest && away(nearest) < MOVED_TEE_M) return nearest;
+  }
+  return tees[0] ?? null;
 }
 
 export interface Leg {

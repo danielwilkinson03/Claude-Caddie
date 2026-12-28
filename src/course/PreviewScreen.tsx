@@ -4,23 +4,26 @@
 import { useMemo, useState } from 'react';
 import { bagOf, clubDistance, isPutter, lengthsByClub, suggestClub } from '../clubs/clubs';
 import { store, useDoc, useList } from '../storage/store';
-import type { HoleInfo, HolePlan } from '../types';
+import type { HoleInfo, HolePlan, LatLon } from '../types';
 import { useBack } from '../ui/back';
 import { Screen } from '../ui/Screen';
 import { CoursePicker } from './CoursePicker';
 import { measureHole } from './distances';
-import { nearestOnLine } from './geo';
+import { dist, nearestOnLine } from './geo';
+import type { XY } from './geo';
 import { markOf, useNotes, withNotes } from './notes';
 import type { Course, CourseHole } from './osm';
 import { GreenNumbers, HazardList, MapShapes, pathOf, useSize } from './picture';
-import { greenMiddle, legsOf, MAX_SPOTS, pickedTee, teesFor } from './plan';
+import { greenMiddle, legsOf, MAX_SPOTS, pickedTee, planId, teesFor } from './plan';
 import { PlanMap } from './PlanMap';
 import './preview.css';
-import { summarise, useCourse } from './saved';
+import { summarise, useCourse, usePropertyHoles } from './saved';
 import { fitCourse } from './view';
 
 /** No club is named for a shot this much longer than his longest, or shorter than his shortest. */
 const CLUB_FITS_YD = 15;
+
+const NO_SPOTS: LatLon[] = [];
 
 export function PreviewScreen({ onBack }: { onBack: () => void }) {
   const [courseId, setCourseId] = useState<string | null>(null);
@@ -52,7 +55,11 @@ export function CoursePreview({ courseId, onBack }: { courseId: string; onBack: 
 function Overview({ course, holes, onHole, onBack }: { course: Course; holes: HoleInfo[]; onHole: (n: number) => void; onBack: () => void }) {
   const [box, size] = useSize();
   const view = useMemo(() => fitCourse(course, size.w, size.h), [course, size.w, size.h]);
-  const drawn = course.holes.flatMap((h) => (h.line ? [{ number: h.number, line: h.line }] : []));
+  // A nine played twice has two numbers on each hole.
+  const drawn = course.holes.flatMap((h) => {
+    const numbers = course.holes.filter((o) => o.wayId === h.wayId).map((o) => o.number);
+    return h.line && numbers[0] === h.number ? [{ number: h.number, label: numbers.join('/'), line: h.line }] : [];
+  });
   return (
     <Screen title={course.name} onBack={onBack}>
       <div className="hm-picture pv-course" ref={box}>
@@ -65,10 +72,14 @@ function Overview({ course, holes, onHole, onBack }: { course: Course; holes: Ho
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               const p = { x: e.clientX - r.left, y: e.clientY - r.top };
-              const near = drawn
-                .map((h) => ({ number: h.number, away: nearestOnLine(p, h.line.map(view.toScreen)).away }))
-                .sort((a, b) => a.away - b.away)[0];
-              if (near && near.away < 40) onHole(near.number);
+              const nearest = (away: (line: XY[]) => number, within: number) =>
+                drawn
+                  .map((h) => ({ number: h.number, away: away(h.line.map(view.toScreen)) }))
+                  .filter((h) => h.away < within)
+                  .sort((a, b) => a.away - b.away)[0];
+              // A number comes first, because the hole before often ends right beside it.
+              const hit = nearest((line) => dist(p, line[0]!), 22) ?? nearest((line) => nearestOnLine(p, line).away, 40);
+              if (hit) onHole(hit.number);
             }}
           >
             <MapShapes course={course} view={view} />
@@ -79,9 +90,9 @@ function Overview({ course, holes, onHole, onBack }: { course: Course; holes: Ho
               const tee = view.toScreen(h.line[0]!);
               return (
                 <g key={h.number} className="pv-number">
-                  <circle cx={tee.x} cy={tee.y} r={12} />
+                  <circle cx={tee.x} cy={tee.y} r={h.label.includes('/') ? 19 : 12} />
                   <text x={tee.x} y={tee.y + 5}>
-                    {h.number}
+                    {h.label}
                   </text>
                 </g>
               );
@@ -141,7 +152,8 @@ function HolePreview({ course, holes, info, onHole }: { course: Course; holes: H
 }
 
 function Planner({ course, hole, line, onStep }: { course: Course; hole: CourseHole; line: NonNullable<CourseHole['line']>; onStep: (by: -1 | 1) => void }) {
-  const id = String(hole.wayId);
+  const id = planId(course, hole);
+  const neighbours = usePropertyHoles(course.id);
   const plan = useDoc('holePlans', id);
   const notes = useNotes(course.id);
   const clubs = useList('clubs');
@@ -151,9 +163,9 @@ function Planner({ course, hole, line, onStep }: { course: Course; hole: CourseH
   const [shot, setShot] = useState(0);
 
   const mark = hole.green ? null : markOf(notes, hole.number);
-  const tees = useMemo(() => teesFor(course, hole, mark), [course, hole, mark]);
+  const tees = useMemo(() => teesFor(course, hole, mark, neighbours), [course, hole, mark, neighbours]);
   const tee = pickedTee(tees, plan?.tee ?? null)!;
-  const spots = plan?.spots ?? [];
+  const spots = plan?.spots ?? NO_SPOTS;
   const green = greenMiddle(hole, mark);
   const legs = legsOf(tee.at, spots, green);
   const chosen = Math.min(shot, spots.length);
@@ -177,7 +189,7 @@ function Planner({ course, hole, line, onStep }: { course: Course; hole: CourseH
       {tees.length > 1 ? (
         <div className="row pv-tees" role="group" aria-label="Tee">
           <span className="label">Tee</span>
-          {tees.slice(0, 5).map((t, i) => (
+          {tees.map((t, i) => (
             <button
               key={i}
               className={`btn ${t === tee ? 'on' : ''}`}

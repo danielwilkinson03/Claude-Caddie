@@ -6,8 +6,9 @@
 .pv-number text { fill: #fff; font-size: 14px; font-weight: 800; text-anchor: middle; }
 .card-hole small.pv-par { justify-content: center; padding: 0; font-size: 14px; }
 .round-head .pv-all { padding: 4px 10px; line-height: 1.1; width: 76px; }
-.pv-tees .label { width: auto; }
-.pv-tees .btn { min-height: 48px; padding: 4px; }
+.pv-tees { flex-wrap: wrap; }
+.row.pv-tees > .label { width: auto; }
+.row.pv-tees > .btn { flex: 1 0 84px; min-height: 48px; padding: 4px; }
 .pv-from { text-align: center; font-size: 17px; }
 .pv-tee { fill: #0b4fd6; stroke: #fff; stroke-width: 3; }
 .pv-spot circle { fill: #fff; stroke: #0b0f0a; stroke-width: 3; }
