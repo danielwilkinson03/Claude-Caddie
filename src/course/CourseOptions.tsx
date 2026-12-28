@@ -153,6 +153,7 @@ function TeeForm({ holes, onSave, ...saved }: {
   return (
     <form
       className="cp"
+      onChange={() => setProblem(null)}
       onSubmit={(e) => {
         e.preventDefault();
         const read = readTee(rating, slope, holes);

@@ -46,7 +46,7 @@
 .cp { display: flex; flex-direction: column; gap: 10px; }
 .cp > .btn, .cp-play { width: 100%; }
 .cp .cp-go { flex: none; }
-.cp .cp-options { flex: none; padding: 8px 12px; }
+.cp .row > .cp-options { flex: none; padding: 8px 12px; }
 .cp-warning { font-size: 16px; padding: 6px 4px 0; }
 .cp-credit { font-size: 14px; }
 .card-hole.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

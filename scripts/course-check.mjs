@@ -45,6 +45,7 @@ try {
     return route.fulfill({ json: { elements }, headers: { 'access-control-allow-origin': '*' } });
   });
   const page = await context.newPage();
+  page.setDefaultTimeout(8000);
   const crashes = [];
   page.on('pageerror', (e) => crashes.push(e.message));
   const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
@@ -128,6 +129,8 @@ try {
     await page.getByLabel('Scorecard').click();
     await page.getByText('Finish round').click();
     await page.getByText(/Finish anyway/).click();
+    await page.getByText('Start round').waitFor();
+    await page.waitForTimeout(300); // Saving finishes just after the tap, and some steps reload the page next.
   };
   await page.goto('http://localhost:4198/');
   await page.getByText('Start round').click();
@@ -173,6 +176,7 @@ try {
   await page.getByText('Play', { exact: true }).click();
   await page.getByLabel('Next hole').click();
   await page.getByLabel('Next hole').click();
+  await stand(320, 380);
   await reads('Center, your mark 200');
   await finish();
 
@@ -200,9 +204,10 @@ try {
   await button('Front 9').click();
   await button('Play 9 holes').click();
   await page.getByText('Par 5').waitFor();
+  await stand(150, 2000);
   await reads('Center, your mark 150');
   await fits('17-no-map-marked');
-  await button('Green mark').click();
+  await button('Change green mark').click();
   await page.getByText('The mark is 150 yd from you').waitFor();
   await fits('18-change-mark');
   await button('Remove the mark').click();
@@ -212,6 +217,9 @@ try {
   assert.deepEqual(blocked, [], 'a round must not need a connection');
   assert.deepEqual(crashes, []);
   console.log(`Course check passed. Pictures are in ${out}`);
+} catch (error) {
+  await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(out, 'failed.png') });
+  throw error;
 } finally {
   await browser.close();
   await server.close();

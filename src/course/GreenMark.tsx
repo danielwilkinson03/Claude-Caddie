@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useGps, currentGps } from '../gps/gps';
+import { currentGps, useGps } from '../gps/gps';
 import type { GpsFix, LatLon } from '../types';
 import { Sheet } from '../ui/Sheet';
 import { distanceYards, YARDS_PER_METRE } from './geo';
@@ -23,7 +23,7 @@ export function GreenMark(props: Props) {
   return (
     <>
       <button className="btn hm-mark" onClick={() => setOpen(true)}>
-        {props.mark ? 'Green mark' : 'On the green? Mark its middle'}
+        {props.mark ? 'Change green mark' : 'On the green? Mark its middle'}
       </button>
       {open && <MarkSheet {...props} onClose={() => setOpen(false)} />}
     </>
