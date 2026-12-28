@@ -29,6 +29,8 @@ export interface Feature {
 
 export interface CourseHole {
   number: number;
+  /** The map's own id for this hole, the same in every version of the course. Null when it isn't on the map. */
+  wayId: number | null;
   par: number;
   /** False when the map had no par and it was worked out from the hole's length. */
   parKnown: boolean;
@@ -240,6 +242,7 @@ function buildCourse(id: string, name: string, raw: RawHole[], features: Feature
     const h = byNumber.get(number);
     holes.push({
       number,
+      wayId: h?.osmId ?? null,
       par: h ? (h.par ?? parFromLength(h.line)) : 4,
       parKnown: !!h?.par,
       strokeIndex: h?.strokeIndex,

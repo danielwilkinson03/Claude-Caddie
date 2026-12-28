@@ -86,10 +86,5 @@ export function changeNotes(courseId: string, name: string, change: (notes: Cour
   if (now) void store.put('courseNotes', courseId, change(now));
 }
 
-/** Keeps a par he corrected during a round for the next time he plays there. */
-export function rememberPar(courseId: string | null, courseName: string, hole: number, par: number): void {
-  if (courseId) changeNotes(courseId, courseName, (n) => withPar(n, hole, par));
-}
-
 /** Middle of a green he marked himself. */
 export const markOf = (notes: CourseNotes | undefined, hole: number): GpsFix | null => notes?.greens[hole] ?? null;

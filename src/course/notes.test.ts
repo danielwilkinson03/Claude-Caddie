@@ -1,14 +1,15 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { store } from '../storage/store';
+import type { OsmElement } from './osm';
 import type { CourseNotes, GpsFix } from '../types';
 import { markedGreen, measureHole } from './distances';
 import { FAKE_ID, fakeCourse, fakeSpot } from './fakeCourse';
 import { holeDistances } from './holeDistances';
-import { ownCourse, playingOrder, readTee, rememberPar, teeFor, warningsFor, withGreen, withNotes, withPar } from './notes';
+import { ownCourse, playingOrder, readTee, teeFor, warningsFor, withGreen, withNotes, withPar } from './notes';
 import { parseCourses } from './osm';
 import { pack } from './pack';
-import { summarise } from './saved';
+import { markGreen, rememberPar, summarise } from './saved';
 
 const course = parseCourses(FAKE_ID, 'Example', fakeCourse.elements)[0]!;
 const empty: CourseNotes = { id: FAKE_ID, name: 'Example', holes: [], greens: {}, tee: null };
@@ -106,5 +107,30 @@ describe('course and slope rating', () => {
     // Entered while the course was only known as a nine.
     expect(teeFor({ ...empty, tee: { ...tee, nineHoles: true } }, 18, 18)).toBeNull();
     expect(teeFor(undefined, 9, 9)).toBeNull();
+  });
+});
+
+describe('one property listed as several courses', () => {
+  const hole = (id: number, ref: string): OsmElement => ({ type: 'way', id, tags: { golf: 'hole', ref, par: '4' }, geometry: [fakeSpot(0, id * 50), fakeSpot(300, id * 50)] });
+  const property = (id: string, elements: OsmElement[]) =>
+    void store.put('courses', id, { format: 1, id, name: 'Example', downloadedAt: 1, elements: elements.map(pack) });
+  const notes = (id: string) => store.get('courseNotes', id);
+
+  it('shares a hole between the nine and all 18, and forgets it in both', () => {
+    property('way/50', [hole(51, '1'), hole(52, '2')]);
+    markGreen('way/50', 'Example', 2, fix(300));
+    rememberPar('way/50#18', 'Example: all 18 holes', 5, 3);
+    expect(notes('way/50#18')!.greens[2]).toBeDefined();
+    expect(notes('way/50')!.holes).toEqual([{ number: 5, par: 3 }]);
+    markGreen('way/50#18', 'Example: all 18 holes', 2, null);
+    expect(notes('way/50')!.greens).toEqual({});
+  });
+  it('follows a hole to its other number, and touches no other hole', () => {
+    const nine = (name: string, from: number) => Array.from({ length: 9 }, (_, i) => hole(from + i, `${name} ${i + 1}`));
+    property('way/60', [...nine('Red', 100), ...nine('White', 200)]);
+    markGreen('way/60#Red+White', 'Example', 3, fix(300));
+    expect(Object.keys(notes('way/60#White+Red')!.greens)).toEqual(['12']);
+    expect(Object.keys(notes('way/60#Red')!.greens)).toEqual(['3']);
+    expect(notes('way/60#White')).toBeUndefined();
   });
 });
