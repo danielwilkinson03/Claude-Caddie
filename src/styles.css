@@ -72,7 +72,7 @@ input { font: inherit; color: inherit; user-select: text; -webkit-user-select: t
 .score-grid .btn { min-height: 76px; padding: 2px; font-size: 28px; line-height: 1.1; }
 .score-grid .btn small { font-size: 15px; }
 .score-grid .par:not(.on) { border-color: var(--accent); border-width: 4px; }
-.sheet .row > .label { width: 60px; font-weight: 700; }
+.row > .label { width: 72px; font-weight: 700; }
 .stepper { flex: 1; display: flex; align-items: center; justify-content: space-between; }
 .stepper .btn { width: 56px; padding: 0; font-size: 28px; }
 .stepper span { text-align: center; }
@@ -92,3 +92,8 @@ input { font: inherit; color: inherit; user-select: text; -webkit-user-select: t
 .card-hole b { font-size: 24px; line-height: 1.1; }
 .card-hole.under { background: #c9ecd3; }
 .card-hole.over { background: #fbd9cf; }
+.card-halves { display: flex; justify-content: space-around; }
+
+/* There is no position to measure from after the round, so the distance row is left out. */
+.review-map { flex: none; height: 380px; display: flex; flex-direction: column; }
+.review-map div.hm-green, .review-map .hm-status { display: none; }

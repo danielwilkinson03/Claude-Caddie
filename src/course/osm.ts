@@ -29,6 +29,8 @@ export interface Feature {
 
 export interface CourseHole {
   number: number;
+  /** The map's own id for this hole, the same in every version of the course. Null when it isn't on the map. */
+  wayId: number | null;
   par: number;
   /** False when the map had no par and it was worked out from the hole's length. */
   parKnown: boolean;
@@ -43,8 +45,8 @@ export interface Course {
   name: string;
   holes: CourseHole[];
   features: Feature[];
-  /** Things Daniel should check before trusting this course. Plain English, shown in the course picker. */
-  warnings: string[];
+  /** Doubts about how the map was read, in plain English. `warningsFor` in notes.ts adds what is missing from it. */
+  notices: string[];
 }
 
 const WATERWAYS = new Set(['stream', 'river', 'ditch', 'drain', 'canal']);
@@ -230,9 +232,9 @@ function chain(holes: RawHole[]): RawHole[][] {
   return loops;
 }
 
-const listed = (n: number[]) => (n.length === 1 ? `hole ${n[0]!}` : `holes ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]!}`);
+export const listed = (n: number[]) => (n.length === 1 ? `hole ${n[0]!}` : `holes ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]!}`);
 
-function buildCourse(id: string, name: string, raw: RawHole[], features: Feature[], warnings: string[], length?: 9 | 18): Course {
+function buildCourse(id: string, name: string, raw: RawHole[], features: Feature[], notices: string[], length?: 9 | 18): Course {
   const byNumber = new Map(raw.map((h) => [h.number, h]));
   const count = Math.max(...byNumber.keys()) > 9 ? 18 : (length ?? 9);
   const holes: CourseHole[] = [];
@@ -240,6 +242,7 @@ function buildCourse(id: string, name: string, raw: RawHole[], features: Feature
     const h = byNumber.get(number);
     holes.push({
       number,
+      wayId: h?.osmId ?? null,
       par: h ? (h.par ?? parFromLength(h.line)) : 4,
       parKnown: !!h?.par,
       strokeIndex: h?.strokeIndex,
@@ -247,17 +250,22 @@ function buildCourse(id: string, name: string, raw: RawHole[], features: Feature
       green: h?.green ?? null,
     });
   }
+  return { id, name, holes, features, notices };
+}
+
+/** What is missing from the map or guessed, in plain English. */
+export function gaps(holes: CourseHole[], features: Feature[], greenMarked: (hole: number) => boolean = () => false): string[] {
   const numbers = (test: (h: CourseHole) => boolean) => holes.filter(test).map((h) => h.number);
-  const all = [...warnings];
+  const all: string[] = [];
   const noLine = numbers((h) => !h.line);
-  const noGreen = numbers((h) => !!h.line && !h.green);
+  const noGreen = numbers((h) => !!h.line && !h.green && !greenMarked(h.number));
   const noPar = numbers((h) => !h.parKnown);
   if (noLine.length) all.push(`No map for ${listed(noLine)}.`);
   if (noGreen.length) all.push(`No green distances for ${listed(noGreen)}.`);
   if (noPar.length === holes.length) all.push('Par is a guess on every hole. Check it against the scorecard.');
   else if (noPar.length) all.push(`Par is a guess on ${listed(noPar)}. Check it against the scorecard.`);
   if (!features.some((f) => f.kind === 'bunker' || f.kind === 'water')) all.push('No bunkers or water are on the map for this course.');
-  return { id, name, holes, features, warnings: all };
+  return all;
 }
 
 /** Every way the saved map can be played: usually one course, more when a property has several. */

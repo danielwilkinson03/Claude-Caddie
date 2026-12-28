@@ -1,17 +1,27 @@
 import { useRef, useState } from 'react';
+import { useHeightDownloads } from '../conditions/elevation';
 import { useGps } from '../gps/gps';
 import { useList } from '../storage/store';
-import type { CourseSummary } from '../types';
+import type { CourseSummary, TeeRating } from '../types';
 import './course.css';
 import { CourseError, downloadCourse, findByName, findNearby } from './download';
-import type { FoundCourse, SavedCourse } from './download';
-import type { Course } from './osm';
-import { coursesIn, propertyId, saveCourse, summarise, useSavedCourses } from './saved';
+import { CourseOptions } from './CourseOptions';
+import type { FoundCourse } from './download';
+import { teeFor } from './notes';
+import { propertyId, saveCourse, usePlayable, useSavedCourses } from './saved';
+import type { Playable } from './saved';
 
 type Work = { doing: string } | { failed: string } | null;
 
-export function CoursePicker({ onPick }: { onPick: (course: CourseSummary) => void }) {
+/** Starts a round. The course's holes are the ones to play, in playing order. */
+export type Pick = (course: CourseSummary, tee: TeeRating | null) => void;
+
+export function CoursePicker({ onPick }: { onPick: Pick }) {
+  const playable = usePlayable();
+  const [optionsFor, setOptionsFor] = useState<string | null>(null);
+  const chosen = playable.find((p) => p.course.id === optionsFor);
   const saved = useSavedCourses();
+  useHeightDownloads(saved);
   const [text, setText] = useState('');
   const [found, setFound] = useState<FoundCourse[] | null>(null);
   const [work, setWork] = useState<Work>(null);
@@ -50,16 +60,16 @@ export function CoursePicker({ onPick }: { onPick: (course: CourseSummary) => vo
       setText('');
     });
   const have = new Set(saved.map((s) => s.id));
-  const recent = [...saved].sort((a, b) => b.downloadedAt - a.downloadedAt);
 
   return (
     <section className="cp">
-      {recent.length > 0 && <h2>Downloaded courses</h2>}
-      {recent.map((s) => (
-        <SavedItem key={s.id} saved={s} onPick={onPick} />
+      {playable.length > 0 && <h2>Your courses</h2>}
+      {playable.map((p) => (
+        <CourseRow key={p.course.id} item={p} onPick={onPick} onOptions={() => setOptionsFor(p.course.id)} />
       ))}
+      {chosen && <CourseOptions key={chosen.course.id} item={chosen} onPick={onPick} onClose={() => setOptionsFor(null)} />}
 
-      <h2>{recent.length ? 'Get another course' : 'Get a course map'}</h2>
+      <h2>{playable.length ? 'Get another course' : 'Get a course map'}</h2>
       <p className="muted">Do this once on Wi-Fi or signal. After that the map and distances work without it.</p>
       <NearMe
         key={jobs}
@@ -113,33 +123,37 @@ export function CoursePicker({ onPick }: { onPick: (course: CourseSummary) => vo
           ))}
         </ul>
       )}
-      <p className="muted cp-credit">Course maps © OpenStreetMap contributors (openstreetmap.org/copyright)</p>
+      <p className="muted cp-credit">Course maps © OpenStreetMap contributors (openstreetmap.org/copyright). Ground heights: Mapzen terrain tiles, U.S. Geological Survey 3DEP and others.</p>
     </section>
   );
 }
 
-function SavedItem({ saved, onPick }: { saved: SavedCourse; onPick: (course: CourseSummary) => void }) {
+function CourseRow({ item, onPick, onOptions }: { item: Playable; onPick: Pick; onOptions: () => void }) {
+  const { course, mapped, notes, warnings } = item;
+  const count = course.holes.length;
   return (
-    <>
-      {coursesIn(saved).map((c: Course) => (
-        <div key={c.id}>
-          <button className="btn item cp-play" onClick={() => onPick(summarise(c))}>
-            <span className="grow">
-              {c.name}
-              <small>
-                {c.holes.length} holes · par {c.holes.reduce((s, h) => s + h.par, 0)}
-              </small>
-            </span>
-            <span>Play</span>
-          </button>
-          {c.warnings.map((w) => (
-            <p key={w} className="cp-warning">
-              {w}
-            </p>
-          ))}
-        </div>
+    <div>
+      <div className="row">
+        <button className="btn item cp-play" onClick={() => onPick(course, teeFor(notes, count, count))}>
+          <span className="grow">
+            {course.name}
+            <small>
+              {count} holes · par {course.holes.reduce((s, h) => s + h.par, 0)}
+              {!mapped && ' · no map'}
+            </small>
+          </span>
+          <span>Play</span>
+        </button>
+        <button className="btn cp-options" aria-label={`Options for ${course.name}`} onClick={onOptions}>
+          Options
+        </button>
+      </div>
+      {warnings.map((w) => (
+        <p key={w} className="cp-warning">
+          {w}
+        </p>
       ))}
-    </>
+    </div>
   );
 }
 

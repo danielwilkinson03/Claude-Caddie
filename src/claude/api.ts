@@ -72,6 +72,18 @@ export async function checkKey(client: Anthropic): Promise<void> {
   }
 }
 
+/** An answer cut short never reports its output, so assume this much, which is more than a usual answer. */
+const CUT_SHORT_TOKENS = 4_000;
+
+/**
+ * The part of a reply that may be sent back. When a second model took over midway, the first one's thinking and
+ * lookups are refused, but its text and the marker between them must stay.
+ */
+export function sendable(content: Anthropic.Beta.BetaContentBlock[]): Anthropic.Beta.BetaContentBlock[] {
+  const handover = content.map((block) => block.type).lastIndexOf('fallback');
+  return content.filter((block, i) => i >= handover || block.type === 'text' || block.type === 'fallback');
+}
+
 export interface AskOptions {
   client: Anthropic;
   /** The conversation, ending with the new question. */
@@ -121,7 +133,9 @@ export async function ask(options: AskOptions): Promise<MessageParam[]> {
 
     let text = '';
     let usage: Anthropic.Beta.BetaUsage | null = null;
-    stream.on('streamEvent', (_event, soFar) => {
+    let finished = false;
+    stream.on('streamEvent', (event, soFar) => {
+      if (event.type === 'message_delta') finished = true;
       usage = soFar.usage;
     });
     stream.on('text', (delta) => {
@@ -136,13 +150,17 @@ export async function ask(options: AskOptions): Promise<MessageParam[]> {
       throw toProblem(error);
     } finally {
       // An interrupted answer is still billed for what was produced.
-      if (usage) onSpend(costOf(usage));
+      if (usage) {
+        const seen: Anthropic.Beta.BetaUsage = usage;
+        onSpend(costOf(finished ? seen : { ...seen, output_tokens: Math.max(seen.output_tokens, CUT_SHORT_TOKENS) }));
+      }
     }
 
     if (reply.stop_reason === 'refusal') throw new ClaudeProblem('refused');
     if (!['end_turn', 'stop_sequence', 'tool_use'].includes(reply.stop_reason ?? ''))
       throw new ClaudeProblem('cut-off');
-    messages.push({ role: 'assistant', content: reply.content });
+    const content = sendable(reply.content);
+    messages.push({ role: 'assistant', content });
 
     if (reply.stop_reason !== 'tool_use') {
       if (!(earlierText + text).trim()) throw new ClaudeProblem('other');
@@ -151,7 +169,7 @@ export async function ask(options: AskOptions): Promise<MessageParam[]> {
 
     messages.push({
       role: 'user',
-      content: reply.content
+      content: content
         .filter((block) => block.type === 'tool_use')
         .map((block) => {
           const result = runTool(block.name, block.input, data);

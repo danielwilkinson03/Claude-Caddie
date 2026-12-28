@@ -14,12 +14,12 @@ Needs Node 24 or newer. The Android build also needs Java 21 and the Android SDK
 ## Layout
 React and TypeScript, built with Vite and wrapped as an Android app with Capacitor. The web code is the app; `android/` is a thin shell.
 - `src/types.ts`: shapes shared by every part, including everything that is saved
-- `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it.
+- `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it. `screenOn.ts` keeps the screen on and over the lock screen (`RoundScreenPlugin` on the phone).
 - `src/clubs/`: the bag, club distances and the club suggestion
-- `src/course/`: course maps, course downloads and distance calculation. `geo.ts` is the maths, `osm.ts` reads OpenStreetMap data, `distances.ts` decides what can honestly be shown. Saved courses are raw map data (`pack.ts`), so better reading needs no migration.
+- `src/course/`: course maps, course downloads and distance calculation. `geo.ts` is the maths, `osm.ts` reads OpenStreetMap data, `distances.ts` decides what can honestly be shown. Saved courses are raw map data (`pack.ts`), so better reading needs no migration. `notes.ts` holds what Daniel adds himself (pars, marked greens, ratings, courses without a map), kept apart from the map so a new download never replaces it.
 - `src/claude/`: Ask Claude, the phone's side of the Claude connection, and the optional paid chat. `gameData.ts` is everything Claude is told.
 - `server/`: the private service the Claude app reads (Cloudflare Worker, MCP). It has its own `package.json`. Install and test it with `npm ci --prefix server` and `npm test --prefix server`.
-- `src/conditions/`: weather, wind and the plays-like estimate
+- `src/conditions/`: weather, wind and the plays-like estimate. `playsLike.ts` is the maths, `weather.ts` asks Open-Meteo, `elevation.ts` saves ground heights with each course so hills count without signal. The number is an estimate: only ever show it with the words "plays like" beside the measured one.
 - `src/stats/`: the statistics screen and handicap
 - `src/gps/`: the one GPS watcher. Use `useGps()`, and `isAccurate()` before showing any distance as measured.
 - `src/storage/`: saved data. Use `store` and `useList`. Everything in it goes into backups, so keys never go here.

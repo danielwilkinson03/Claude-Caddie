@@ -56,6 +56,15 @@ const isElement = (v: unknown) =>
 const isCourse = (v: Fields) =>
   v.format === 1 && isText(v.name) && isNumber(v.downloadedAt) && Array.isArray(v.elements) && v.elements.every(isElement);
 
+/** Ground heights for a course (src/conditions/elevation.ts). */
+const isHeights = (v: Fields) =>
+  v.format === 1 &&
+  [v.south, v.west, v.stepLat, v.stepLon, v.cols].every(isNumber) &&
+  (v.cols as number) >= 2 &&
+  Array.isArray(v.heights) &&
+  v.heights.length % (v.cols as number) === 0 &&
+  v.heights.every(isNumber);
+
 /** Whether a saved item from a backup is complete enough for the app to open it. */
 export function isUsable(collection: string, id: string, value: unknown): boolean {
   if (!isObject(value)) return false;
@@ -63,5 +72,6 @@ export function isUsable(collection: string, id: string, value: unknown): boolea
   if (collection === 'rounds') return value.id === id && isRound(value);
   if (collection === 'courses') return value.id === id && isCourse(value);
   if (collection === 'courseNotes') return value.id === id && isNotes(value);
+  if (collection === 'elevation') return value.id === id && isHeights(value);
   return true;
 }

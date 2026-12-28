@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ask, checkKey, createClient, type AskOptions, type ProblemKind } from './api';
+import { ask, checkKey, createClient, sendable, type AskOptions, type ProblemKind } from './api';
 import { chatLines, knownDistances, questionMessage } from './chat';
 import { SYSTEM_PROMPT } from './prompt';
 
@@ -134,6 +134,13 @@ describe('ask', () => {
     expect(chatLines(messages)).toHaveLength(2);
   });
 
+  it('sends back only what is accepted after a second model took over', () => {
+    const reply = ['thinking', 'text', 'tool_use', 'fallback', 'thinking', 'tool_use'].map((type, n) => ({ type, n }));
+    const kept = sendable(reply as unknown as Parameters<typeof sendable>[0]) as unknown as typeof reply;
+    expect(kept.map((block) => block.n)).toEqual([1, 3, 4, 5]);
+    expect(sendable(reply.slice(4) as unknown as Parameters<typeof sendable>[0])).toHaveLength(2);
+  });
+
   it('checks the limit before every paid request', async () => {
     const sent = fakeClaude(streamed([{ type: 'tool_use', id: 't1', name: 'get_club_stats', input: {} }], 'tool_use'));
     let spent = 0;
@@ -146,7 +153,8 @@ describe('ask', () => {
     let spent = 0;
     const messages = [questionMessage('What club?', null)];
     await expect(ask(base({ messages, onSpend: (d) => (spent += d) }))).rejects.toBeTruthy();
-    expect(spent).toBeGreaterThan(0);
+    // The real size never arrives, so it is counted as a long answer: 1,000 tokens in and 4,000 out.
+    expect(spent).toBeCloseTo(0.084);
     expect(messages).toHaveLength(1);
   });
 

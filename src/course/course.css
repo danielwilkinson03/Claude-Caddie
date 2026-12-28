@@ -41,8 +41,12 @@
 .hm-hazards b { display: block; font-size: 28px; font-weight: 800; line-height: 1; }
 .hm-hazards span { display: block; font-size: 17px; font-weight: 700; white-space: nowrap; }
 
+.hm > .hm-mark { min-height: 52px; }
+
 .cp { display: flex; flex-direction: column; gap: 10px; }
 .cp > .btn, .cp-play { width: 100%; }
 .cp .cp-go { flex: none; }
+.cp .row > .cp-options { flex: none; padding: 8px 12px; }
 .cp-warning { font-size: 16px; padding: 6px 4px 0; }
 .cp-credit { font-size: 14px; }
+.card-hole.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

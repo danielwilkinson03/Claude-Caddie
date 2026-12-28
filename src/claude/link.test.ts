@@ -48,6 +48,13 @@ describe('buildDocs', () => {
     for (const change of [{ hole: 2 }, { roundId: 'b' }, { at: Date.now() - 6 * 60_000 }])
       expect(now(change).distancesFromHere).toBeNull();
   });
+  it('drops distances once another shot is marked', () => {
+    const at = Date.now();
+    const measured = { roundId: 'a', hole: 1, at, distances: { centerYards: 150 } };
+    const hit = round('a', null);
+    hit.shots = [{ id: 'new', hole: 1, club: null, start: null, end: null, at: at + 1 }];
+    expect(JSON.parse(buildDocs([hit], clubs, measured).now!).distancesFromHere).toBeNull();
+  });
   it('never contains a GPS position', () => {
     const sent = JSON.stringify(buildDocs([round('a', null), round('b', 2)], clubs));
     expect(sent).not.toMatch(/30\.12|40\.45|"lat|"lon|accuracyM/);

@@ -1,7 +1,7 @@
 // Works out what to show for one hole from where Daniel is standing.
 // Anything that can't be measured honestly comes back as null, never as an estimate.
 
-import { centroid, crossings, densify, dist, lineLength, nearestOnLine, pointInRing, progress, projectionAt, strip, YARDS_PER_METRE } from './geo';
+import { centroid, crossings, densify, dist, distanceMetres, lineLength, nearestOnLine, pointInRing, progress, projectionAt, strip, YARDS_PER_METRE } from './geo';
 import type { GpsFix } from '../types';
 import type { LatLon, XY } from './geo';
 import { mainRing } from './osm';
@@ -57,6 +57,12 @@ export interface Hazard {
   carry: number | null;
   /** Nearest edge, for the marker on the map. */
   at: LatLon;
+}
+
+/** To a green middle he marked himself. Its edges aren't known, so there is no front or back. */
+export function markedGreen(from: LatLon, mark: LatLon): GreenDistances | null {
+  const metres = distanceMetres(from, mark);
+  return metres > AWAY_M ? null : { front: null, center: yd(metres), back: null, onGreen: false };
 }
 
 export interface HoleDistances {
@@ -162,13 +168,14 @@ export function hazardsAhead(from: LatLon, hole: CourseHole, features: Feature[]
   }));
 }
 
-export function measureHole(from: LatLon, course: Course, hole: CourseHole): HoleDistances {
+export function measureHole(from: LatLon, course: Course, hole: CourseHole, mark: LatLon | null = null): HoleDistances {
   if (!hole.line) return { away: false, green: null, hazards: [] };
   const p = projectionAt(from);
   if (nearestOnLine({ x: 0, y: 0 }, hole.line.map(p.toXY)).away > AWAY_M) return { away: true, green: null, hazards: [] };
   return {
     away: false,
-    green: hole.green && greenDistances(from, hole.green),
+    // The map's own green is better than a mark, because it has edges.
+    green: hole.green ? greenDistances(from, hole.green) : mark && markedGreen(from, mark),
     hazards: hazardsAhead(from, hole, course.features),
   };
 }
