@@ -89,8 +89,35 @@ export function placeShot(round: Round, id: string, start: GpsFix): Round {
   };
 }
 
-export function changeShot(round: Round, id: string, change: Partial<Pick<Shot, 'club' | 'end' | 'endMarked'>>): Round {
+export function changeShot(round: Round, id: string, change: Partial<Pick<Shot, 'club' | 'end' | 'endMarked' | 'mishit'>>): Round {
   return { ...round, shots: round.shots.map((s) => (s.id === id ? { ...s, ...change } : s)) };
+}
+
+/**
+ * Adds a shot he forgot to mark, before shot `beforeId`, or last on the hole when that is null. Nobody knows where it
+ * was hit from, so it gets no start, and the shot before no longer claims to have reached the next one.
+ */
+export function insertShot(round: Round, id: string, hole: number, beforeId: string | null, now: number): Round {
+  const onHole = shotsOn(round, hole);
+  const at = beforeId === null ? onHole.length : onHole.findIndex((s) => s.id === beforeId);
+  const next = onHole[at];
+  const before = onHole[at - 1];
+  if (at < 0) return round;
+  const joined = next && before && !before.endMarked && before.end?.at === next.start?.at;
+  // Shots are put in time order when they are listed for Claude.
+  const time = next ? (before ? (before.at + next.at) / 2 : next.at - 1) : Math.max(now, (before?.at ?? 0) + 1);
+  const added: Shot = { id, hole, club: null, start: null, end: next?.start ?? null, at: time };
+  const shots = round.shots.flatMap((s) =>
+    s === next ? [added, s] : s === before && joined ? [{ ...s, end: null }] : [s],
+  );
+  return { ...round, shots: next ? shots : [...shots, added] };
+}
+
+/** What the score would be if every shot was marked: shots, putts and penalties. Null when it can't be worked out. */
+export function countedScore(round: Round, hole: number): number | null {
+  const { putts, penalties } = scoreOf(round, hole);
+  const marked = shotsOn(round, hole).length;
+  return marked && putts !== null ? marked + putts + penalties : null;
 }
 
 /** The round in progress: the newest unfinished one. */

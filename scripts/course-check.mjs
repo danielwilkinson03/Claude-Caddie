@@ -96,6 +96,24 @@ try {
   await page.getByLabel('Next hole').click();
   await reads("isn't on the map");
   await shot('7-hole-not-mapped');
+  // The finished round shows its shots on the map.
+  await page.getByLabel('Previous hole').click();
+  await page.getByLabel('Previous hole').click();
+  await page.getByLabel('Previous hole').click();
+  await stand(0);
+  await page.getByText('Mark shot').click();
+  await page.getByLabel('Which club?').getByText('Close').click().catch(() => undefined);
+  await stand(230, -8);
+  await page.getByText('Ball is here').click();
+  await page.getByLabel('Scorecard').click();
+  await page.getByText('Finish round').click();
+  await page.getByText(/Finish anyway/).click();
+  await page.getByText('Rounds').click();
+  await page.getByRole('button', { name: /Example Links/ }).click();
+  await page.getByRole('button', { name: /Hole 1, par 4/ }).click();
+  assert.equal(await page.locator('.review-map .hm-shot path').count(), 1);
+  assert.equal(await page.locator('.review-map .hm-green').first().isVisible().catch(() => false), false);
+  await shot('8-review');
   assert.deepEqual(blocked, [], 'a round must not need a connection');
   assert.deepEqual(crashes, []);
   console.log(`Course check passed. Pictures are in ${out}`);

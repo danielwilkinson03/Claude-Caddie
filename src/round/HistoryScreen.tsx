@@ -3,6 +3,7 @@ import { store, useList } from '../storage/store';
 import type { Round } from '../types';
 import { Screen } from '../ui/Screen';
 import { activeRound, toPar, totals } from './round';
+import { HoleEditor } from './HoleEditor';
 import { Scorecard } from './Scorecard';
 import { describeLength } from './ShotList';
 
@@ -49,10 +50,13 @@ function RoundDetail({ round, onBack, onAskClaude }: { round: Round; onBack: () 
   const clubs = useList('clubs');
   const active = activeRound(useList('rounds'));
   const [deleting, setDeleting] = useState(false);
+  const [hole, setHole] = useState<number | null>(null);
+  if (hole !== null) return <HoleEditor key={hole} round={round} hole={hole} onHole={setHole} onBack={() => setHole(null)} />;
   return (
     <Screen title={round.courseName} onBack={onBack}>
       <p className="muted">{dateOf(round)}</p>
-      <Scorecard round={round} />
+      <Scorecard round={round} onHole={setHole} />
+      <p className="muted">Tap a hole to see its map or fix its score and shots.</p>
       <button className="btn primary" onClick={onAskClaude}>
         Ask Claude about this round
       </button>
@@ -62,6 +66,7 @@ function RoundDetail({ round, onBack, onAskClaude }: { round: Round; onBack: () 
           <li key={shot.id} className="row">
             <span className="grow">
               Hole {shot.hole} · {clubs.find((c) => c.id === shot.club)?.name ?? 'No club'}
+              {shot.mishit && ' · mishit'}
             </span>
             <span>{describeLength(shot)}</span>
           </li>

@@ -92,3 +92,8 @@ input { font: inherit; color: inherit; user-select: text; -webkit-user-select: t
 .card-hole b { font-size: 24px; line-height: 1.1; }
 .card-hole.under { background: #c9ecd3; }
 .card-hole.over { background: #fbd9cf; }
+.card-halves { display: flex; justify-content: space-around; }
+
+/* There is no position to measure from after the round, so the distance row is left out. */
+.review-map { flex: none; height: 380px; display: flex; flex-direction: column; }
+.review-map .hm-green, .review-map .hm-status { display: none; }
