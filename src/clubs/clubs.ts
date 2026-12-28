@@ -29,7 +29,7 @@ export function lengthsByClub(rounds: Round[]): Map<string, number[]> {
   for (const round of rounds)
     for (const shot of round.shots) {
       const { yards } = shotLength(shot);
-      if (yards !== null && yards > 0 && shot.club) lengths.set(shot.club, [...(lengths.get(shot.club) ?? []), yards]);
+      if (yards !== null && yards > 0 && shot.club && !shot.mishit) lengths.set(shot.club, [...(lengths.get(shot.club) ?? []), yards]);
     }
   return lengths;
 }

@@ -5,11 +5,12 @@ import { HistoryScreen } from './round/HistoryScreen';
 import { RoundScreen } from './round/RoundScreen';
 import { StartScreen } from './round/StartScreen';
 import { activeRound, toPar, totals } from './round/round';
+import { StatsScreen } from './stats';
 import { SettingsScreen } from './SettingsScreen';
 import { store, useList, useSaveError } from './storage/store';
 
 type View =
-  | { name: 'home' | 'start' | 'clubs' | 'history' | 'settings' }
+  | { name: 'home' | 'start' | 'clubs' | 'history' | 'stats' | 'settings' }
   | { name: 'round'; id: string }
   | { name: 'claude'; roundId: string | null; hole: number | null; back: View };
 
@@ -56,6 +57,11 @@ export function App() {
             <button className="btn" onClick={() => setView({ name: 'history' })}>
               Rounds
             </button>
+            <button className="btn" onClick={() => setView({ name: 'stats' })}>
+              Stats
+            </button>
+          </nav>
+          <nav className="row">
             <button className="btn" onClick={() => setView({ name: 'clubs' })}>
               Clubs
             </button>
@@ -81,6 +87,12 @@ export function App() {
         <HistoryScreen
           onBack={home}
           onAskClaude={(roundId) => setView({ name: 'claude', roundId, hole: null, back: { name: 'history' } })}
+        />
+      )}
+      {view.name === 'stats' && (
+        <StatsScreen
+          onBack={home}
+          onAskClaude={() => setView({ name: 'claude', roundId: null, hole: null, back: { name: 'stats' } })}
         />
       )}
       {view.name === 'settings' && <SettingsScreen onBack={home} />}

@@ -9,7 +9,11 @@ import type { Doc } from './backend';
  */
 export type Migration = (docs: Doc[]) => Doc[];
 
-export const migrations: Migration[] = [];
+export const migrations: Migration[] = [
+  // Version 2 adds optional details (fairways, mishits, tee ratings, weather) and course notes. Nothing saved before
+  // changes, but the new number stops an older app from opening data it doesn't understand.
+  (docs) => docs,
+];
 
 export const META = { collection: 'meta', id: 'schema' } as const;
 

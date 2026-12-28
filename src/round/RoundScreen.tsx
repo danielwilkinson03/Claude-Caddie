@@ -1,6 +1,7 @@
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useMemo, useState } from 'react';
 import { bagOf, describeSource, lengthsByClub, suggestClub } from '../clubs/clubs';
+import { ConditionsLine, usePlaysLike } from '../conditions';
 import { HoleMap } from '../course';
 import { currentGps, isAccurate, retryGps, useGps, WAIT_MS, waitForFix, type GpsState } from '../gps/gps';
 import { newId, store, useDoc, useList } from '../storage/store';
@@ -43,7 +44,8 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
   const bag = bagOf(clubs);
   const lengths = useMemo(() => lengthsByClub(rounds), [rounds]);
   const toGreen = target.hole === number ? target.yards : null;
-  const suggested = toGreen === null ? null : suggestClub(toGreen, clubs, lengths);
+  const playsLike = usePlaysLike(round, number, toGreen);
+  const suggested = toGreen === null ? null : suggestClub(playsLike?.yards ?? toGreen, clubs, lengths);
 
   // Always change the latest saved round: a GPS reading can arrive after other taps.
   const update = (change: (latest: Round) => Round) => {
@@ -122,6 +124,8 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
           onTargetYards={(yards) => setTarget((t) => (t.hole === number && t.yards === yards ? t : { hole: number, yards }))}
         />
       </div>
+
+      <ConditionsLine round={round} hole={number} playsLike={playsLike} />
 
       {suggested && (
         <p className="suggestion">
