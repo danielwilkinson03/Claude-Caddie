@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the golf data is backed up. Anything else, such as a stored key, never leaves the phone. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="database" path="docstore.db" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="docstore.db" />
+    </device-transfer>
+</data-extraction-rules>

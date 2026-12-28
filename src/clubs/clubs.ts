@@ -1,0 +1,62 @@
+import { shotLength } from '../round/round';
+import type { Club, Round } from '../types';
+
+/** With fewer measured shots than this, one odd shot would swing the number too much. */
+export const MIN_SHOTS = 5;
+
+const STARTER_BAG = [
+  'Driver', '3 Wood', '5 Wood', '4 Hybrid', '5 Iron', '6 Iron', '7 Iron',
+  '8 Iron', '9 Iron', 'PW', 'GW', 'SW', 'LW', 'Putter',
+];
+
+export const starterBag = (id: () => string): Club[] =>
+  STARTER_BAG.map((name, order) => ({ id: id(), name, carryYards: null, order }));
+
+export const isPutter = (club: Club) => /putter/i.test(club.name);
+
+export const bagOf = (clubs: Club[]) => clubs.filter((c) => !c.retired).sort((a, b) => a.order - b.order);
+
+export interface ClubDistance {
+  club: Club;
+  yards: number;
+  /** Measured shots behind the number, or null when it is the one Daniel typed in. */
+  shots: number | null;
+}
+
+/** Every measured length for each club id. */
+export function lengthsByClub(rounds: Round[]): Map<string, number[]> {
+  const lengths = new Map<string, number[]>();
+  for (const round of rounds)
+    for (const shot of round.shots) {
+      const { yards } = shotLength(shot);
+      if (yards !== null && yards > 0 && shot.club) lengths.set(shot.club, [...(lengths.get(shot.club) ?? []), yards]);
+    }
+  return lengths;
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid]! : Math.round((sorted[mid - 1]! + sorted[mid]!) / 2);
+}
+
+/** How far a club goes: the middle of his measured shots once there are enough, else what he entered, else unknown. */
+export function clubDistance(club: Club, lengths: Map<string, number[]>): ClubDistance | null {
+  const measured = lengths.get(club.id) ?? [];
+  if (measured.length >= MIN_SHOTS) return { club, yards: median(measured), shots: measured.length };
+  return club.carryYards === null ? null : { club, yards: club.carryYards, shots: null };
+}
+
+/** The club whose usual distance is nearest the target. Null when no club has a known distance. */
+export function suggestClub(yards: number, clubs: Club[], lengths: Map<string, number[]>): ClubDistance | null {
+  let best: ClubDistance | null = null;
+  for (const club of bagOf(clubs)) {
+    if (isPutter(club)) continue;
+    const known = clubDistance(club, lengths);
+    if (known && (!best || Math.abs(known.yards - yards) < Math.abs(best.yards - yards))) best = known;
+  }
+  return best;
+}
+
+export const describeSource = (d: ClubDistance) =>
+  d.shots === null ? 'the distance you entered' : `middle of ${d.shots} tracked shots`;

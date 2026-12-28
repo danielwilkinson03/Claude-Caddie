@@ -1,0 +1,116 @@
+import { distanceYards } from '../course/geo';
+import { isAccurate } from '../gps/gps';
+import type { CourseSummary, GpsFix, HoleScore, Round, Shot } from '../types';
+
+/** Pure changes to a round. Each returns a new round, which the caller saves. */
+
+export function newRound(id: string, course: CourseSummary, now: number, mapped = true): Round {
+  if (!course.holes.length) throw new Error('A round needs at least one hole.');
+  return {
+    id,
+    courseId: mapped ? course.id : null,
+    courseName: course.name,
+    startedAt: now,
+    finishedAt: null,
+    holes: course.holes.map((h) => ({ ...h })),
+    currentHole: course.holes[0]!.number,
+    scores: {},
+    shots: [],
+  };
+}
+
+const EMPTY: HoleScore = { strokes: null, putts: null, penalties: 0 };
+
+export const scoreOf = (round: Round, hole: number): HoleScore => round.scores[hole] ?? EMPTY;
+
+export function setScore(round: Round, hole: number, change: Partial<HoleScore>): Round {
+  const next = { ...scoreOf(round, hole), ...change };
+  // Putts are part of the strokes, so they can never be more than them.
+  if (next.strokes !== null && next.putts !== null && next.putts > next.strokes) next.putts = next.strokes;
+  return { ...round, scores: { ...round.scores, [hole]: next } };
+}
+
+export function setPar(round: Round, hole: number, par: number): Round {
+  return { ...round, holes: round.holes.map((h) => (h.number === hole ? { ...h, par } : h)) };
+}
+
+/** The hole `step` places along in playing order, or null past either end. */
+export function neighbour(round: Round, step: number): number | null {
+  const index = round.holes.findIndex((h) => h.number === round.currentHole);
+  return round.holes[index + step]?.number ?? null;
+}
+
+export interface Totals {
+  strokes: number;
+  toPar: number;
+  putts: number;
+  holesScored: number;
+}
+
+/** Counts only holes with a score, so an unfinished round is compared with the par of what was played. */
+export function totals(round: Round): Totals {
+  const sum: Totals = { strokes: 0, toPar: 0, putts: 0, holesScored: 0 };
+  for (const hole of round.holes) {
+    const { strokes, putts } = scoreOf(round, hole.number);
+    if (strokes === null) continue;
+    sum.strokes += strokes;
+    sum.toPar += strokes - hole.par;
+    sum.putts += putts ?? 0;
+    sum.holesScored++;
+  }
+  return sum;
+}
+
+export const toPar = (n: number) => (n === 0 ? 'E' : n > 0 ? `+${n}` : `−${-n}`);
+
+export const shotsOn = (round: Round, hole: number) => round.shots.filter((s) => s.hole === hole);
+
+/** The ball has come to rest where the golfer now stands, which also ends the shot before. */
+export function addShot(round: Round, id: string, hole: number, start: GpsFix | null, now: number): Round {
+  const last = shotsOn(round, hole).at(-1);
+  const shots = round.shots.map((s) => (s === last && !s.end ? { ...s, end: start } : s));
+  return { ...round, shots: [...shots, { id, hole, club: null, start, end: null, at: now }] };
+}
+
+/** Fills in a position that arrived just after the shot was marked. */
+export function placeShot(round: Round, id: string, start: GpsFix): Round {
+  const shot = round.shots.find((s) => s.id === id);
+  if (!shot || shot.start) return round;
+  const onHole = shotsOn(round, shot.hole);
+  const before = onHole[onHole.indexOf(shot) - 1];
+  return {
+    ...round,
+    shots: round.shots.map((s) => (s === shot ? { ...s, start } : s === before && !s.end ? { ...s, end: start } : s)),
+  };
+}
+
+export function changeShot(round: Round, id: string, change: Partial<Pick<Shot, 'club' | 'end'>>): Round {
+  return { ...round, shots: round.shots.map((s) => (s.id === id ? { ...s, ...change } : s)) };
+}
+
+/** Removes a shot. If the shot before ended where this one began, it now runs to where this one ended. */
+export function removeShot(round: Round, id: string): Round {
+  const shot = round.shots.find((s) => s.id === id);
+  if (!shot) return round;
+  const onHole = shotsOn(round, shot.hole);
+  const before = onHole[onHole.indexOf(shot) - 1];
+  const joined = before && before.end?.at === shot.start?.at;
+  return {
+    ...round,
+    shots: round.shots.filter((s) => s !== shot).map((s) => (joined && s === before ? { ...s, end: shot.end } : s)),
+  };
+}
+
+export type Measured = { yards: number } | { yards: null; why: 'open' | 'no-gps' | 'weak-gps' };
+
+/** A length only when both ends were accurate. Otherwise the reason there isn't one. */
+export function measure(start: GpsFix | null, end: GpsFix | null): Measured {
+  if (!start || !end) return { yards: null, why: 'no-gps' };
+  if (!isAccurate(start) || !isAccurate(end)) return { yards: null, why: 'weak-gps' };
+  return { yards: Math.round(distanceYards(start, end)) };
+}
+
+export function shotLength(shot: Shot): Measured {
+  if (shot.start && !shot.end) return { yards: null, why: 'open' };
+  return measure(shot.start, shot.end);
+}
