@@ -26,6 +26,8 @@ let problem: Problem | null = null;
 let approximate = false;
 let users = 0;
 let watch: Promise<string | null> | null = null;
+/** Moving between two screens that use GPS ends one watch and begins another. They must not overlap. */
+let ended: Promise<void> = Promise.resolve();
 let browserPoll: ReturnType<typeof setInterval> | undefined;
 let restart: ReturnType<typeof setTimeout> | undefined;
 let version = 0;
@@ -149,10 +151,10 @@ export async function retryGps() {
 
 /** Keeps GPS on until the returned function is called. Everyone shares one watcher. */
 function hold(): () => void {
-  if (users++ === 0) watch = start();
+  if (users++ === 0) watch = ended.then(start);
   return () => {
     if (--users > 0) return;
-    if (watch) void stop(watch);
+    if (watch) ended = stop(watch).catch(() => undefined);
     watch = null;
     fix = null;
     clearTimeout(restart);

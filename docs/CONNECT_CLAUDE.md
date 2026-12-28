@@ -40,4 +40,4 @@ In Claude Caddie, tap **Ask Claude** and pick a question. The Claude app opens w
 You need this if you reinstall Claude Caddie or change phones, or if it says the service is already connected to another copy of the app.
 
 - If the old phone still works, tap **Disconnect** in its Settings, then do step 2 on the new one.
-- If not, open the `claude-caddie` service in Cloudflare, delete it under its settings, and follow this guide again. Your golf data isn't lost, because the service only holds a copy.
+- If not, open the `claude-caddie` service in Cloudflare, delete it under its settings, and follow this guide again. If Claude Caddie still shows the old connection, tap **Disconnect**, then **Forget this service** if it asks. Your golf data isn't lost, because the service only holds a copy.
