@@ -1,0 +1,114 @@
+import type { Fairway, HoleInfo, HoleScore, Round } from '../types';
+import { countedScore, scoreOf, setPar, setScore, shotsOn, toPar } from './round';
+
+const FAIRWAY: { value: Fairway; label: string }[] = [
+  { value: 'left', label: 'Left' },
+  { value: 'hit', label: 'Hit' },
+  { value: 'right', label: 'Right' },
+];
+
+/** Everything he can enter about a hole. Used during a round and when fixing a finished one. */
+export function ScoreFields({
+  round, hole, update,
+}: {
+  round: Round;
+  hole: HoleInfo;
+  update: (change: (latest: Round) => Round) => void;
+}) {
+  const { par } = hole;
+  const score = scoreOf(round, hole.number);
+  const tracked = shotsOn(round, hole.number).length;
+  const counted = countedScore(round, hole.number);
+  const high = (score.strokes ?? 0) > 9;
+  const onScore = (change: Partial<HoleScore>) => update((r) => setScore(r, hole.number, change));
+  return (
+    <>
+      <div className="score-grid" role="group" aria-label="Strokes">
+        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+          <button
+            key={n}
+            className={`btn ${score.strokes === n ? 'on' : ''} ${n === par ? 'par' : ''}`}
+            aria-label={`${n} strokes`}
+            onClick={() => onScore({ strokes: score.strokes === n ? null : n })}
+          >
+            {n}
+            <small>{n === par ? 'par' : toPar(n - par)}</small>
+          </button>
+        ))}
+        <button
+          className={`btn ${high ? 'on' : ''}`}
+          aria-label="10 or more strokes"
+          onClick={() => onScore({ strokes: high ? score.strokes! + 1 : 10 })}
+        >
+          {high ? score.strokes : '10+'}
+          <small>{high ? 'tap to add' : ''}</small>
+        </button>
+      </div>
+      <div className="row" role="group" aria-label="Putts">
+        <span className="label">Putts</span>
+        {[0, 1, 2, 3, 4].map((n) => (
+          <button
+            key={n}
+            className={`btn ${score.putts === n ? 'on' : ''}`}
+            aria-label={`${n} putts`}
+            onClick={() => onScore({ putts: score.putts === n ? null : n })}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      {par > 3 && (
+        <div className="row" role="group" aria-label="Fairway">
+          <span className="label">Fairway</span>
+          {FAIRWAY.map(({ value, label }) => (
+            <button
+              key={value}
+              className={`btn ${score.fairway === value ? 'on' : ''}`}
+              aria-label={`Fairway ${value}`}
+              onClick={() => onScore({ fairway: score.fairway === value ? null : value })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="row">
+        <Stepper label="Penalties" value={score.penalties} min={0} max={9} onChange={(penalties) => onScore({ penalties })} />
+        <Stepper label="Par" value={par} min={3} max={6} onChange={(to) => update((r) => setPar(r, hole.number, to))} />
+      </div>
+      {score.strokes === null && counted !== null ? (
+        <button className="btn" onClick={() => onScore({ strokes: counted })}>
+          Score {counted}?
+          <small>
+            {[
+              `${tracked} marked ${tracked === 1 ? 'shot' : 'shots'}`,
+              `${score.putts} ${score.putts === 1 ? 'putt' : 'putts'}`,
+              ...(score.penalties ? [`${score.penalties} ${score.penalties === 1 ? 'penalty' : 'penalties'}`] : []),
+            ].join(' + ')}
+          </small>
+        </button>
+      ) : (
+        <p className="muted">
+          Strokes include putts and penalties.{tracked > 0 && ` You marked ${tracked} ${tracked === 1 ? 'shot' : 'shots'}.`}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
+  return (
+    <div className="stepper">
+      <button className="btn" aria-label={`Lower ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>
+        −
+      </button>
+      <span>
+        <b>{value}</b>
+        <small>{label}</small>
+      </span>
+      <button className="btn" aria-label={`Raise ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>
+        +
+      </button>
+    </div>
+  );
+}

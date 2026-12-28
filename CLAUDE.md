@@ -14,7 +14,7 @@ Needs Node 24 or newer. The Android build also needs Java 21 and the Android SDK
 ## Layout
 React and TypeScript, built with Vite and wrapped as an Android app with Capacitor. The web code is the app; `android/` is a thin shell.
 - `src/types.ts`: shapes shared by every part, including everything that is saved
-- `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it.
+- `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it. `screenOn.ts` keeps the screen on and over the lock screen (`RoundScreenPlugin` on the phone).
 - `src/clubs/`: the bag, club distances and the club suggestion
 - `src/course/`: course maps, course downloads and distance calculation. `geo.ts` is the maths, `osm.ts` reads OpenStreetMap data, `distances.ts` decides what can honestly be shown. Saved courses are raw map data (`pack.ts`), so better reading needs no migration.
 - `src/claude/`: Ask Claude, the phone's side of the Claude connection, and the optional paid chat. `gameData.ts` is everything Claude is told.

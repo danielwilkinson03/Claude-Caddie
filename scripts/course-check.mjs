@@ -54,6 +54,7 @@ try {
     permissions: ['geolocation'], geolocation: spot(0),
   });
   let online = false;
+  let windMph = 10;
   const blocked = [];
   await context.route((url) => url.hostname !== 'localhost', async (route) => {
     if (!online) {
@@ -67,7 +68,7 @@ try {
     if (url.hostname === 'api.open-meteo.com') {
       const time = Math.floor(Date.now() / 1000) - 5 * 60;
       return route.fulfill({
-        json: { current: { time, temperature_2m: 70, wind_speed_10m: 10, wind_direction_10m: 0, wind_gusts_10m: 18 } }, headers,
+        json: { current: { time, temperature_2m: 70, wind_speed_10m: windMph, wind_direction_10m: 0, wind_gusts_10m: 18 } }, headers,
       });
     }
     const query = new URLSearchParams(route.request().postData() ?? '').get('data') ?? '';
@@ -147,8 +148,6 @@ try {
   await page.getByLabel('Next hole').click();
   await reads("isn't on the map");
   await shot('7-hole-not-mapped');
-  // Looking for weather is fine, as long as the round carries on without it.
-  assert.deepEqual(blocked.filter((u) => !u.startsWith('https://api.open-meteo.com/')), [], 'a round must not need a connection');
 
   // Signal returns.
   online = true;
@@ -173,10 +172,29 @@ try {
     return ok;
   });
   assert.ok(fits, 'the conditions line must fit');
-  await shot('8-wind-and-hills');
+  await shot('7b-wind-and-hills');
   await stand(0);
   assert.match((await conditions.innerText()).replace(/\s+/g, ' '), /^10 mph 5 min ago/);
-  await shot('9-wind-from-the-tee');
+  await shot('7c-wind-from-the-tee');
+  online = false;
+
+  // The finished round shows its shots on the map.
+  await stand(0);
+  await page.getByText('Mark shot').click();
+  await page.getByLabel('Which club?').getByText('Close').click().catch(() => undefined);
+  await stand(230, -8);
+  await page.getByText('Ball is here').click();
+  await page.getByLabel('Scorecard').click();
+  await page.getByText('Finish round').click();
+  await page.getByText(/Finish anyway/).click();
+  await page.getByText('Rounds').click();
+  await page.getByRole('button', { name: /Example Links/ }).click();
+  await page.getByRole('button', { name: /Hole 1, par 4/ }).click();
+  assert.equal(await page.locator('.review-map .hm-shot path').count(), 1);
+  assert.equal(await page.locator('.review-map div.hm-green').first().isVisible().catch(() => false), false);
+  await shot('8-review');
+  // Looking for weather is fine, as long as the round carries on without it.
+  assert.deepEqual(blocked.filter((u) => !u.startsWith('https://api.open-meteo.com/')), [], 'a round must not need a connection');
   assert.deepEqual(crashes, []);
   console.log(`Course check passed. Pictures are in ${out}`);
 } finally {

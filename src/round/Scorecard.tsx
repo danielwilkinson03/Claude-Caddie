@@ -5,6 +5,10 @@ export function Scorecard({ round, onHole }: { round: Round; onHole?: (hole: num
   const sum = totals(round);
   const putts =
     sum.puttHoles === 0 ? '' : sum.puttHoles === sum.holesScored ? `${sum.putts} putts, ` : `${sum.putts} putts on ${sum.puttHoles}, `;
+  // A round can start on any hole, but a card always reads from the lowest number.
+  const holes = [...round.holes].sort((a, b) => a.number - b.number);
+  const half = (from: number) => totals({ ...round, holes: holes.slice(from, from + 9) });
+  const halves = holes.length === 18 ? [half(0), half(9)] : [];
   return (
     <>
       <div className="card-total">
@@ -15,7 +19,7 @@ export function Scorecard({ round, onHole }: { round: Round; onHole?: (hole: num
         </span>
       </div>
       <div className="card-grid">
-        {round.holes.map((hole) => {
+        {holes.map((hole) => {
           const { strokes } = scoreOf(round, hole.number);
           return (
             <button
@@ -33,6 +37,15 @@ export function Scorecard({ round, onHole }: { round: Round; onHole?: (hole: num
           );
         })}
       </div>
+      {halves.length > 0 && sum.holesScored > 0 && (
+        <p className="card-halves">
+          {halves.map((h, i) => (
+            <span key={i}>
+              {i ? 'Back 9' : 'Front 9'} <b>{h.holesScored ? `${h.strokes} (${toPar(h.toPar)})` : '–'}</b>
+            </span>
+          ))}
+        </p>
+      )}
     </>
   );
 }

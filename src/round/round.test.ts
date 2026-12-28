@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bagOf, clubDistance, lengthsByClub, suggestClub } from '../clubs/clubs';
+import { bagOf, clubDistance, lengthsByClub, moveClub, suggestClub } from '../clubs/clubs';
 import { distanceYards } from '../course/geo';
 import { describe as describeGps, FRESH_MS } from '../gps/gps';
 import type { Club, GpsFix, Round } from '../types';
 import {
-  activeRound, addShot, changeShot, neighbour, newRound, placeShot, removeShot, setPar, setScore, shotLength, toPar, totals,
+  activeRound, addShot, changeShot, countedScore, insertShot, neighbour, newRound, placeShot, removeShot, setPar, setScore, shotLength, toPar, totals,
 } from './round';
 
 const YARD_LAT = 0.9144 / 110_574.28; // Degrees of latitude in a yard at the equator, on the GPS (WGS-84) earth shape.
@@ -100,6 +100,39 @@ describe('shots', () => {
   });
 });
 
+describe('fixing shots', () => {
+  const two = () => addShot(addShot(start(), 'a', 1, at(0), 100), 'b', 1, at(240), 200);
+
+  it('stops claiming a distance for the shot before a forgotten one', () => {
+    const round = insertShot(two(), 'x', 1, 'b', 999);
+    expect(round.shots.map((s) => s.id)).toEqual(['a', 'x', 'b']);
+    expect(round.shots.map((s) => s.at)).toEqual([100, 150, 200]);
+    expect(round.shots.map((s) => shotLength(s).yards)).toEqual([null, null, null]);
+    // Removing it again brings the measured distance back.
+    expect(shotLength(removeShot(round, 'x').shots[0]!)).toEqual({ yards: 240 });
+  });
+
+  it('keeps an end he marked himself', () => {
+    let round = changeShot(addShot(start(), 'a', 1, at(0), 100), 'a', { end: at(150), endMarked: true });
+    round = insertShot(addShot(round, 'b', 1, at(170), 200), 'x', 1, 'b', 999);
+    expect(shotLength(round.shots[0]!)).toEqual({ yards: 150 });
+  });
+
+  it('adds a forgotten shot first or last', () => {
+    expect(insertShot(two(), 'x', 1, 'a', 999).shots.map((s) => s.id)).toEqual(['x', 'a', 'b']);
+    const last = insertShot(two(), 'x', 1, null, 50);
+    expect(last.shots.map((s) => s.id)).toEqual(['a', 'b', 'x']);
+    expect(last.shots[2]!.at).toBe(201);
+    expect(insertShot(two(), 'x', 1, 'gone', 50).shots).toHaveLength(2);
+  });
+
+  it('adds up marked shots, putts and penalties only once putts are known', () => {
+    expect(countedScore(two(), 1)).toBeNull();
+    expect(countedScore(setScore(two(), 1, { putts: 2, penalties: 1 }), 1)).toBe(5);
+    expect(countedScore(setScore(start(), 1, { putts: 2 }), 1)).toBeNull();
+  });
+});
+
 describe('club suggestions', () => {
   const club = (id: string, carryYards: number | null, order: number, extra: Partial<Club> = {}): Club => ({ id, name: id, carryYards, order, ...extra });
   const clubs = [club('7i', 140, 1), club('5i', 165, 0), club('PW', null, 2), club('Putter', 20, 3), club('old', 150, 4, { retired: true })];
@@ -115,6 +148,18 @@ describe('club suggestions', () => {
   it('uses entered distances until there are five measured shots, then the middle one', () => {
     expect(clubDistance(clubs[0]!, lengthsByClub([played('7i', [150, 152, 151, 90])]))).toMatchObject({ yards: 140, shots: null });
     expect(clubDistance(clubs[0]!, lengthsByClub([played('7i', [150, 152, 151, 90, 153])]))).toMatchObject({ yards: 151, shots: 5 });
+  });
+
+  it('leaves mishits out of club distances', () => {
+    const round = played('7i', [150, 152, 151, 40, 153]);
+    expect(lengthsByClub([changeShot(round, '7i3', { mishit: true })]).get('7i')).toEqual([150, 152, 151, 153]);
+  });
+
+  it('moves a club in the bag, skipping retired ones, and stops at the ends', () => {
+    const apply = (changed: Club[]) => bagOf(clubs.map((c) => changed.find((x) => x.id === c.id) ?? c)).map((c) => c.id);
+    expect(apply(moveClub(clubs, 'Putter', -1))).toEqual(['5i', '7i', 'Putter', 'PW']);
+    expect(moveClub(clubs, '5i', -1)).toEqual([]);
+    expect(moveClub(clubs, 'Putter', 1)).toEqual([]);
   });
 
   it('picks the nearest club in the bag, never a putter, a retired club or an unknown one', () => {

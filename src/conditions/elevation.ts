@@ -19,6 +19,7 @@ const MAX_POINTS = 60_000;
 const MAX_TILES = 25;
 const M_PER_DEGREE = 111_320;
 const TIMEOUT_MS = 20_000;
+const RETRY_MS = 2 * 60_000;
 
 /** The saved form, one for each downloaded property. `format` only changes if this shape does, and then needs a migration. */
 export interface SavedHeights {
@@ -161,20 +162,25 @@ async function fill(course: SavedCourse) {
   try {
     await store.put(COLLECTION, course.id, await downloadHeights(course.id, box));
   } catch {
-    // Tried again the next time this course or the course list is opened. Until then the app says hills are unknown.
+    // Tried again shortly. Until then the app says hills are unknown.
   } finally {
     working.delete(course.id);
   }
 }
 
-/** Fetches any missing heights in the background, now and whenever the connection comes back. */
+/** Fetches any missing heights in the background, now and every couple of minutes until they arrive. */
 export function useHeightDownloads(courses: SavedCourse[]) {
   useEffect(() => {
     const go = () => {
       if (navigator.onLine) for (const course of courses) void fill(course);
     };
     go();
+    // Costs nothing once every course has its heights.
+    const timer = setInterval(go, RETRY_MS);
     window.addEventListener('online', go);
-    return () => window.removeEventListener('online', go);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', go);
+    };
   }, [courses]);
 }

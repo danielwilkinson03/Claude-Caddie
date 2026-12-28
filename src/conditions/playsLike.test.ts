@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Weather } from '../types';
-import { compass, describeWind, estimate, recentWeather, windAngle } from './playsLike';
+import { compass, describeWind, estimate, recentWeather, tooWindy, windAngle } from './playsLike';
 
 const calm: Weather = { at: 0, tempF: 70, windMph: 0, gustMph: null, windFromDeg: 0 };
 const wind = (windMph: number, windFromDeg: number): Weather => ({ ...calm, windMph, windFromDeg });
@@ -36,6 +36,12 @@ it('gives no number when it would not mean anything', () => {
   expect(estimate(20, NORTH, calm, 0)).toBeNull();
   expect(estimate(400, NORTH, calm, 0)).toBeNull();
   expect(estimate(150, NORTH, wind(35, 0), 0)).toBeNull();
+});
+
+it('knows when the wind is beyond the rules', () => {
+  expect(tooWindy(wind(31, 0))).toBe(true);
+  expect(tooWindy(wind(30, 0))).toBe(false);
+  expect(tooWindy(null)).toBe(false);
 });
 
 it('drops weather after an hour', () => {
