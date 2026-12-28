@@ -1,13 +1,21 @@
 // Plays a made-up course in a Pixel 9 Pro sized window with a simulated GPS position, then checks the distances
-// on screen with every connection blocked. Usage: npm run build && npm run check:course [folder for pictures]
+// on screen with every connection blocked. Part of `npm run screens`. Alone: `npm run build && npm run check:course`.
 import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createServer, preview } from 'vite';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
-const out = process.argv[2] ?? 'screens/course';
+const require = createRequire(import.meta.url);
+let playwright;
+try {
+  playwright = require('playwright');
+} catch {
+  playwright = require(join(execSync('npm root -g').toString().trim(), 'playwright'));
+}
+const { chromium } = playwright;
+const out = 'screens/course';
 mkdirSync(out, { recursive: true });
 
 const tools = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
