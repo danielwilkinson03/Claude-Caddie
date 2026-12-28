@@ -1,0 +1,22 @@
+.pv-course { flex: none; height: min(52vh, 460px); }
+.pv-course svg { touch-action: manipulation; }
+.pv-map svg { touch-action: none; }
+.pv-hole { fill: none; stroke: #0b0f0a; stroke-width: 2; stroke-dasharray: 5 4; }
+.pv-number circle { fill: #0b0f0a; stroke: #fff; stroke-width: 2; }
+.pv-number text { fill: #fff; font-size: 14px; font-weight: 800; text-anchor: middle; }
+.card-hole small.pv-par { justify-content: center; padding: 0; font-size: 14px; }
+.round-head .pv-all { padding: 4px 10px; line-height: 1.1; width: 76px; }
+.pv-tees { flex-wrap: wrap; }
+.row.pv-tees > .label { width: auto; }
+.row.pv-tees > .btn { flex: 1 0 84px; min-height: 48px; padding: 4px; }
+.pv-from { text-align: center; font-size: 17px; }
+.pv-tee { fill: #0b4fd6; stroke: #fff; stroke-width: 3; }
+.pv-spot circle { fill: #fff; stroke: #0b0f0a; stroke-width: 3; }
+.pv-spot text { fill: #0b0f0a; font-size: 18px; font-weight: 800; text-anchor: middle; }
+.pv-leg { text-anchor: middle; fill: #0b0f0a; font-size: 24px; font-weight: 800; stroke: #fff; stroke-width: 5; paint-order: stroke; }
+.pv-shots .btn { padding: 4px; font-size: 24px; line-height: 1.1; min-width: 0; }
+.pv-shots .btn small { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-foot .muted { flex: 1; font-size: 15px; line-height: 1.25; }
+.row.pv-foot > .btn { flex: none; font-size: 16px; padding: 8px 12px; }
+.pv-map + .hm-hazards { overflow-y: auto; }
+.pv-map + .hm-hazards li { flex: none; }

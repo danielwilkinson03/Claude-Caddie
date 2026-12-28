@@ -41,6 +41,9 @@ const isNotes = (v: Fields) =>
   Object.values(v.greens).every((g) => g !== null && isFix(g)) &&
   orNull(isTee)(v.tee);
 
+const isSpot = (v: unknown) => isObject(v) && isNumber(v.lat) && isNumber(v.lon);
+const isPlan = (v: Fields) => orNull(isSpot)(v.tee) && Array.isArray(v.spots) && v.spots.every(isSpot);
+
 const isLine = (v: unknown) =>
   v === undefined || (Array.isArray(v) && v.every((run) => Array.isArray(run) && run.length % 2 === 0 && run.every(isNumber)));
 const isTags = (v: unknown) => v === undefined || (isObject(v) && Object.values(v).every(isText));
@@ -72,6 +75,7 @@ export function isUsable(collection: string, id: string, value: unknown): boolea
   if (collection === 'rounds') return value.id === id && isRound(value);
   if (collection === 'courses') return value.id === id && isCourse(value);
   if (collection === 'courseNotes') return value.id === id && isNotes(value);
+  if (collection === 'holePlans') return value.id === id && isPlan(value);
   if (collection === 'elevation') return value.id === id && isHeights(value);
   return true;
 }

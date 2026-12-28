@@ -46,6 +46,8 @@ const elements: OsmElement[] = [
   way({ golf: 'green' }, oval(240, 200, 12, 14)),
   // Hole 3: on the map, but nobody has drawn its green.
   way({ golf: 'hole', ref: '3', par: '5' }, [fakeSpot(0, 400), fakeSpot(250, 420), fakeSpot(520, 380)]),
+  // Hole 1's forward tee.
+  way({ golf: 'tee' }, box(44, -5, 56, 5)),
 ];
 
 export const fakeCourse = { id: FAKE_ID, name: 'Example Links', elements };

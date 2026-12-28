@@ -81,6 +81,16 @@ export interface CourseNotes {
   tee: TeeRating | null;
 }
 
+/** How Daniel means to play a hole, made in the course preview. */
+export interface HolePlan {
+  /** The map's own id for the hole, which is the same in every version of the course. */
+  id: string;
+  /** The tee he picked. Null for the one where the map starts the hole. */
+  tee: LatLon | null;
+  /** Where he wants each shot to finish, in order. */
+  spots: LatLon[];
+}
+
 /** Live weather when it was last fetched. */
 export interface Weather {
   at: number;

@@ -1,0 +1,107 @@
+// Pieces of a course picture shared by the in-round map and the course preview.
+
+import { memo, useLayoutEffect, useRef, useState } from 'react';
+import type { LatLon } from '../types';
+import './course.css';
+import type { GreenDistances, Hazard } from './distances';
+import { hazardName } from './holeDistances';
+import type { Course, FeatureKind } from './osm';
+import type { CourseView } from './view';
+
+/** Painted in this order, so greens and sand sit on top of fairways. */
+const LAYERS: FeatureKind[] = ['fairway', 'water', 'tee', 'green', 'bunker'];
+
+/** The size on screen of the element given the ref. Zero until it is laid out. */
+export function useSize() {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const read = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return [box, size] as const;
+}
+
+export function pathOf(view: CourseView, points: LatLon[], close = false): string {
+  const d = points.map((p) => view.toScreen(p)).map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`);
+  return `M${d.join('L')}${close ? 'Z' : ''}`;
+}
+
+/** Fairways, greens, sand and water. Redrawn only when the view changes, because a big course has thousands of points. */
+export const MapShapes = memo(function MapShapes({ course, view }: { course: Course; view: CourseView }) {
+  return LAYERS.map((kind) => (
+    <g key={kind} className={`hm-${kind}`}>
+      {course.features
+        .filter((f) => f.kind === kind && view.shows(f))
+        .map((f) => (
+          <g key={f.id}>
+            {f.rings.length > 0 && <path d={f.rings.map((r) => pathOf(view, r, true)).join('')} />}
+            {f.lines.length > 0 && <path className="open" d={f.lines.map((l) => pathOf(view, l)).join('')} />}
+          </g>
+        ))}
+    </g>
+  ));
+});
+
+/** `roughYards` is how far off weak GPS could be, or null when the position is good. */
+export function GreenNumbers({ green, roughYards = null, marked }: { green: GreenDistances | null; roughYards?: number | null; marked: boolean }) {
+  const rough = roughYards !== null;
+  const center = green?.onGreen ? 'On the green' : rough ? `Center, ±${roughYards} yd` : marked ? 'Center, your mark' : 'Center';
+  return (
+    <div className={`hm-green ${rough ? 'rough' : ''}`} aria-label="Yards to the green">
+      {!marked && (
+        <span>
+          <small>Front</small>
+          <b>{green?.front ?? '–'}</b>
+        </span>
+      )}
+      <span className="hm-center">
+        <small>{center}</small>
+        <b>{green?.center ?? '–'}</b>
+      </span>
+      {!marked && (
+        <span>
+          <small>Back</small>
+          <b>{green?.back ?? '–'}</b>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Numbered to match the badges on the map. */
+export function HazardList({ hazards }: { hazards: Hazard[] }) {
+  if (!hazards.length) return null;
+  return (
+    <ol className="hm-hazards" aria-label="Hazards ahead">
+      {hazards.map((h, i) => (
+        <li key={i} className={h.kind}>
+          <small>
+            <i>{i + 1}</i>
+            {hazardName(h)}
+          </small>
+          <b>{h.reach}</b>
+          {h.carry !== null && <span>clear {h.carry}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function HazardBadges({ hazards, view }: { hazards: Hazard[]; view: CourseView }) {
+  return hazards.map((h, i) => {
+    const p = view.toScreen(h.at);
+    return (
+      <g key={i} className={`hm-badge ${h.kind}`}>
+        <circle cx={p.x} cy={p.y} r={11} />
+        <text x={p.x} y={p.y + 5}>
+          {i + 1}
+        </text>
+      </g>
+    );
+  });
+}
