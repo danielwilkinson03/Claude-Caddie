@@ -1,0 +1,83 @@
+// Turns the map so the hole plays up the screen, and zooms to what is left to play.
+
+import { centroid, dist, lineLength, nearestOnLine, projectionAt } from './geo';
+import type { LatLon, XY } from './geo';
+import { mainRing } from './osm';
+import type { Feature } from './osm';
+
+const MARGIN_PX = 26;
+/** Never zoom in closer than this many metres top to bottom. */
+const MIN_SPAN_M = 60;
+
+export interface HoleView {
+  toScreen(p: LatLon): XY;
+  toMap(p: XY): LatLon;
+  /** Pixels per metre. */
+  scale: number;
+  greenCenter: LatLon | null;
+  shows(f: Feature): boolean;
+}
+
+/** Part of a line from `along` metres to its end. */
+function rest(line: XY[], along: number): XY[] {
+  const out: XY[] = [];
+  let travelled = 0;
+  for (let i = 1; i < line.length; i++) {
+    const len = dist(line[i - 1]!, line[i]!);
+    if (travelled + len > along) {
+      if (!out.length && len > 0) {
+        const t = Math.max(0, along - travelled) / len;
+        out.push({ x: line[i - 1]!.x + (line[i]!.x - line[i - 1]!.x) * t, y: line[i - 1]!.y + (line[i]!.y - line[i - 1]!.y) * t });
+      }
+      out.push(line[i]!);
+    }
+    travelled += len;
+  }
+  return out.length ? out : [line[line.length - 1]!];
+}
+
+export function fitHole(line: LatLon[], green: Feature | null, me: LatLon | null, w: number, h: number): HoleView {
+  const flat = projectionAt(line[0]!);
+  const xy = line.map(flat.toXY);
+  const ring = green && mainRing(green, flat.toXY);
+  const middle = ring && centroid(ring);
+  const end = middle ?? xy[xy.length - 1]!;
+  const mine = me && flat.toXY(me);
+  const start = mine ?? xy[0]!;
+
+  // Up is from him to the green, except on or beside the green, where the hole's own direction stays put.
+  const from = dist(start, end) > 40 ? start : xy[0]!;
+  const span = dist(from, end) || 1;
+  const up = { x: (end.x - from.x) / span, y: (end.y - from.y) / span };
+  const turn = (p: XY): XY => ({ x: p.x * up.y - p.y * up.x, y: -(p.x * up.x + p.y * up.y) });
+
+  const along = mine ? Math.min(nearestOnLine(mine, xy).along, Math.max(0, lineLength(xy) - 1)) : 0;
+  const show = [start, end, ...rest(xy, along), ...(ring ?? [])].map(turn);
+  const min = { x: Math.min(...show.map((p) => p.x)), y: Math.min(...show.map((p) => p.y)) };
+  const max = { x: Math.max(...show.map((p) => p.x)), y: Math.max(...show.map((p) => p.y)) };
+  const scale = Math.min(
+    Math.max(1, w - 2 * MARGIN_PX) / Math.max(max.x - min.x, MIN_SPAN_M / 2),
+    Math.max(1, h - 2 * MARGIN_PX) / Math.max(max.y - min.y, MIN_SPAN_M),
+  );
+  const mid = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 };
+  const place = (p: XY): XY => {
+    const t = turn(p);
+    return { x: w / 2 + (t.x - mid.x) * scale, y: h / 2 + (t.y - mid.y) * scale };
+  };
+  return {
+    scale,
+    greenCenter: middle && flat.toLatLon(middle),
+    toScreen: (p) => place(flat.toXY(p)),
+    toMap: (p) => {
+      const t = { x: (p.x - w / 2) / scale + mid.x, y: (p.y - h / 2) / scale + mid.y };
+      return flat.toLatLon({ x: t.x * up.y - t.y * up.x, y: -t.x * up.x - t.y * up.y });
+    },
+    shows: (f) => {
+      const p = [...f.rings, ...f.lines].flat().map((q) => place(flat.toXY(q)));
+      return (
+        Math.max(...p.map((q) => q.x)) > 0 && Math.min(...p.map((q) => q.x)) < w &&
+        Math.max(...p.map((q) => q.y)) > 0 && Math.min(...p.map((q) => q.y)) < h
+      );
+    },
+  };
+}

@@ -30,6 +30,8 @@ When two ideas conflict, the higher one wins.
 - Removing a feature he uses
 - Deleting or resetting saved data
 
+## Decided
+- Course maps, greens and hazards come from OpenStreetMap: free, open licence (credit it on screen), and saved on the phone for use without signal. Volunteers draw it, so some courses are missing or incomplete, and the app must say so. A paid course database would need Daniel's OK.
+
 ## Still to decide
 - How the app connects to Claude, and what that costs
-- Where course maps and hazard locations come from
