@@ -5,6 +5,7 @@ import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import { createServer, preview } from 'vite';
 
 const require = createRequire(import.meta.url);
@@ -15,6 +16,27 @@ try {
   playwright = require(join(execSync('npm root -g').toString().trim(), 'playwright'));
 }
 const { chromium } = playwright;
+
+/** A map square in which the ground rises a foot for every pixel north: 16 or 17 ft over 150 yards here. */
+function heightTile(x, y) {
+  const rows = Buffer.alloc(256 * (1 + 256 * 3));
+  for (let r = 0; r < 256; r++)
+    for (let c = 0; c < 256; c++) {
+      const metres = 50 + 0.3048 * (6768 * 256 - (y * 256 + r));
+      rows.writeUIntBE(Math.round((metres + 32768) * 256), r * 769 + 1 + c * 3, 3);
+    }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    size.writeUInt32BE(data.length);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([size, body, sum]);
+  };
+  const head = Buffer.from([0, 0, 1, 0, 0, 0, 1, 0, 8, 2, 0, 0, 0]);
+  const start = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  return Buffer.concat([start, chunk('IHDR', head), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}
+
 const out = 'screens/course';
 mkdirSync(out, { recursive: true });
 
@@ -38,11 +60,21 @@ try {
       blocked.push(route.request().url());
       return route.abort();
     }
+    const url = new URL(route.request().url());
+    const headers = { 'access-control-allow-origin': '*' };
+    const tile = url.pathname.match(/terrarium\/14\/(\d+)\/(\d+)\.png$/);
+    if (tile) return route.fulfill({ body: heightTile(+tile[1], +tile[2]), contentType: 'image/png', headers });
+    if (url.hostname === 'api.open-meteo.com') {
+      const time = Math.floor(Date.now() / 1000) - 5 * 60;
+      return route.fulfill({
+        json: { current: { time, temperature_2m: 70, wind_speed_10m: 10, wind_direction_10m: 0, wind_gusts_10m: 18 } }, headers,
+      });
+    }
     const query = new URLSearchParams(route.request().postData() ?? '').get('data') ?? '';
     const elements = query.includes('around:')
       ? [{ type: 'way', id: 1, tags: { name: 'Example Links of the Very Long Name Golf and Country Club' }, bounds: { minlat: 29.99, minlon: -40.01, maxlat: 30.01, maxlon: -39.99 } }]
       : fakeCourse.elements;
-    return route.fulfill({ json: { elements }, headers: { 'access-control-allow-origin': '*' } });
+    return route.fulfill({ json: { elements }, headers });
   });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -69,6 +101,18 @@ try {
   await page.getByText('Play', { exact: true }).waitFor();
   await shot('2-downloaded');
 
+  // Ground heights follow in the background.
+  await page.waitForFunction(
+    () => new Promise((done) => {
+      const open = indexedDB.open('claude-caddie');
+      open.onsuccess = () => {
+        const db = open.result;
+        const all = db.transaction([...db.objectStoreNames]).objectStore(db.objectStoreNames[0]).getAll();
+        all.onsuccess = () => { db.close(); done(JSON.stringify(all.result).includes('stepLat')); };
+      };
+    }),
+  );
+
   // Airplane mode from here, including closing and reopening the app.
   online = false;
   blocked.length = 0;
@@ -82,7 +126,14 @@ try {
   await page.touchscreen.tap(map.x + map.width / 2, map.y + map.height / 2);
   await reads('to center');
   await shot('4-tap-to-measure');
+  const conditions = page.getByLabel('Conditions', { exact: true });
+  assert.equal(await conditions.count(), 0, 'with no weather and a green out of reach there is nothing to say');
+  await stand(250);
+  const saysOffline = (await conditions.innerText()).replace(/\s+/g, ' ');
+  assert.match(saysOffline, /^150 plays like 15[56] wind unknown · up 1[67] ft$/);
+  await shot('4b-hills-without-signal');
   await stand(250, 5, 18);
+  assert.equal(await conditions.count(), 0, 'no plays-like number from a weak position');
   await reads('±20 yd', '150');
   await shot('5-weak-gps');
   await stand(396);
@@ -97,10 +148,42 @@ try {
   await page.getByLabel('Next hole').click();
   await reads("isn't on the map");
   await shot('7-hole-not-mapped');
+  // Looking for weather is fine, as long as the round carries on without it.
+  const needed = () => blocked.filter((u) => !u.startsWith('https://api.open-meteo.com/'));
+  assert.deepEqual(needed(), [], 'a round must not need a connection');
+
+  // Signal returns.
+  online = true;
+  await page.getByLabel('Previous hole').click();
+  await page.getByLabel('Previous hole').click();
+  await page.getByLabel('Previous hole').click();
+  await stand(250);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.getByText('10 mph').waitFor();
+  const says = (await conditions.innerText()).replace(/\s+/g, ' ');
+  assert.match(says, /^150 plays like 17[01] 10 mph · up 1[67] ft 5 min ago · Open-Meteo$/);
+  assert.equal(await conditions.getByRole('img').getAttribute('aria-label'), 'Wind into you');
+  const lineFits = await conditions.evaluate((e) => {
+    // The longest wording it can ever hold.
+    const [plays, row] = [e.querySelector('.cl-plays'), e.querySelector('.cl-row')];
+    const kept = [plays.innerHTML, row.lastChild.textContent];
+    plays.innerHTML = '280 plays like <b>388</b>';
+    row.lastChild.textContent = '30 mph · hills unknown';
+    const ok = e.scrollWidth <= e.clientWidth && plays.getBoundingClientRect().right < row.getBoundingClientRect().left;
+    plays.innerHTML = kept[0];
+    row.lastChild.textContent = kept[1];
+    return ok;
+  });
+  assert.ok(lineFits, 'the conditions line must fit');
+  await shot('8a-wind-and-hills');
+  await stand(0);
+  assert.match((await conditions.innerText()).replace(/\s+/g, ' '), /^10 mph 5 min ago/);
+  await shot('8b-wind-from-the-tee');
+
+  // Offline again for the rest.
+  online = false;
+  blocked.length = 0;
   // The finished round shows its shots on the map.
-  await page.getByLabel('Previous hole').click();
-  await page.getByLabel('Previous hole').click();
-  await page.getByLabel('Previous hole').click();
   await stand(0);
   await page.getByText('Mark shot').click();
   await page.getByLabel('Which club?').getByText('Close').click().catch(() => undefined);
@@ -214,7 +297,7 @@ try {
   await button('Tap again to remove it').click();
   await reads('No map for this course');
   await finish();
-  assert.deepEqual(blocked, [], 'a round must not need a connection');
+  assert.deepEqual(needed(), [], 'a round must not need a connection');
   assert.deepEqual(crashes, []);
   console.log(`Course check passed. Pictures are in ${out}`);
 } catch (error) {

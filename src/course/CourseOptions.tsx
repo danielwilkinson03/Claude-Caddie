@@ -141,7 +141,7 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
   );
 }
 
-function TeeForm({ holes, onSave, ...saved }: {
+export function TeeForm({ holes, onSave, ...saved }: {
   holes: number;
   rating: string;
   slope: string;

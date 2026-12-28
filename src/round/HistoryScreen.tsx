@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TeeForm } from '../course';
 import { store, useList } from '../storage/store';
 import type { Round } from '../types';
 import { Screen } from '../ui/Screen';
@@ -50,6 +51,7 @@ function RoundDetail({ round, onBack, onAskClaude }: { round: Round; onBack: () 
   const clubs = useList('clubs');
   const active = activeRound(useList('rounds'));
   const [deleting, setDeleting] = useState(false);
+  const [rating, setRating] = useState(false);
   const [hole, setHole] = useState<number | null>(null);
   if (hole !== null) return <HoleEditor key={hole} round={round} hole={hole} onHole={setHole} onBack={() => setHole(null)} />;
   return (
@@ -72,6 +74,27 @@ function RoundDetail({ round, onBack, onAskClaude }: { round: Round; onBack: () 
           </li>
         ))}
       </ul>
+      {(round.holes.length === 18 || round.holes.length === 9) && (
+        <button className="btn item" aria-expanded={rating} onClick={() => setRating(!rating)}>
+          <span className="grow">
+            Course and slope rating
+            <small>
+              {round.tee ? `${round.tee.rating.toFixed(1)} / ${round.tee.slope}` : 'Not entered, so not in your handicap'}
+            </small>
+          </span>
+        </button>
+      )}
+      {rating && (
+        <TeeForm
+          holes={round.holes.length}
+          rating={round.tee ? String(round.tee.rating) : ''}
+          slope={round.tee ? String(round.tee.slope) : ''}
+          onSave={(tee) => {
+            void store.put('rounds', round.id, { ...round, tee });
+            setRating(false);
+          }}
+        />
+      )}
       {round.finishedAt === null && (
         <button className="btn" onClick={() => void store.put('rounds', round.id, { ...round, finishedAt: Date.now() })}>
           Mark as finished
