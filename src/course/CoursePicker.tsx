@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useHeightDownloads } from '../conditions/elevation';
 import { useGps } from '../gps/gps';
 import { useList } from '../storage/store';
 import type { CourseSummary } from '../types';
@@ -12,6 +13,7 @@ type Work = { doing: string } | { failed: string } | null;
 
 export function CoursePicker({ onPick }: { onPick: (course: CourseSummary) => void }) {
   const saved = useSavedCourses();
+  useHeightDownloads(saved);
   const [text, setText] = useState('');
   const [found, setFound] = useState<FoundCourse[] | null>(null);
   const [work, setWork] = useState<Work>(null);
@@ -113,7 +115,7 @@ export function CoursePicker({ onPick }: { onPick: (course: CourseSummary) => vo
           ))}
         </ul>
       )}
-      <p className="muted cp-credit">Course maps © OpenStreetMap contributors (openstreetmap.org/copyright)</p>
+      <p className="muted cp-credit">Course maps © OpenStreetMap contributors (openstreetmap.org/copyright). Ground heights: Mapzen terrain tiles, U.S. Geological Survey 3DEP and others.</p>
     </section>
   );
 }
