@@ -10,11 +10,14 @@ import type { GpsFix, LatLon, Round } from '../types';
 import './conditions.css';
 import { heightAt, heightsFor, useHeightDownloads } from './elevation';
 import type { SavedHeights } from './elevation';
-import { ageMinutes, compass, describeWind, estimate, recentWeather, windAngle } from './playsLike';
+import { ageMinutes, compass, describeWind, estimate, recentWeather, tooWindy, windAngle } from './playsLike';
 import type { PlaysLike } from './playsLike';
 import { useWeatherUpdates } from './weather';
 
 export type { PlaysLike } from './playsLike';
+
+/** The wind is known and too strong for the plays-like rules, so a club picked from the measured distance would mislead. */
+export const isTooWindy = (round: Round) => tooWindy(recentWeather(round.weather, Date.now()));
 
 const FEET_PER_YARD = 3;
 /** Smaller height differences than this are within the error of the height map. */
@@ -64,7 +67,8 @@ export function usePlaysLike(round: Round, hole: number, measuredYards: number |
   const saved = useDoc<string, SavedCourse>('courses', property);
   const heights = useDoc<string, SavedHeights>('elevation', property);
   useHeightDownloads(useMemo(() => (saved ? [saved] : NONE), [saved]));
-  useWeatherUpdates(round, fix ?? course?.holes.find((h) => h.line)?.line?.[0] ?? null);
+  // Asked for at the course itself, because he may open the round before he gets there.
+  useWeatherUpdates(round, course?.holes.find((h) => h.line)?.line?.[0] ?? fix);
   return playsLikeFrom(round, course, heights, hole, fix, measuredYards, Date.now());
 }
 
@@ -92,7 +96,7 @@ export function ConditionsLine({ round, hole, playsLike }: { round: Round; hole:
       ? 'No wind'
       : angle === null
         ? `Wind ${mph} mph from ${compass(weather.windFromDeg)}`
-        : `${mph} mph`;
+        : `${mph} mph${tooWindy(weather) ? ', too strong for a club suggestion' : ''}`;
   return (
     <div className="conditions" role="group" aria-label="Conditions">
       {playsLike && (

@@ -148,9 +148,6 @@ try {
   await page.getByLabel('Next hole').click();
   await reads("isn't on the map");
   await shot('7-hole-not-mapped');
-  // Looking for weather is fine, as long as the round carries on without it.
-  const needed = () => blocked.filter((u) => !u.startsWith('https://api.open-meteo.com/'));
-  assert.deepEqual(needed(), [], 'a round must not need a connection');
 
   // Signal returns.
   online = true;
@@ -175,10 +172,60 @@ try {
     return ok;
   });
   assert.ok(lineFits, 'the conditions line must fit');
-  await shot('8a-wind-and-hills');
+  await shot('7b-wind-and-hills');
   await stand(0);
   assert.match((await conditions.innerText()).replace(/\s+/g, ' '), /^10 mph 5 min ago/);
-  await shot('8b-wind-from-the-tee');
+  await shot('7c-wind-from-the-tee');
+  online = false;
+
+  // The club suggestion uses the plays-like number, and stops when the wind is too strong to estimate.
+  const changeSaved = async (windMph) => {
+    await page.evaluate((mph) => new Promise((done) => {
+      const open = indexedDB.open('claude-caddie');
+      open.onsuccess = () => {
+        const table = open.result.transaction('docs', 'readwrite').objectStore('docs');
+        const club = (id, name, carryYards, order) =>
+          table.put({ collection: 'clubs', id, json: JSON.stringify({ id, name, carryYards, order }) });
+        club('a', 'Example Long', 170, 0);
+        club('b', 'Example Short', 150, 1);
+        table.getAll().onsuccess = (e) => {
+          const saved = e.target.result.find((d) => d.collection === 'rounds');
+          const round = JSON.parse(saved.json);
+          round.weather.windMph = mph;
+          table.put({ ...saved, json: JSON.stringify(round) });
+        };
+        table.transaction.oncomplete = () => { open.result.close(); done(); };
+      };
+    }), windMph);
+    await page.reload();
+    await page.getByLabel('Conditions', { exact: true }).waitFor();
+    await stand(250);
+  };
+  await changeSaved(10);
+  assert.match(await page.locator('.suggestion').innerText(), /^Example Long/);
+  await changeSaved(34);
+  assert.match(await conditions.innerText(), /^34 mph, too strong for a club suggestion/);
+  assert.equal(await page.locator('.suggestion').count(), 0);
+  await shot('7d-too-windy');
+
+  // The finished round shows its shots on the map.
+  await stand(0);
+  await page.getByText('Mark shot').click();
+  await page.getByLabel('Which club?').getByText('Close').click().catch(() => undefined);
+  await stand(230, -8);
+  await page.getByText('Ball is here').click();
+  await page.getByLabel('Scorecard').click();
+  await page.getByText('Finish round').click();
+  await page.getByText(/Finish anyway/).click();
+  await page.getByText('Rounds').click();
+  await page.getByRole('button', { name: /Example Links/ }).click();
+  await page.getByRole('button', { name: /Hole 1, par 4/ }).click();
+  assert.equal(await page.locator('.review-map .hm-shot path').count(), 1);
+  assert.equal(await page.locator('.review-map div.hm-green').first().isVisible().catch(() => false), false);
+  await shot('8-review');
+  // Looking for weather is fine, as long as the round carries on without it.
+  const needed = () => blocked.filter((u) => !u.startsWith('https://api.open-meteo.com/'));
+  assert.deepEqual(needed(), [], 'a round must not need a connection');
 
   // Offline again for the rest.
   online = false;

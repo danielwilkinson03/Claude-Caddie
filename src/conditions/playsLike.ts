@@ -29,6 +29,9 @@ export interface PlaysLike {
   riseYards: number | null;
 }
 
+/** True when the wind matters too much to ignore but can't be estimated, so no club should be suggested either. */
+export const tooWindy = (weather: Weather | null) => weather !== null && weather.windMph > MAX_WIND_MPH;
+
 /** Weather recent enough to use, or null. */
 export function recentWeather(weather: Weather | null | undefined, now: number): Weather | null {
   return weather && now - weather.at <= WEATHER_LASTS_MS ? weather : null;
@@ -59,7 +62,7 @@ export function estimate(measured: number, shotBearing: number, weather: Weather
   if (measured < MIN_YARDS || measured > MAX_YARDS || (!weather && riseYards === null)) return null;
   let yards = measured;
   if (weather) {
-    if (weather.windMph > MAX_WIND_MPH) return null;
+    if (tooWindy(weather)) return null;
     const into = weather.windMph * Math.cos((windAngle(weather.windFromDeg, shotBearing) * Math.PI) / 180);
     yards *= 1 + into * (into > 0 ? INTO_PER_MPH : HELPING_PER_MPH);
     yards *= 1 + (MILD_F - weather.tempF) * PER_DEGREE_F;
