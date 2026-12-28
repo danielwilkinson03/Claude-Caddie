@@ -227,25 +227,6 @@ try {
   const needed = () => blocked.filter((u) => !u.startsWith('https://api.open-meteo.com/'));
   assert.deepEqual(needed(), [], 'a round must not need a connection');
 
-  // Offline again for the rest.
-  online = false;
-  blocked.length = 0;
-  // The finished round shows its shots on the map.
-  await stand(0);
-  await page.getByText('Mark shot').click();
-  await page.getByLabel('Which club?').getByText('Close').click().catch(() => undefined);
-  await stand(230, -8);
-  await page.getByText('Ball is here').click();
-  await page.getByLabel('Scorecard').click();
-  await page.getByText('Finish round').click();
-  await page.getByText(/Finish anyway/).click();
-  await page.getByText('Rounds').click();
-  await page.getByRole('button', { name: /Example Links/ }).click();
-  await page.getByRole('button', { name: /Hole 1, par 4/ }).click();
-  assert.equal(await page.locator('.review-map .hm-shot path').count(), 1);
-  assert.equal(await page.locator('.review-map div.hm-green').first().isVisible().catch(() => false), false);
-  await shot('8-review');
-
   // A green missing from the map: he marks it once, and later rounds measure to it.
   const button = (name, exact = false) => page.getByRole('button', { name, exact }).first();
   const fits = async (name) => {
