@@ -112,7 +112,7 @@ try {
   await page.getByRole('button', { name: /Example Links/ }).click();
   await page.getByRole('button', { name: /Hole 1, par 4/ }).click();
   assert.equal(await page.locator('.review-map .hm-shot path').count(), 1);
-  assert.equal(await page.locator('.review-map .hm-green').first().isVisible().catch(() => false), false);
+  assert.equal(await page.locator('.review-map div.hm-green').first().isVisible().catch(() => false), false);
   await shot('8-review');
   assert.deepEqual(blocked, [], 'a round must not need a connection');
   assert.deepEqual(crashes, []);

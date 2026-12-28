@@ -1,4 +1,5 @@
 import { HoleMap } from '../course';
+import { useCourse } from '../course/saved';
 import { store, useList } from '../storage/store';
 import type { Round } from '../types';
 import { Screen } from '../ui/Screen';
@@ -16,6 +17,7 @@ export function HoleEditor({
   onBack: () => void;
 }) {
   const clubs = useList('clubs');
+  const mapped = !!useCourse(round.courseId)?.holes.find((h) => h.number === number)?.line;
   const order = [...round.holes].sort((a, b) => a.number - b.number);
   const index = order.findIndex((h) => h.number === number);
   const hole = order[index]!;
@@ -30,7 +32,7 @@ export function HoleEditor({
   );
   return (
     <Screen title={`Hole ${number}`} onBack={onBack}>
-      {round.courseId && (
+      {mapped && (
         <div className="review-map">
           <HoleMap courseId={round.courseId} hole={number} position={null} shots={shotsOn(round, number)} />
         </div>
