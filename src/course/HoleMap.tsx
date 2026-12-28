@@ -18,6 +18,7 @@ export interface HoleMapProps {
 }
 
 const MAX_HAZARDS = 4;
+const MOVED_ON_YD = 30;
 /** Painted in this order, so greens and sand sit on top of fairways. */
 const LAYERS: FeatureKind[] = ['fairway', 'water', 'tee', 'green', 'bunker'];
 
@@ -46,7 +47,7 @@ function MappedHole({
   const measured = useMemo(() => (me ? measureHole(me, course, hole) : null), [me, course, hole]);
   const here = me && !measured?.away ? me : null;
   const green = measured?.green ?? null;
-  const hazards = pickHazards(measured?.hazards ?? [], MAX_HAZARDS);
+  const hazards = pickHazards(measured?.hazards ?? [], MAX_HAZARDS, green?.center ?? null);
   const rough = gps.state === 'rough';
 
   // Only a good position is used to suggest a club.
@@ -111,7 +112,10 @@ interface PictureProps {
 function HolePicture({ course, hole, line, me, shots, hazards }: PictureProps) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [aim, setAim] = useState<LatLon | null>(null);
+  const [tapped, setTapped] = useState<{ spot: LatLon; from: LatLon | null } | null>(null);
+  // Once he walks on, the spot he measured no longer matters.
+  const stale = !!tapped?.from && !!me && distanceYards(tapped.from, me) > MOVED_ON_YD;
+  const aim = tapped && !stale ? tapped.spot : null;
   useLayoutEffect(() => {
     const el = box.current!;
     const read = () => setSize({ w: el.clientWidth, h: el.clientHeight });
@@ -167,11 +171,11 @@ function HolePicture({ course, hole, line, me, shots, hazards }: PictureProps) {
             const r = e.currentTarget.getBoundingClientRect();
             const x = e.clientX - r.left;
             const y = e.clientY - r.top;
-            setAim(aimed && Math.hypot(aimed.x - x, aimed.y - y) < 28 ? null : view.toMap({ x, y }));
+            setTapped(aimed && Math.hypot(aimed.x - x, aimed.y - y) < 28 ? null : { spot: view.toMap({ x, y }), from: me });
           }}
         >
           {shapes}
-          {!me && <path className="hm-line" d={path(line, false)} />}
+          {!(mine && goal) && <path className="hm-line" d={path(line, false)} />}
           {mine && goal && (
             <path className="hm-line" d={`M${mine.x},${mine.y}${aimed ? `L${aimed.x},${aimed.y}` : ''}L${goal.x},${goal.y}`} />
           )}

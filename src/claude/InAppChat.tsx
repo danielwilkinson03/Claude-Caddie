@@ -5,6 +5,7 @@ import { AnswerText } from './AnswerText';
 import { chatLines, knownDistances, type Chat } from './chat';
 import type { ClaudeScreenProps } from './ClaudeScreen';
 import { removeUnknownDistances } from './distanceGuard';
+import { KeepGpsOn } from './OpenClaudeScreen';
 import { placeOf, SUGGESTIONS } from './prompt';
 import { enter, send, showChat, stop, useSession } from './session';
 import { useOnline } from './useOnline';
@@ -36,6 +37,7 @@ export function InAppChat({ roundId, hole, onClose }: ClaudeScreenProps) {
 
   return (
     <Screen title="Claude" onBack={onClose}>
+      {place === 'playing' && <KeepGpsOn />}
       {!online && (
         <p className="notice" role="status">
           No connection. Claude needs signal, but distances, shots and scores still work.

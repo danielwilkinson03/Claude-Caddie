@@ -1,19 +1,40 @@
-import { store } from '../storage/store';
+import { useSyncExternalStore } from 'react';
 import { spendingNow, type Spending } from './spending';
 
-const load = () => spendingNow(store.get<string, Spending>('claude', 'spending'), Date.now());
+// Kept outside the app's saved data, because that goes into backups and restoring an old backup would undo this
+// month's total and the limit.
+const KEY = 'claude-spending';
+const listeners = new Set<() => void>();
+/** Used when the phone refuses to save, so the limit still works until the app closes. */
+let unsaved: string | null = null;
 
-let last: Promise<unknown> = Promise.resolve();
-
-/** Changes run one after another so that a new limit and a new cost can't overwrite each other. */
-export function updateSpending(change: (now: Spending) => Spending): Promise<Spending> {
-  const next = last.then(async () => {
-    const changed = change(load());
-    await store.put('claude', 'spending', changed);
-    return changed;
-  });
-  last = next.catch(() => {});
-  return next;
+function saved(): string | null {
+  return unsaved ?? localStorage.getItem(KEY);
 }
 
-export const readSpending = (): Promise<Spending> => last.then(load);
+export function readSpending(): Spending {
+  try {
+    return spendingNow(JSON.parse(saved() ?? 'null') as Partial<Spending> | null, Date.now());
+  } catch {
+    return spendingNow(null, Date.now());
+  }
+}
+
+export function updateSpending(change: (now: Spending) => Spending): void {
+  const text = JSON.stringify(change(readSpending()));
+  try {
+    localStorage.setItem(KEY, text);
+    unsaved = null;
+  } catch {
+    unsaved = text;
+  }
+  listeners.forEach((l) => l());
+}
+
+export function useSpending(): Spending {
+  useSyncExternalStore((l) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  }, saved);
+  return readSpending();
+}

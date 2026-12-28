@@ -17,6 +17,12 @@ describe('removeUnknownDistances', () => {
     'You had 3 three-putts on 9 holes.',
     'You made par on hole 7 and doubled 12.',
     'You got to the green in 2 to the front pin.',
+    'You shot 102, and broke 100 for the first time.',
+    'Your score was **104**.',
+    'That is from 120 measured shots over 126 holes.',
+    'You found the green 45% of the time.',
+    'You averaged 92 and 34 putts in 2026.',
+    'Your 7 iron averages 150, and you are 162 away.',
   ])('keeps %s', (text) => expect(clean(text)).toBe(text));
 
   it.each([
@@ -31,6 +37,16 @@ describe('removeUnknownDistances', () => {
     ['You have 155 out.', `You have ${LEFT_OUT} out.`],
     ['It is 155 to the pin.', `It is ${LEFT_OUT} to the pin.`],
     ['Your driver carries about 240.', `Your driver carries about ${LEFT_OUT}.`],
+    ['You are 155 away.', `You are ${LEFT_OUT} away.`],
+    ['You are 85 away.', `You are ${LEFT_OUT} away.`],
+    ['It is about 155 from here.', `It is about ${LEFT_OUT} from here.`],
+    ['The pin is 155.', `The pin is ${LEFT_OUT}.`],
+    ["The pin's about 85.", `The pin's about ${LEFT_OUT}.`],
+    ['Your 7 iron averages 155.', `Your 7 iron averages ${LEFT_OUT}.`],
+    ['Pull your 155 club.', `Pull your ${LEFT_OUT} club.`],
+    ['That was a shot 155 or so.', `That was a shot ${LEFT_OUT} or so.`],
+    ['It carries one fifty-five.', `It carries ${LEFT_OUT}.`],
+    ['Call it a hundred and forty.', `Call it ${LEFT_OUT}.`],
   ])('takes the invented distance out of "%s"', (text, expected) => expect(clean(text)).toBe(expected));
 });
 

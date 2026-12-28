@@ -61,6 +61,13 @@ describe('downloading a course', () => {
     await expect(downloadCourse(found, 5)).rejects.toThrow("holes aren't drawn");
     await expect(downloadCourse({ ...found, id: 'way/1);x' }, 5)).rejects.toBeInstanceOf(CourseError);
   });
+  it('says there is no connection when nothing answers', async () => {
+    answer = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await expect(findNearby(fakeSpot(0))).rejects.toThrow('No connection');
+    await expect(findByName('example golf')).rejects.toThrow('No connection');
+  });
   it('asks well-formed questions', async () => {
     answer = () => reply({ elements: [] });
     await findNearby(fakeSpot(0));

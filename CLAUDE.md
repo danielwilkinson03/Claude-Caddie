@@ -7,6 +7,7 @@ Needs Node 24 or newer. The Android build also needs Java 21 and the Android SDK
 - Develop in a browser: `npm run dev`
 - Test: `npm run typecheck` and `npm test` (run before every commit). One file: `npx vitest run src/round/round.test.ts`
 - See it working: `npm run screens` builds the app, plays part of a round at Pixel 9 Pro size with simulated GPS and no connection, checks the result, and saves pictures to `screens/`. Extend `scripts/screens.mjs` when you add or change a screen. Needs Playwright, installed globally or with `NODE_PATH` set.
+- See the course maps working: `npm run check:course` (part of `npm run screens`, needs a build first) downloads a made-up course, then plays it with every connection blocked. Its course is `src/course/fakeCourse.ts`.
 - Build for Android: `npm run android:sync`, then in `android/` run `./gradlew testDebugUnitTest assembleDebug`. This makes "Caddie Test", which installs beside the real app with its own data.
 - Install to phone: each merge to `main` publishes a signed `claude-caddie.apk` on the repo's Releases page. Pull requests only get a test build. If Android refuses an update to the real app, don't suggest uninstalling it, because that erases Daniel's data.
 
@@ -15,7 +16,7 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 - `src/types.ts`: shapes shared by every part, including everything that is saved
 - `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it.
 - `src/clubs/`: the bag, club distances and the club suggestion
-- `src/course/`: course maps, course downloads and distance calculation
+- `src/course/`: course maps, course downloads and distance calculation. `geo.ts` is the maths, `osm.ts` reads OpenStreetMap data, `distances.ts` decides what can honestly be shown. Saved courses are raw map data (`pack.ts`), so better reading needs no migration.
 - `src/claude/`: Ask Claude, the phone's side of the Claude connection, and the optional paid chat. `gameData.ts` is everything Claude is told.
 - `server/`: the private service the Claude app reads (Cloudflare Worker, MCP). It has its own `package.json`. Install and test it with `npm ci --prefix server` and `npm test --prefix server`.
 - `src/gps/`: the one GPS watcher. Use `useGps()`, and `isAccurate()` before showing any distance as measured.

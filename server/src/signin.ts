@@ -48,9 +48,13 @@ export async function serveSignin(request: Request, env: Env, locker: DurableObj
     const handle = String(typed.get('handle'));
     if (!/^[\w.~-]+$/.test(handle))
       return page('Something went wrong', '<p>Go back to Claude and connect again.</p>', 400);
-    if (!(await locker.useCode(String(typed.get('code')))))
-      return page(TITLE, form(handle, "That code didn't work. Get a new one on your phone and try again."), 403);
+    // First, because it fails for a page that has expired or belongs to another browser, and that must not use up a code.
     const approved = await oauth.approveConsent(request, handle, { scope: ['golf:read'] });
+    if (!(await locker.useCode(String(typed.get('code'))))) {
+      const again = await oauth.beginConsent(approved.request);
+      const error = "That code didn't work. Get a new one on your phone and try again.";
+      return page(TITLE, form(again.handle, error), 403, again.headers);
+    }
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request,
       userId: OWNER,

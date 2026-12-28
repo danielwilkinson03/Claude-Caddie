@@ -1,7 +1,10 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Club, Round } from '../types';
-import { buildDocs, cleanAddress, sendChanges } from './link';
+import * as vault from './keyVault';
+import { buildDocs, cleanAddress, connect, disconnect, forgetService, sendChanges } from './link';
+
+vi.mock('./keyVault', { spy: true });
 
 // Made-up golfer, course and numbers.
 const clubs: Club[] = [{ id: 'c7', name: '7 iron', carryYards: 145, order: 0 }];
@@ -30,11 +33,20 @@ describe('cleanAddress', () => {
 
 describe('buildDocs', () => {
   it('describes the current hole only while a round is being played', () => {
+    const measured = { roundId: 'a', hole: 1, at: Date.now(), distances: { centerYards: 150 } };
     expect(Object.keys(buildDocs([round('a', 2)], clubs)).sort()).toEqual(['clubs', 'round:a', 'stats']);
-    expect(JSON.parse(buildDocs([round('a', null)], clubs, { centerYards: 150 }).now!)).toMatchObject({
+    expect(JSON.parse(buildDocs([round('a', null)], clubs, measured).now!)).toMatchObject({
       hole: 1,
       distancesFromHere: { centerYards: 150 },
     });
+  });
+  it('drops distances measured on another hole or a while ago', () => {
+    const now = (change: object) => {
+      const measured = { roundId: 'a', hole: 1, at: Date.now(), distances: { centerYards: 150 }, ...change };
+      return JSON.parse(buildDocs([round('a', null)], clubs, measured).now!) as { distancesFromHere: unknown };
+    };
+    for (const change of [{ hole: 2 }, { roundId: 'b' }, { at: Date.now() - 6 * 60_000 }])
+      expect(now(change).distancesFromHere).toBeNull();
   });
   it('never contains a GPS position', () => {
     const sent = JSON.stringify(buildDocs([round('a', null), round('b', 2)], clubs));
@@ -79,5 +91,37 @@ describe('sendChanges', () => {
     status = 200;
     await sendChanges(link, { stats: '1' });
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe('disconnect', () => {
+  const secrets = new Map<string, string>();
+  let status = 200;
+  beforeEach(async () => {
+    status = 200;
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal('fetch', async () => Response.json({}, { status }));
+    vi.spyOn(vault, 'readSecret').mockImplementation(async (name) => secrets.get(name) ?? null);
+    vi.spyOn(vault, 'saveSecret').mockImplementation(async (name, value) => void secrets.set(name, value));
+    vi.spyOn(vault, 'forgetSecret').mockImplementation(async (name) => void secrets.delete(name));
+    await connect('https://service.example');
+    expect(secrets.size).toBe(1);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('works when the service was made again and no longer knows this phone', async () => {
+    status = 401;
+    await disconnect();
+    expect(secrets.size).toBe(0);
+  });
+  it('keeps the link if the copy may still be there, unless told to forget it', async () => {
+    status = 404;
+    await expect(disconnect()).rejects.toThrow();
+    expect(secrets.size).toBe(1);
+    await forgetService();
+    expect(secrets.size).toBe(0);
   });
 });

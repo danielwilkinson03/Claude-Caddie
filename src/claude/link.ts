@@ -16,7 +16,15 @@ interface Link {
   claimed: boolean;
 }
 
-export class LinkProblem extends Error {}
+export class LinkProblem extends Error {
+  constructor(
+    message: string,
+    /** The service answered that it doesn't know this phone. */
+    readonly unknownPhone = false,
+  ) {
+    super(message);
+  }
+}
 
 const TIMEOUT_MS = 15_000;
 const SENT = 'claude-link-sent';
@@ -57,18 +65,36 @@ async function call(link: Link, method: string, path: string, body?: object): Pr
       'That service is already connected to another copy of the app. See "Starting over" in the setup guide.',
     );
   if (response.status === 401)
-    throw new LinkProblem('Your Claude service no longer knows this phone. Disconnect, then connect again.');
+    throw new LinkProblem('Your Claude service no longer knows this phone. Disconnect, then connect again.', true);
   if (response.status === 404)
     throw new LinkProblem("That address isn't a Claude Caddie service. Check it and try again.");
   throw new LinkProblem('Your Claude service had a problem. Try again in a few minutes.');
 }
 
+/** Distances from where the golfer stood when he asked. They hold for that hole only, and not for long. */
+export interface Measured {
+  roundId: string;
+  hole: number;
+  at: number;
+  distances: unknown;
+}
+const DISTANCES_LAST_MS = 5 * 60_000;
+
 /** Every summary Claude can read, by name. The names are part of the service's interface (server/src/phone.ts). */
-export function buildDocs(rounds: Round[], clubs: Club[], distances: unknown = null): Record<string, string> {
+export function buildDocs(rounds: Round[], clubs: Club[], measured: Measured | null = null): Record<string, string> {
   const docs: Record<string, unknown> = { stats: gameStats(rounds), clubs: clubStats(clubs, rounds) };
   for (const round of rounds) docs[`round:${round.id}`] = roundDetail(round, clubs);
   const playing = rounds.find((r) => r.finishedAt === null);
-  if (playing) docs.now = { ...currentHole(playing, playing.currentHole, clubs, rounds), distancesFromHere: distances };
+  if (playing) {
+    const current =
+      measured?.roundId === playing.id &&
+      measured.hole === playing.currentHole &&
+      Date.now() - measured.at < DISTANCES_LAST_MS;
+    docs.now = {
+      ...currentHole(playing, playing.currentHole, clubs, rounds),
+      distancesFromHere: current ? measured.distances : null,
+    };
+  }
   return Object.fromEntries(Object.entries(docs).map(([name, value]) => [name, JSON.stringify(value)]));
 }
 
@@ -155,7 +181,17 @@ export async function connect(address: string): Promise<void> {
 
 /** Deletes everything from the service and signs Claude out of it. The golf data on the phone is untouched. */
 export async function disconnect(): Promise<void> {
-  if (link) await call(link, 'DELETE', '/phone');
+  try {
+    if (link) await call(link, 'DELETE', '/phone');
+  } catch (error) {
+    // It was already erased or made again, so there is nothing left to delete.
+    if (!(error instanceof LinkProblem && error.unknownPhone)) throw error;
+  }
+  await forgetService();
+}
+
+/** Forgets the service without telling it, for when it was deleted or can't be reached. */
+export async function forgetService(): Promise<void> {
   await forgetSecret('claude-link');
   localStorage.removeItem(SENT);
   link = null;
@@ -168,7 +204,7 @@ export async function getCode(): Promise<string> {
   return String(code);
 }
 
-let distances: unknown = null;
+let measured: Measured | null = null;
 let last: Promise<unknown> = Promise.resolve();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -178,14 +214,14 @@ function syncSoon(ms: number) {
 }
 
 /** Sends whatever changed. Returns false, and tries again later, if it couldn't. */
-export function syncNow(distancesFromHere: unknown = distances): Promise<boolean> {
-  distances = distancesFromHere;
+export function syncNow(fromHere: Measured | null = measured): Promise<boolean> {
+  measured = fromHere;
   clearTimeout(timer);
   const run = last.then(async () => {
     if (!link) return false;
     set({ sending: true });
     try {
-      await sendChanges(link, buildDocs(store.list('rounds'), store.list('clubs'), distances));
+      await sendChanges(link, buildDocs(store.list('rounds'), store.list('clubs'), measured));
       set({ sending: false, problem: null });
       return true;
     } catch (error) {
@@ -202,8 +238,6 @@ export function syncNow(distancesFromHere: unknown = distances): Promise<boolean
 export async function startSync(): Promise<void> {
   await openLink();
   store.subscribe(() => {
-    // Distances were measured before this change, so they may no longer be from where he stands.
-    distances = null;
     if (link) syncSoon(3000);
   });
   window.addEventListener('online', () => void syncNow());

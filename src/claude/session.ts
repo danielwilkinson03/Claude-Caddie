@@ -1,10 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import { currentGps } from '../gps/gps';
 import { store } from '../storage/store';
 import { ask, ClaudeProblem, createClient, toProblem, type ProblemKind } from './api';
 import { knownDistances, questionMessage, titleFor, type Chat } from './chat';
 import { holdBackUnfinishedNumber, removeUnknownDistances } from './distanceGuard';
-import { distancesFromHere } from './distances';
+import { measureFromHere } from './distances';
 import { currentHole, roundDetail } from './gameData';
 import { readSecret } from './keyVault';
 import { overLimit } from './spending';
@@ -76,7 +75,9 @@ export async function send(question: string, hole: number | null) {
   if (state.busy) return;
   const mine = new AbortController();
   running = mine;
-  const { roundId, chat } = state;
+  const { chat } = state;
+  // A round's chat opened from the home screen still belongs to that round.
+  const roundId = chat?.roundId ?? state.roundId;
   set({ question, answer: '', busy: true, problem: null });
   // Opening another chat replaces `running`; a late answer must not appear in it.
   const update = (change: Partial<SessionState>) => {
@@ -84,11 +85,10 @@ export async function send(question: string, hole: number | null) {
   };
 
   try {
-    const [key, savedSpending] = await Promise.all([readSecret('claude-api-key'), readSpending()]);
+    const key = await readSecret('claude-api-key');
     const rounds = store.list('rounds');
     const clubs = store.list('clubs');
     if (!key) throw new ClaudeProblem('key');
-    let spending = savedSpending;
 
     const round = rounds.find((r) => r.id === roundId);
     const appData = !round
@@ -98,7 +98,7 @@ export async function send(question: string, hole: number | null) {
         : {
             currentHole: {
               ...currentHole(round, hole, clubs, rounds),
-              distancesFromHere: await distancesFromHere(round, hole, currentGps()).catch(() => null),
+              distancesFromHere: await measureFromHere(round, hole).catch(() => null),
             },
           };
 
@@ -108,12 +108,8 @@ export async function send(question: string, hole: number | null) {
       data: { rounds, clubs },
       quick: hole !== null,
       signal: mine.signal,
-      canSpend: () => !overLimit(spending),
-      onSpend: (dollars) => {
-        const add = (s: typeof spending) => ({ ...s, dollars: s.dollars + dollars });
-        spending = add(spending);
-        void updateSpending(add).catch(() => {});
-      },
+      canSpend: () => !overLimit(readSpending()),
+      onSpend: (dollars) => updateSpending((s) => ({ ...s, dollars: s.dollars + dollars })),
       onText: (text, soFar) =>
         update({ answer: removeUnknownDistances(holdBackUnfinishedNumber(text), knownDistances(soFar)) }),
     });
@@ -127,8 +123,9 @@ export async function send(question: string, hole: number | null) {
       updatedAt: now,
       messages,
     };
-    await store.put('chats', saved.id, saved);
     update({ chat: saved, question: null, answer: '', busy: false });
+    // The answer is paid for, so show it even if the phone can't save it. The app has its own "not saved" warning.
+    await store.put('chats', saved.id, saved).catch(() => {});
   } catch (error) {
     const problem = toProblem(error);
     update({ busy: false, answer: '', problem: { kind: problem.kind, message: problem.message } });

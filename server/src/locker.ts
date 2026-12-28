@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const CODE_LIFETIME_MS = 10 * 60_000;
-const CODE_TRIES = 5;
+// With 31^8 possible codes this many guesses is still hopeless, and it stops a stranger from easily using them up.
+const CODE_TRIES = 100;
 // No letters or digits that look alike, because the code is read off a phone.
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 

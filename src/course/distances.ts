@@ -1,7 +1,7 @@
 // Works out what to show for one hole from where Daniel is standing.
 // Anything that can't be measured honestly comes back as null, never as an estimate.
 
-import { centroid, crossings, densify, dist, lineLength, nearestOnLine, pointInRing, projectionAt, YARDS_PER_METRE } from './geo';
+import { centroid, crossings, densify, dist, lineLength, nearestOnLine, pointInRing, progress, projectionAt, strip, YARDS_PER_METRE } from './geo';
 import type { GpsFix } from '../types';
 import type { LatLon, XY } from './geo';
 import { mainRing } from './osm';
@@ -90,33 +90,38 @@ interface Found {
   at: XY;
 }
 
-function findHazard(f: Feature, me: XY, line: XY[], myAlong: number, toXY: (p: LatLon) => XY): Found | null {
+function findHazard(f: Feature, me: XY, line: XY[], myAlong: number, end: number, area: XY[], toXY: (p: LatLon) => XY): Found | null {
   let near = Infinity;
   let far = -Infinity;
   let at: XY | null = null;
   let left = false;
   let right = false;
-  let open = f.lines.length > 0;
-  for (const path of [...f.rings, ...f.lines]) {
-    const xy = path.map(toXY);
-    for (const q of densify(xy, 2)) {
-      const hit = nearestOnLine(q, line);
-      if (hit.away > IN_PLAY_M || hit.along < myAlong) continue;
-      // Within a few yards of the line counts as both sides: it has to be played over.
-      if (hit.away < 4) left = right = true;
-      else if (hit.side === 'left') left = true;
-      else right = true;
-      const d = dist(me, q);
-      if (d < near) {
-        near = d;
-        at = q;
-      }
-      if (d > far) far = d;
+  let pastGreen = false;
+  const rings = f.rings.map((r) => r.map(toXY));
+  const see = (q: XY) => {
+    const hit = nearestOnLine(q, line);
+    if (hit.away > IN_PLAY_M || progress(q, line, hit) < myAlong) return;
+    // Within a few yards of the line counts as both sides: it has to be played over.
+    if (hit.away < 4) left = right = true;
+    else if (hit.side === 'left') left = true;
+    else right = true;
+    if (hit.along >= end - 0.01) pastGreen = true;
+    const d = dist(me, q);
+    if (d < near) {
+      near = d;
+      at = q;
     }
-  }
+    if (d > far) far = d;
+  };
+  for (const path of [...rings, ...f.lines.map((l) => l.map(toXY))]) densify(path, 2).forEach(see);
   if (!at) return null;
-  // Standing in it, or beside it with no far edge ahead: there is nothing to carry.
-  if (f.rings.some((r) => pointInRing(me, r.map(toXY)))) open = true;
+  // The edge alone isn't enough: a wide lake's far shore can be the only edge that lies beyond the strip in play.
+  for (const q of area) if (rings.some((r) => pointInRing(q, r))) see(q);
+  const open =
+    f.lines.length > 0 ||
+    // Water that runs on past the green has no far side worth carrying to.
+    (f.kind === 'water' && pastGreen) ||
+    rings.some((r) => pointInRing(me, r));
   return { kind: f.kind === 'bunker' ? 'bunker' : 'water', side: left && right ? 'across' : left ? 'left' : 'right', near, far, open, at };
 }
 
@@ -125,11 +130,12 @@ export function hazardsAhead(from: LatLon, hole: CourseHole, features: Feature[]
   const p = projectionAt(from);
   const me = { x: 0, y: 0 };
   const line = hole.line.map(p.toXY);
-  const myAlong = nearestOnLine(me, line).along;
   const end = lineLength(line);
+  const myAlong = Math.min(progress(me, line), end - 1);
+  const area = strip(line, IN_PLAY_M, 3);
   const found = features
     .filter((f) => f.kind === 'bunker' || f.kind === 'water')
-    .map((f) => findHazard(f, me, line, Math.min(myAlong, end - 1), p.toXY))
+    .map((f) => findHazard(f, me, line, myAlong, end, area, p.toXY))
     .filter((f): f is Found => f !== null)
     .sort((a, b) => a.near - b.near);
 
@@ -167,8 +173,13 @@ export function measureHole(from: LatLon, course: Course, hole: CourseHole): Hol
   };
 }
 
-/** The few hazards worth screen space: skip ones he will easily fly from here, then nearest first. */
-export function pickHazards(all: Hazard[], max: number): Hazard[] {
-  const matters = all.filter((h) => h.carry === null || h.carry >= 80);
-  return (all.length > max && matters.length ? matters : all).slice(0, max);
+/**
+ * The few hazards worth screen space, nearest first. On a long shot, ones he will easily fly only fill spare slots.
+ * On an approach, everything short of the green matters.
+ */
+export function pickHazards(all: Hazard[], max: number, toGreen: number | null): Hazard[] {
+  if (all.length <= max) return all;
+  const easy = (h: Hazard) => (toGreen === null || toGreen > 200) && h.carry !== null && h.carry < 80;
+  const chosen = [...all.filter((h) => !easy(h)), ...all.filter(easy)].slice(0, max);
+  return all.filter((h) => chosen.includes(h));
 }

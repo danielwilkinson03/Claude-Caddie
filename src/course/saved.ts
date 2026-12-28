@@ -19,7 +19,7 @@ export function coursesIn(saved: SavedCourse): Course[] {
 }
 
 /** "way/123#Blue" is one loop of the property saved as "way/123". */
-const propertyId = (courseId: string) => courseId.split('#')[0]!;
+export const propertyId = (courseId: string) => courseId.split('#')[0]!;
 
 const pick = (saved: SavedCourse | undefined, courseId: string | null) =>
   (saved && coursesIn(saved).find((c) => c.id === courseId)) ?? null;

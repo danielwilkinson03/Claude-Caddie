@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hazardsAhead, judgeGps, measureHole, pickHazards } from './distances';
 import { FAKE_ID, fakeCourse, fakeSpot } from './fakeCourse';
 import { parseCourses } from './osm';
-import type { CourseHole } from './osm';
+import type { CourseHole, Feature } from './osm';
 
 const course = parseCourses(FAKE_ID, 'Example', fakeCourse.elements)[0]!;
 const [one, two, three, four] = course.holes as [CourseHole, CourseHole, CourseHole, CourseHole];
@@ -53,8 +53,28 @@ describe('hazards', () => {
   it('skips easy carries only when space is short', () => {
     const h = (reach: number, carry: number) => ({ ...fromTee[1]!, reach, carry });
     const all = [h(30, 40), h(150, 160), h(200, 210)];
-    expect(pickHazards(all, 3)).toHaveLength(3);
-    expect(pickHazards(all, 2).map((x) => x.reach)).toEqual([150, 200]);
+    expect(pickHazards(all, 3, 400)).toHaveLength(3);
+    expect(pickHazards(all, 2, 400).map((x) => x.reach)).toEqual([150, 200]);
+    // On a short approach the near ones are the ones to carry.
+    expect(pickHazards(all, 2, 70).map((x) => x.reach)).toEqual([30, 150]);
+    expect(pickHazards([h(30, 40), h(35, 45), h(200, 210)], 2, 400).map((x) => x.reach)).toEqual([30, 200]);
+  });
+  const water = (up1: number, up2: number, half: number): Feature => ({
+    id: 'way/80', kind: 'water', lines: [],
+    rings: [[fakeSpot(up1, -half), fakeSpot(up2, -half), fakeSpot(up2, half), fakeSpot(up1, half), fakeSpot(up1, -half)]],
+  });
+  it('measures the far side of a lake wider than the hole', () => {
+    const [lake] = hazardsAhead(fakeSpot(0), one, [water(100, 200, 150)]);
+    near(lake!.reach, 100);
+    expect(lake!.carry).toBeGreaterThanOrEqual(199);
+  });
+  it('gives no carry for water that runs on past the green', () => {
+    const [lake] = hazardsAhead(fakeSpot(0), one, [water(60, 500, 100)]);
+    near(lake!.reach, 60);
+    expect(lake!.carry).toBeNull();
+  });
+  it('ignores what is behind the tee', () => {
+    expect(hazardsAhead(fakeSpot(0), one, [{ ...water(-35, -25, 10), kind: 'bunker' }])).toEqual([]);
   });
 });
 

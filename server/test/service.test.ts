@@ -55,15 +55,24 @@ async function openSignin(clientId: string, redirect = CALLBACK) {
   const url = `${origin}/authorize?${query}`;
   const response = await fetch(url);
   const html = await response.text();
-  const cookie = (response.headers.get('set-cookie') ?? '').split(';')[0]!;
-  const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1] ?? '';
-  const submit = (code: string) =>
-    fetch(url, {
+  let cookie = '';
+  let handle = '';
+  const read = (from: Response, text: string) => {
+    cookie = (from.headers.get('set-cookie') ?? '').split(';')[0]!;
+    handle = /name="handle" value="([^"]+)"/.exec(text)?.[1] ?? '';
+  };
+  read(response, html);
+  // Like a browser, uses whichever form came back last.
+  const submit = async (code: string) => {
+    const result = await fetch(url, {
       method: 'POST',
       redirect: 'manual',
       headers: { Cookie: cookie, Origin: origin },
       body: new URLSearchParams({ handle, code }),
     });
+    if (result.status === 403) read(result, await result.clone().text());
+    return result;
+  };
   return { status: response.status, html, submit };
 }
 
@@ -143,11 +152,19 @@ describe('signing in from Claude', () => {
     expect((await page.submit(code.toLowerCase())).status).toBe(302);
     expect((await (await openSignin(await register())).submit(code)).status).toBe(403);
   });
-  it('cancels a code after five wrong guesses', async () => {
+  it('cancels a code after 100 wrong guesses', async () => {
     const page = await openSignin(await register());
     const code = await getCode();
-    for (let i = 0; i < 5; i++) await page.submit('WRONG');
+    for (let i = 0; i < 100; i++) await page.submit('WRONG');
     expect((await page.submit(code)).status).toBe(403);
+  });
+  it('does not use up a code on a sign-in page that is not from this browser', async () => {
+    const code = await getCode();
+    for (const typed of [code, ...Array<string>(100).fill('WRONG')]) {
+      const body = new URLSearchParams({ handle: 'made-up', code: typed });
+      expect((await fetch(`${origin}/authorize`, { method: 'POST', body })).status).toBe(400);
+    }
+    expect((await (await openSignin(await register())).submit(code)).status).toBe(302);
   });
   it('refuses any app other than Claude', async () => {
     const elsewhere = 'https://example.com/callback';

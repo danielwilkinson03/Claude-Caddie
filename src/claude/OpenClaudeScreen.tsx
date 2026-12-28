@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGps } from '../gps/gps';
 import { useDoc } from '../storage/store';
-import type { Round } from '../types';
 import { Screen } from '../ui/Screen';
 import type { ClaudeScreenProps } from './ClaudeScreen';
-import { distancesFromHere } from './distances';
+import { measureFromHere } from './distances';
 import { syncNow, useLink } from './link';
 import { openClaude } from './openClaude';
 import { placeOf, SUGGESTIONS } from './prompt';
@@ -18,7 +17,6 @@ export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) 
   const place = placeOf(roundId, hole);
   const [waiting, setWaiting] = useState<string | null>(null);
   const [unsent, setUnsent] = useState<string | null>(null);
-  const measure = useRef<() => Promise<unknown>>(async () => null);
   const shown = useRef(true);
   useEffect(() => {
     shown.current = true;
@@ -30,7 +28,11 @@ export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) 
   const ask = async (question: string) => {
     setUnsent(null);
     setWaiting(question);
-    const sent = await syncNow(await measure.current().catch(() => null));
+    let sent: boolean;
+    if (round && hole !== null) {
+      const distances = await measureFromHere(round, hole).catch(() => null);
+      sent = await syncNow({ roundId: round.id, hole, at: Date.now(), distances });
+    } else sent = await syncNow();
     if (!shown.current) return;
     setWaiting(null);
     if (sent) openClaude(question);
@@ -42,7 +44,7 @@ export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) 
 
   return (
     <Screen title="Ask Claude" onBack={onClose}>
-      {round && hole !== null && <Measure round={round} hole={hole} into={measure} />}
+      {place === 'playing' && <KeepGpsOn />}
       {link.connected === false && (
         <p className="notice">Claude can't see your golf data yet. Set it up once in Settings, under Claude.</p>
       )}
@@ -61,7 +63,13 @@ export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) 
           {label}
         </button>
       ))}
-      {waiting && <p role="status">Sending your latest shots to Claude...</p>}
+      {waiting && (
+        <p role="status">
+          {place === 'playing'
+            ? 'Measuring from here and sending your shots...'
+            : 'Sending your latest shots to Claude...'}
+        </p>
+      )}
       {unsent && (
         <div className="notice" role="alert">
           <p>
@@ -78,9 +86,8 @@ export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) 
   );
 }
 
-/** Keeps GPS running while this screen shows, so that Claude gets distances from where he stands now. */
-function Measure({ round, hole, into }: { round: Round; hole: number; into: { current: () => Promise<unknown> } }) {
-  const gps = useGps();
-  into.current = () => distancesFromHere(round, hole, gps);
+/** Keeps GPS running while this shows, so that Claude gets distances from where he stands now. */
+export function KeepGpsOn() {
+  useGps();
   return null;
 }

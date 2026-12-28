@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useDoc } from '../storage/store';
 import { checkKey, createClient, toProblem } from './api';
 import { forgetSecret, keyMistake, readSecret, saveSecret } from './keyVault';
-import { spendingNow, type Spending } from './spending';
-import { updateSpending } from './spendingStore';
+import { updateSpending, useSpending } from './spendingStore';
 
 /** The paid option, off until Daniel adds a key: chatting inside this app instead of in the Claude app. */
 export function InAppChatSettings() {
@@ -11,7 +9,7 @@ export function InAppChatSettings() {
   const [key, setKey] = useState('');
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState('');
-  const spending = spendingNow(useDoc<string, Spending>('claude', 'spending'), Date.now());
+  const spending = useSpending();
   const [limit, setLimit] = useState(String(spending.monthlyLimit));
 
   useEffect(() => {
@@ -49,11 +47,11 @@ export function InAppChatSettings() {
     setMessage('Off. To cancel the key completely, delete it at platform.claude.com too.');
   };
 
-  const saveLimit = async () => {
+  const saveLimit = () => {
     const dollars = Number(limit);
     if (!limit.trim() || !Number.isFinite(dollars) || dollars < 0)
       return setMessage('Enter the limit as a number of dollars.');
-    await updateSpending((s) => ({ ...s, monthlyLimit: dollars }));
+    updateSpending((s) => ({ ...s, monthlyLimit: dollars }));
     setMessage('Limit saved.');
   };
 
@@ -67,7 +65,7 @@ export function InAppChatSettings() {
           </p>
           <label htmlFor="claude-limit">Stop at this many dollars a month</label>
           <input id="claude-limit" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} />
-          <button className="btn" onClick={() => void saveLimit()}>
+          <button className="btn" onClick={saveLimit}>
             Save limit
           </button>
           <button className="btn" onClick={() => void turnOff()}>

@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useGps } from '../gps/gps';
+import { useList } from '../storage/store';
 import type { CourseSummary } from '../types';
 import './course.css';
 import { CourseError, downloadCourse, findByName, findNearby } from './download';
 import type { FoundCourse, SavedCourse } from './download';
 import type { Course } from './osm';
-import { coursesIn, saveCourse, summarise, useSavedCourses } from './saved';
+import { coursesIn, propertyId, saveCourse, summarise, useSavedCourses } from './saved';
 
 type Work = { doing: string } | { failed: string } | null;
 
@@ -16,13 +17,23 @@ export function CoursePicker({ onPick }: { onPick: (course: CourseSummary) => vo
   const [work, setWork] = useState<Work>(null);
   const busy = !!work && 'doing' in work;
 
+  const running = useRef(false);
+  const [jobs, setJobs] = useState(0);
+  const rounds = useList('rounds');
+
   const run = async (doing: string, job: () => Promise<void>) => {
+    if (running.current) return;
+    running.current = true;
+    // Starting anything else also stops a wait for GPS.
+    setJobs((n) => n + 1);
     setWork({ doing });
     try {
       await job();
       setWork(null);
     } catch (error) {
       setWork({ failed: error instanceof CourseError ? error.message : "That didn't work. Nothing on your phone changed. Try again." });
+    } finally {
+      running.current = false;
     }
   };
   const search = () =>
@@ -31,6 +42,9 @@ export function CoursePicker({ onPick }: { onPick: (course: CourseSummary) => vo
     });
   const download = (course: FoundCourse) =>
     run(`Downloading ${course.name}…`, async () => {
+      // New map data can split a property up differently, which would take the map away mid-round.
+      if (rounds.some((r) => r.finishedAt === null && r.courseId && propertyId(r.courseId) === course.id))
+        throw new CourseError('You have a round going on this course. Finish it first, then update the map.');
       await saveCourse(await downloadCourse(course, Date.now()));
       setFound(null);
       setText('');
@@ -48,6 +62,7 @@ export function CoursePicker({ onPick }: { onPick: (course: CourseSummary) => vo
       <h2>{recent.length ? 'Get another course' : 'Get a course map'}</h2>
       <p className="muted">Do this once on Wi-Fi or signal. After that the map and distances work without it.</p>
       <NearMe
+        key={jobs}
         busy={busy}
         onFind={(at) =>
           run('Looking for courses near you…', async () => {

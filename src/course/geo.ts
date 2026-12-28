@@ -97,6 +97,31 @@ export function nearestOnLine(p: XY, line: XY[]): LineHit {
   return best;
 }
 
+/** How far along a line a point is, going negative behind its start. */
+export function progress(p: XY, line: XY[], hit = nearestOnLine(p, line)): number {
+  const a = line[0]!;
+  const b = line.find((q) => dist(a, q) > 0);
+  if (hit.along > 0 || !b) return hit.along;
+  const len = dist(a, b);
+  return Math.min(0, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len);
+}
+
+/** A grid of points covering a strip either side of a line. */
+export function strip(line: XY[], halfWidth: number, step: number): XY[] {
+  const out: XY[] = [];
+  const points = densify(line, step);
+  for (let i = 0; i < points.length; i++) {
+    const a = points[Math.max(0, i - 1)]!;
+    const b = points[Math.min(points.length - 1, i + 1)]!;
+    const len = dist(a, b);
+    if (len === 0) continue;
+    const nx = (b.y - a.y) / len;
+    const ny = -(b.x - a.x) / len;
+    for (let off = -halfWidth; off <= halfWidth; off += step) out.push({ x: points[i]!.x + nx * off, y: points[i]!.y + ny * off });
+  }
+  return out;
+}
+
 /** Adds points so that no gap is longer than `step` metres. */
 export function densify(line: XY[], step: number): XY[] {
   if (line.length === 0) return [];

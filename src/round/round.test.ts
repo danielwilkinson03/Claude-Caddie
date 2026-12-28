@@ -7,7 +7,7 @@ import {
   addShot, changeShot, neighbour, newRound, placeShot, removeShot, setPar, setScore, shotLength, toPar, totals,
 } from './round';
 
-const YARD_LAT = 0.9144 / 111_195.08; // Degrees of latitude in a yard, on the sphere the app uses.
+const YARD_LAT = 0.9144 / 110_574.28; // Degrees of latitude in a yard at the equator, on the GPS (WGS-84) earth shape.
 let clock = 1000;
 const at = (yards: number, accuracyM = 4): GpsFix => ({ lat: yards * YARD_LAT, lon: 0, accuracyM, at: clock++ });
 

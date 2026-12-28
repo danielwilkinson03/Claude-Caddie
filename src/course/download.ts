@@ -35,15 +35,18 @@ export interface SavedCourse {
 /** An error whose message is written for the screen. */
 export class CourseError extends Error {}
 
-const OFFLINE = 'No connection. Courses you already downloaded still work.';
+const OFFLINE = "No connection to the map service. Courses you already downloaded still work.";
 const BUSY = 'The map service is busy. Try again in a minute.';
+
+/** The service was reached but wouldn't answer, as opposed to no connection at all. */
+class Refused extends Error {}
 
 async function getJson(url: string, init: RequestInit | undefined, timeoutMs: number): Promise<unknown> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), timeoutMs);
   try {
     const r = await fetch(url, { ...init, signal: stop.signal });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (!r.ok) throw new Refused(`HTTP ${r.status}`);
     return await r.json();
   } finally {
     clearTimeout(timer);
@@ -51,18 +54,21 @@ async function getJson(url: string, init: RequestInit | undefined, timeoutMs: nu
 }
 
 async function overpass(query: string): Promise<OsmElement[]> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new CourseError(OFFLINE);
+  let reached = false;
   for (let round = 0; round < 2; round++) {
     for (const url of OVERPASS) {
       try {
         const body = new URLSearchParams({ data: query });
         const json = (await getJson(url, { method: 'POST', body }, 45_000)) as { elements?: OsmElement[]; remark?: string };
+        reached = true;
         // A remark about an error means the answer was cut short, so part of the course could be missing.
         if (Array.isArray(json.elements) && !/error/i.test(json.remark ?? '')) return json.elements;
-      } catch {
+      } catch (error) {
+        if (error instanceof Refused) reached = true;
         // Try the next copy.
       }
     }
+    if (!reached) throw new CourseError(OFFLINE);
     if (round === 0) await new Promise((r) => setTimeout(r, 3000));
   }
   throw new CourseError(BUSY);
@@ -104,8 +110,8 @@ export async function findByName(text: string): Promise<FoundCourse[]> {
     let places: Place[];
     try {
       places = (await getJson(`${NOMINATIM}?${params}`, undefined, 20_000)) as Place[];
-    } catch {
-      throw new CourseError(typeof navigator !== 'undefined' && navigator.onLine === false ? OFFLINE : BUSY);
+    } catch (error) {
+      throw new CourseError(error instanceof Refused ? BUSY : OFFLINE);
     }
     return places.filter((p) => p.type === 'golf_course' && (p.osm_type === 'way' || p.osm_type === 'relation'));
   };

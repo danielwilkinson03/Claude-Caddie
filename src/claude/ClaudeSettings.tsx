@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { InAppChatSettings } from './InAppChatSettings';
-import { connect, disconnect, getCode, useLink } from './link';
+import { connect, disconnect, forgetService, getCode, useLink } from './link';
 
 const GUIDE = 'https://github.com/danielwilkinson03/Claude-Caddie/blob/main/docs/CONNECT_CLAUDE.md';
 
@@ -10,6 +10,7 @@ export function ClaudeSettings() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
+  const [stuck, setStuck] = useState(false);
   const [message, setMessage] = useState('');
 
   const run = async (work: () => Promise<void>) => {
@@ -89,18 +90,52 @@ export function ClaudeSettings() {
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
-                      await disconnect();
+                      try {
+                        await disconnect();
+                      } catch (error) {
+                        setStuck(true);
+                        throw error;
+                      }
                       setCode('');
                       setSure(false);
+                      setStuck(false);
                     })
                   }
                 >
                   Disconnect
                 </button>
-                <button className="btn" onClick={() => setSure(false)}>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setSure(false);
+                    setStuck(false);
+                  }}
+                >
                   Cancel
                 </button>
               </div>
+              {stuck && (
+                <>
+                  <p>
+                    The copy wasn't deleted. If you already deleted the service in Cloudflare, forget it here. Otherwise
+                    try again when you have signal.
+                  </p>
+                  <button
+                    className="btn"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await forgetService();
+                        setCode('');
+                        setSure(false);
+                        setStuck(false);
+                      })
+                    }
+                  >
+                    Forget this service
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <button className="btn quiet" onClick={() => setSure(true)}>

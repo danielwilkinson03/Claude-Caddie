@@ -1,13 +1,65 @@
-.claude-form { display: flex; flex-direction: column; gap: 12px; }
-.claude-form summary { min-height: 56px; display: flex; align-items: center; font-weight: 700; }
-.claude-form summary::after { content: "Show"; margin-left: auto; color: var(--accent); }
-.claude-form[open] summary::after { content: "Hide"; }
-.claude-form[open] > * + * { margin-top: 12px; }
-.claude-address { color: var(--ink); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-.claude-code { font-size: 34px; letter-spacing: 0.12em; }
-.claude-talk { flex: 1; display: flex; flex-direction: column; gap: 14px; font-size: 20px; user-select: text; -webkit-user-select: text; }
-.claude-talk p + p, .claude-talk p + ul, .claude-talk ul + p { margin-top: 10px; }
-.claude-talk ul { margin: 0; padding-left: 22px; }
-.claude-question { align-self: flex-end; max-width: 85%; background: var(--panel); border-radius: 14px; padding: 10px 14px; }
-.claude-suggestions { display: flex; flex-wrap: wrap; gap: 10px; }
-.claude-suggestions .btn { flex: 1 1 40%; }
+.claude-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.claude-form summary {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+.claude-form summary::after {
+  content: 'Show';
+  margin-left: auto;
+  color: var(--accent);
+}
+.claude-form[open] summary::after {
+  content: 'Hide';
+}
+.claude-form[open] > * + * {
+  margin-top: 12px;
+}
+.claude-address {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.claude-code {
+  font-size: 34px;
+  letter-spacing: 0.12em;
+}
+.claude-talk {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 20px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.claude-talk p + p,
+.claude-talk p + ul,
+.claude-talk ul + p {
+  margin-top: 10px;
+}
+.claude-talk ul {
+  margin: 0;
+  padding-left: 22px;
+}
+.claude-question {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.claude-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.claude-suggestions .btn {
+  flex: 1 1 40%;
+}

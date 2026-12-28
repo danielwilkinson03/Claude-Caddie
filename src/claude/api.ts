@@ -140,7 +140,8 @@ export async function ask(options: AskOptions): Promise<MessageParam[]> {
     }
 
     if (reply.stop_reason === 'refusal') throw new ClaudeProblem('refused');
-    if (reply.stop_reason === 'max_tokens') throw new ClaudeProblem('cut-off');
+    if (!['end_turn', 'stop_sequence', 'tool_use'].includes(reply.stop_reason ?? ''))
+      throw new ClaudeProblem('cut-off');
     messages.push({ role: 'assistant', content: reply.content });
 
     if (reply.stop_reason !== 'tool_use') {
