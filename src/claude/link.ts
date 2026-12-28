@@ -210,6 +210,8 @@ export async function getCode(): Promise<string> {
 let measured: Measured | null = null;
 let last: Promise<unknown> = Promise.resolve();
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** Kept apart from `timer`, so that it never delays sending a new shot. */
+let expiry: ReturnType<typeof setTimeout> | undefined;
 
 function syncSoon(ms: number) {
   clearTimeout(timer);
@@ -228,7 +230,8 @@ export function syncNow(fromHere: Measured | null = measured): Promise<boolean> 
       set({ sending: false, problem: null });
       // Takes the distances back once they are too old, instead of leaving them with Claude.
       const left = measured && measured.at + DISTANCES_LAST_MS - Date.now();
-      if (left !== null && left > 0) syncSoon(left + 1000);
+      clearTimeout(expiry);
+      if (left !== null && left > 0) expiry = setTimeout(() => void syncNow(), left + 1000);
       return true;
     } catch (error) {
       set({ sending: false, problem: error instanceof Error ? error.message : String(error) });

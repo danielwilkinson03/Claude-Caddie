@@ -36,6 +36,13 @@ it('gives the lock screen back on waking, even if the phone paused the timers', 
   expect(set).toHaveBeenLastCalledWith(false, false);
 });
 
+it('stays locked when the phone woke just before the limit', () => {
+  vi.setSystemTime(Date.now() + OVER_LOCK_MS - 60_000);
+  page.dispatchEvent(new Event('visibilitychange'));
+  vi.advanceTimersByTime(OVER_LOCK_MS);
+  expect(set).toHaveBeenLastCalledWith(false, false);
+});
+
 it('lets go when he leaves the round', () => {
   stop();
   expect(set).toHaveBeenLastCalledWith(false, false);

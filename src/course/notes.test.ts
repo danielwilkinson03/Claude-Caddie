@@ -106,6 +106,8 @@ describe('course and slope rating', () => {
     expect(teeFor({ ...empty, tee }, 18, 9)).toBeNull();
     // Entered while the course was only known as a nine.
     expect(teeFor({ ...empty, tee: { ...tee, nineHoles: true } }, 18, 18)).toBeNull();
+    expect(teeFor({ ...empty, tee: { ...tee, nineHoles: true } }, 18, 9)).toMatchObject({ nineHoles: true });
+    expect(teeFor({ ...empty, tee }, 9, 9)).toBeNull();
     expect(teeFor(undefined, 9, 9)).toBeNull();
   });
 });

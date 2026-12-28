@@ -46,7 +46,8 @@ export function withGreen(notes: CourseNotes, hole: number, spot: GpsFix | null)
 /** A rating only counts when the whole course it describes was played. */
 export function teeFor(notes: CourseNotes | undefined, courseHoles: number, played: number): TeeRating | null {
   const tee = notes?.tee;
-  return tee && played === courseHoles && !!tee.nineHoles === (courseHoles === 9) ? tee : null;
+  // A nine-hole rating stays right for nine holes after he has also gone round twice and the course grew to 18.
+  return tee && (tee.nineHoles ? played === 9 : played === courseHoles && courseHoles !== 9) ? tee : null;
 }
 
 /** Reads what he typed. Both left empty means no rating. */

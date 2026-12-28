@@ -32,7 +32,10 @@ export function holdScreen(page: Pick<Document, 'visibilityState' | 'addEventLis
     if (idle >= OVER_LOCK_MS) return set(false, false);
     set(true, true);
     dim = setTimeout(() => set(true, false), STAY_ON_MS);
-    lock = setTimeout(() => set(false, false), OVER_LOCK_MS - idle);
+    lock = setTimeout(() => {
+      clearTimeout(dim);
+      set(false, false);
+    }, OVER_LOCK_MS - idle);
   };
   const touch = () => {
     touched = Date.now();

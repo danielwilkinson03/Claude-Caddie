@@ -284,6 +284,7 @@ try {
   await button('Mark the middle here').click();
   await stand(320, 380);
   await reads('Center, your mark 200');
+  assert.match((await conditions.innerText()).replace(/\s+/g, ' '), /^200 plays like \d+ /, 'hills count for a green he marked');
   await fits('14-marked-green');
   await page.getByLabel('Next hole').click();
   await page.getByText('Par 5').waitFor();

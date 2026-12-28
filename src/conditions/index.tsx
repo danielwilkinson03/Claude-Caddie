@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { centroid, projectionAt, YARDS_PER_METRE } from '../course/geo';
 import type { SavedCourse } from '../course/download';
+import { getNotes, markOf } from '../course/notes';
 import { mainRing } from '../course/osm';
 import type { Course } from '../course/osm';
 import { getCourse, propertyId, useCourse } from '../course/saved';
@@ -36,7 +37,8 @@ function direction(course: Course | null, number: number, me: LatLon | null): { 
   const tee = hole.line[0]!;
   const flat = projectionAt(tee);
   const ring = hole.green && mainRing(hole.green, flat.toXY);
-  const middle = ring && centroid(ring);
+  const mark = ring ? null : markOf(getNotes(course!.id), number);
+  const middle = ring ? centroid(ring) : mark && flat.toXY(mark);
   const end = middle ?? flat.toXY(hole.line.at(-1)!);
   const mine = me && flat.toXY(me);
   const left = mine ? Math.hypot(end.x - mine.x, end.y - mine.y) : 0;
