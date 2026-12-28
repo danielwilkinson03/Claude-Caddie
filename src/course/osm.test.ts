@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
 import { FAKE_ID, fakeCourse, fakeSpot } from './fakeCourse';
 import { warningsFor } from './notes';
 import { parseCourses, readHoleRef } from './osm';
