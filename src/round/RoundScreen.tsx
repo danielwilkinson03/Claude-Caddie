@@ -5,14 +5,16 @@ import { ConditionsLine, usePlaysLike } from '../conditions';
 import { HoleMap } from '../course';
 import { currentGps, isAccurate, retryGps, useGps, WAIT_MS, waitForFix, type GpsState } from '../gps/gps';
 import { newId, store, useDoc, useList } from '../storage/store';
-import type { HoleScore, Round } from '../types';
+import type { Round } from '../types';
 import { useBack } from '../ui/back';
 import { Sheet } from '../ui/Sheet';
 import {
-  addShot, changeShot, measure, neighbour, placeShot, removeShot, scoreOf, setPar, setScore, shotsOn, toPar, totals,
+  addShot, changeShot, measure, neighbour, placeShot, removeShot, scoreOf, shotsOn, toPar, totals,
 } from './round';
 import { Scorecard } from './Scorecard';
-import { ClubGrid, describeLength, ShotList } from './ShotList';
+import { ScoreFields } from './ScoreFields';
+import { ClubGrid, describeLength, ShotsPanel } from './ShotList';
+import { useScreenOn } from './screenOn';
 
 type Panel = null | 'score' | 'card' | 'shots' | { club: string };
 
@@ -34,6 +36,7 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
   const [panel, setPanel] = useState<Panel>(null);
   const [target, setTarget] = useState<{ hole: number; yards: number | null }>({ hole: 0, yards: null });
   useBack(onExit);
+  useScreenOn();
 
   const number = round.currentHole;
   const hole = round.holes.find((h) => h.number === number)!;
@@ -170,18 +173,15 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
       </footer>
 
       {panel === 'score' && (
-        <ScoreSheet
-          key={number}
-          title={`Hole ${number} score`}
-          par={hole.par}
-          score={score}
-          tracked={shots.length}
-          onScore={(change) => update((r) => setScore(r, number, change))}
-          onPar={(par) => update((r) => setPar(r, number, par))}
-          next={neighbour(round, 1)}
-          onNext={() => (neighbour(round, 1) === null ? setPanel('card') : goTo(neighbour(round, 1)))}
-          onClose={() => setPanel(null)}
-        />
+        <Sheet title={`Hole ${number} score`} onClose={() => setPanel(null)}>
+          <ScoreFields round={round} hole={hole} update={update} />
+          <button
+            className="btn primary"
+            onClick={() => (neighbour(round, 1) === null ? setPanel('card') : goTo(neighbour(round, 1)))}
+          >
+            {neighbour(round, 1) === null ? 'See scorecard' : `Go to hole ${neighbour(round, 1)}`}
+          </button>
+        </Sheet>
       )}
       {panel === 'card' && (
         <Sheet title="Scorecard" onClose={() => setPanel(null)}>
@@ -194,13 +194,7 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
       )}
       {panel === 'shots' && (
         <Sheet title={`Hole ${number} shots`} onClose={() => setPanel(null)}>
-          <ShotList
-            round={round}
-            hole={number}
-            clubs={clubs}
-            onClub={(shot) => bag.length && setPanel({ club: shot.id })}
-            onRemove={(shot) => update((r) => removeShot(r, shot.id))}
-          />
+          <ShotsPanel round={round} hole={number} clubs={clubs} update={update} />
         </Sheet>
       )}
       {panel !== null && typeof panel === 'object' && (
@@ -251,87 +245,6 @@ function GpsNotice({ gps }: { gps: GpsState }) {
         : gps.status === 'unavailable'
           ? "The phone can't get a GPS position. Still trying."
           : 'Finding GPS…'}
-    </div>
-  );
-}
-
-function ScoreSheet({
-  title, par, score, tracked, next, onScore, onPar, onNext, onClose,
-}: {
-  title: string;
-  par: number;
-  score: HoleScore;
-  tracked: number;
-  next: number | null;
-  onScore: (change: Partial<HoleScore>) => void;
-  onPar: (par: number) => void;
-  onNext: () => void;
-  onClose: () => void;
-}) {
-  const high = (score.strokes ?? 0) > 9;
-  return (
-    <Sheet title={title} onClose={onClose}>
-      <div className="score-grid" role="group" aria-label="Strokes">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-          <button
-            key={n}
-            className={`btn ${score.strokes === n ? 'on' : ''} ${n === par ? 'par' : ''}`}
-            aria-label={`${n} strokes`}
-            onClick={() => onScore({ strokes: score.strokes === n ? null : n })}
-          >
-            {n}
-            <small>{n === par ? 'par' : toPar(n - par)}</small>
-          </button>
-        ))}
-        <button
-          className={`btn ${high ? 'on' : ''}`}
-          aria-label="10 or more strokes"
-          onClick={() => onScore({ strokes: high ? score.strokes! + 1 : 10 })}
-        >
-          {high ? score.strokes : '10+'}
-          <small>{high ? 'tap to add' : ''}</small>
-        </button>
-      </div>
-      <div className="row" role="group" aria-label="Putts">
-        <span className="label">Putts</span>
-        {[0, 1, 2, 3, 4].map((n) => (
-          <button
-            key={n}
-            className={`btn ${score.putts === n ? 'on' : ''}`}
-            aria-label={`${n} putts`}
-            onClick={() => onScore({ putts: score.putts === n ? null : n })}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-      <div className="row">
-        <Stepper label="Penalties" value={score.penalties} min={0} max={9} onChange={(penalties) => onScore({ penalties })} />
-        <Stepper label="Par" value={par} min={3} max={6} onChange={onPar} />
-      </div>
-      <p className="muted">
-        Strokes include putts and penalties.{tracked > 0 && ` You marked ${tracked} ${tracked === 1 ? 'shot' : 'shots'}.`}
-      </p>
-      <button className="btn primary" onClick={onNext}>
-        {next === null ? 'See scorecard' : `Go to hole ${next}`}
-      </button>
-    </Sheet>
-  );
-}
-
-function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
-  return (
-    <div className="stepper">
-      <button className="btn" aria-label={`Lower ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>
-        −
-      </button>
-      <span>
-        <b>{value}</b>
-        <small>{label}</small>
-      </span>
-      <button className="btn" aria-label={`Raise ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>
-        +
-      </button>
     </div>
   );
 }

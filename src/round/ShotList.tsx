@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { isPutter, type ClubDistance } from '../clubs/clubs';
+import { bagOf, isPutter, type ClubDistance } from '../clubs/clubs';
+import { newId } from '../storage/store';
 import type { Club, Round, Shot } from '../types';
-import { shotLength, shotsOn } from './round';
+import { changeShot, insertShot, removeShot, shotLength, shotsOn } from './round';
 
 const WHY = { open: 'No end marked', 'no-gps': 'No GPS, so no distance', 'weak-gps': 'GPS too weak to measure' };
 
@@ -10,42 +11,94 @@ export function describeLength(shot: Shot): string {
   return length.yards === null ? WHY[length.why] : `${length.yards} yd`;
 }
 
-export function ShotList({
-  round,
-  hole,
-  clubs,
-  onClub,
-  onRemove,
+/** The shots on a hole, each of which can be changed, removed, or have a forgotten shot added before it. */
+export function ShotsPanel({
+  round, hole, clubs, update,
 }: {
   round: Round;
   hole: number;
   clubs: Club[];
-  onClub: (shot: Shot) => void;
-  onRemove: (shot: Shot) => void;
+  update: (change: (latest: Round) => Round) => void;
 }) {
-  const [removing, setRemoving] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const shots = shotsOn(round, hole);
-  if (!shots.length) return <p className="muted">No shots marked on this hole.</p>;
+  const index = shots.findIndex((s) => s.id === editing);
+  const shot = shots[index];
+  const open = (id: string | null) => {
+    setEditing(id);
+    setRemoving(false);
+  };
+  const add = (beforeId: string | null) => {
+    const id = newId();
+    update((r) => insertShot(r, id, hole, beforeId, Date.now()));
+    open(id);
+  };
+
+  if (!shot)
+    return (
+      <>
+        {!shots.length && <p className="muted">No shots marked on this hole.</p>}
+        <ol className="list">
+          {shots.map((s, i) => (
+            <li key={s.id}>
+              <button className="btn item" onClick={() => open(s.id)}>
+                <span className="grow">
+                  {i + 1}. {clubs.find((c) => c.id === s.club)?.name ?? 'Choose club'}
+                  <small>
+                    {describeLength(s)}
+                    {s.mishit && ' · mishit'}
+                  </small>
+                </span>
+                <span aria-hidden>›</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <button className="btn" onClick={() => add(null)}>
+          Add a shot I forgot
+        </button>
+      </>
+    );
+
   return (
-    <ol className="list">
-      {shots.map((shot, i) => (
-        <li key={shot.id} className="row">
-          <button className="btn item grow" onClick={() => onClub(shot)}>
-            <span className="grow">
-              {i + 1}. {clubs.find((c) => c.id === shot.club)?.name ?? 'Choose club'}
-              <small>{describeLength(shot)}</small>
-            </span>
-          </button>
-          <button
-            className="btn danger"
-            style={{ flex: 'none' }}
-            onClick={() => (removing === shot.id ? onRemove(shot) : setRemoving(shot.id))}
-          >
-            {removing === shot.id ? 'Sure?' : 'Delete'}
-          </button>
-        </li>
-      ))}
-    </ol>
+    <>
+      <p>
+        <b>Shot {index + 1}</b> · {describeLength(shot)}
+      </p>
+      <ClubGrid
+        clubs={bagOf(clubs)}
+        chosen={shot.club}
+        suggested={null}
+        onPick={(club) => update((r) => changeShot(r, shot.id, { club: club.id }))}
+      />
+      <button
+        className={`btn ${shot.mishit ? 'on' : ''}`}
+        aria-pressed={!!shot.mishit}
+        onClick={() => update((r) => changeShot(r, shot.id, { mishit: !shot.mishit }))}
+      >
+        {shot.mishit ? 'Mishit ✓' : 'Mishit'}
+        <small>Leaves it out of your club distances</small>
+      </button>
+      <button className="btn" onClick={() => add(shot.id)}>
+        Add a forgotten shot before this one
+      </button>
+      <div className="row">
+        <button
+          className="btn danger"
+          onClick={() => {
+            if (!removing) return setRemoving(true);
+            update((r) => removeShot(r, shot.id));
+            open(null);
+          }}
+        >
+          {removing ? 'Tap again to delete' : 'Delete shot'}
+        </button>
+        <button className="btn primary" onClick={() => open(null)}>
+          Done
+        </button>
+      </div>
+    </>
   );
 }
 

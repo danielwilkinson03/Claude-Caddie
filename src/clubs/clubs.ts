@@ -16,6 +16,18 @@ export const isPutter = (club: Club) => /putter/i.test(club.name);
 
 export const bagOf = (clubs: Club[]) => clubs.filter((c) => !c.retired).sort((a, b) => a.order - b.order);
 
+/** The bag with one club moved a place up (-1) or down (1), renumbered. Returns only the clubs that changed. */
+export function moveClub(clubs: Club[], id: string, by: -1 | 1): Club[] {
+  const bag = bagOf(clubs);
+  const from = bag.findIndex((c) => c.id === id);
+  const other = bag[from + by];
+  if (from < 0 || !other) return [];
+  const moved = [...bag];
+  moved[from + by] = bag[from]!;
+  moved[from] = other;
+  return moved.map((c, order) => ({ ...c, order })).filter((c) => bag.find((b) => b.id === c.id)!.order !== c.order);
+}
+
 export interface ClubDistance {
   club: Club;
   yards: number;
