@@ -16,8 +16,10 @@ type Work = { doing: string } | { failed: string } | null;
 /** Starts a round. The course's holes are the ones to play, in playing order. */
 export type Pick = (course: CourseSummary, tee: TeeRating | null) => void;
 
-export function CoursePicker({ onPick }: { onPick: Pick }) {
-  const playable = usePlayable();
+/** With `preview`, picking a course is for looking at its map, so courses without one are left out. */
+export function CoursePicker({ onPick, preview = false }: { onPick: Pick; preview?: boolean }) {
+  const all = usePlayable();
+  const playable = preview ? all.filter((p) => p.mapped) : all;
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const chosen = playable.find((p) => p.course.id === optionsFor);
   const saved = useSavedCourses();
@@ -65,7 +67,7 @@ export function CoursePicker({ onPick }: { onPick: Pick }) {
     <section className="cp">
       {playable.length > 0 && <h2>Your courses</h2>}
       {playable.map((p) => (
-        <CourseRow key={p.course.id} item={p} onPick={onPick} onOptions={() => setOptionsFor(p.course.id)} />
+        <CourseRow key={p.course.id} item={p} preview={preview} onPick={onPick} onOptions={() => setOptionsFor(p.course.id)} />
       ))}
       {chosen && <CourseOptions key={chosen.course.id} item={chosen} onPick={onPick} onClose={() => setOptionsFor(null)} />}
 
@@ -128,7 +130,7 @@ export function CoursePicker({ onPick }: { onPick: Pick }) {
   );
 }
 
-function CourseRow({ item, onPick, onOptions }: { item: Playable; onPick: Pick; onOptions: () => void }) {
+function CourseRow({ item, preview, onPick, onOptions }: { item: Playable; preview: boolean; onPick: Pick; onOptions: () => void }) {
   const { course, mapped, notes, warnings } = item;
   const count = course.holes.length;
   return (
@@ -142,11 +144,13 @@ function CourseRow({ item, onPick, onOptions }: { item: Playable; onPick: Pick; 
               {!mapped && ' · no map'}
             </small>
           </span>
-          <span>Play</span>
+          <span>{preview ? 'View' : 'Play'}</span>
         </button>
-        <button className="btn cp-options" aria-label={`Options for ${course.name}`} onClick={onOptions}>
-          Options
-        </button>
+        {!preview && (
+          <button className="btn cp-options" aria-label={`Options for ${course.name}`} onClick={onOptions}>
+            Options
+          </button>
+        )}
       </div>
       {warnings.map((w) => (
         <p key={w} className="cp-warning">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ClaudeScreen } from './claude';
 import { ClubsScreen } from './clubs/ClubsScreen';
+import { PreviewScreen } from './course';
 import { HistoryScreen } from './round/HistoryScreen';
 import { RoundScreen } from './round/RoundScreen';
 import { StartScreen } from './round/StartScreen';
@@ -10,7 +11,7 @@ import { SettingsScreen } from './SettingsScreen';
 import { store, useList, useSaveError } from './storage/store';
 
 type View =
-  | { name: 'home' | 'start' | 'clubs' | 'history' | 'stats' | 'settings' }
+  | { name: 'home' | 'start' | 'clubs' | 'history' | 'stats' | 'settings' | 'preview' }
   | { name: 'round'; id: string }
   | { name: 'claude'; roundId: string | null; hole: number | null; back: View };
 
@@ -52,6 +53,9 @@ export function App() {
           >
             Ask Claude
           </button>
+          <button className="btn" onClick={() => setView({ name: 'preview' })}>
+            Preview a course
+          </button>
           <div className="spacer" />
           <nav className="row">
             <button className="btn" onClick={() => setView({ name: 'history' })}>
@@ -82,6 +86,7 @@ export function App() {
       {view.name === 'claude' && (
         <ClaudeScreen roundId={view.roundId} hole={view.hole} onClose={() => setView(view.back)} />
       )}
+      {view.name === 'preview' && <PreviewScreen onBack={home} />}
       {view.name === 'clubs' && <ClubsScreen onBack={home} />}
       {view.name === 'history' && (
         <HistoryScreen

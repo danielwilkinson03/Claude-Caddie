@@ -1,21 +1,24 @@
 // Turns the map so the hole plays up the screen, and zooms to what is left to play.
 
 import { centroid, dist, lineLength, nearestOnLine, projectionAt } from './geo';
-import type { LatLon, XY } from './geo';
+import type { LatLon, Projection, XY } from './geo';
 import { mainRing } from './osm';
-import type { Feature } from './osm';
+import type { Course, Feature } from './osm';
 
 const MARGIN_PX = 26;
 /** Never zoom in closer than this many metres top to bottom. */
 const MIN_SPAN_M = 60;
 
-export interface HoleView {
+export interface CourseView {
   toScreen(p: LatLon): XY;
   toMap(p: XY): LatLon;
   /** Pixels per metre. */
   scale: number;
-  greenCenter: LatLon | null;
   shows(f: Feature): boolean;
+}
+
+export interface HoleView extends CourseView {
+  greenCenter: LatLon | null;
 }
 
 /** Part of a line from `along` metres to its end. */
@@ -56,11 +59,23 @@ export function fitHole(
   const from = dist(start, end) > 40 ? start : xy[0]!;
   const span = dist(from, end) || 1;
   const up = { x: (end.x - from.x) / span, y: (end.y - from.y) / span };
-  const turn = (p: XY): XY => ({ x: p.x * up.y - p.y * up.x, y: -(p.x * up.x + p.y * up.y) });
 
   const along = mine ? Math.min(nearestOnLine(mine, xy).along, Math.max(0, lineLength(xy) - 1)) : 0;
   const extra = also.map(flat.toXY).filter((p) => nearestOnLine(p, xy).away <= STRAY_M);
-  const show = [start, end, ...rest(xy, along), ...(ring ?? []), ...extra].map(turn);
+  return { ...frame(flat, up, [start, end, ...rest(xy, along), ...(ring ?? []), ...extra], w, h), greenCenter: middle && flat.toLatLon(middle) };
+}
+
+/** The whole course with north at the top, so it matches a road map. */
+export function fitCourse(course: Course, w: number, h: number): CourseView {
+  const points = course.holes.flatMap((hole) => [...(hole.line ?? []), ...(hole.green?.rings.flat() ?? [])]);
+  const flat = projectionAt(points[0] ?? { lat: 0, lon: 0 });
+  return frame(flat, { x: 0, y: 1 }, points.length ? points.map(flat.toXY) : [{ x: 0, y: 0 }], w, h);
+}
+
+/** Zooms so that all of `points` fit, with the direction `up` pointing up the screen. */
+function frame(flat: Projection, up: XY, points: XY[], w: number, h: number): CourseView {
+  const turn = (p: XY): XY => ({ x: p.x * up.y - p.y * up.x, y: -(p.x * up.x + p.y * up.y) });
+  const show = points.map(turn);
   const min = { x: Math.min(...show.map((p) => p.x)), y: Math.min(...show.map((p) => p.y)) };
   const max = { x: Math.max(...show.map((p) => p.x)), y: Math.max(...show.map((p) => p.y)) };
   const scale = Math.min(
@@ -74,7 +89,6 @@ export function fitHole(
   };
   return {
     scale,
-    greenCenter: middle && flat.toLatLon(middle),
     toScreen: (p) => place(flat.toXY(p)),
     toMap: (p) => {
       const t = { x: (p.x - w / 2) / scale + mid.x, y: (p.y - h / 2) / scale + mid.y };
