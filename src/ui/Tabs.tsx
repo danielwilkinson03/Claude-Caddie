@@ -22,7 +22,9 @@ export function Tabs({ current, onOpen }: { current: Tab; onOpen: (tab: Tab) => 
       {current !== 'home' && <BackToHome onBack={() => onOpen('home')} />}
       {TABS.map(([tab, name]) => (
         <button key={tab} aria-current={tab === current ? 'page' : undefined} onClick={() => onOpen(tab)}>
-          <Icon name={tab} />
+          <span>
+            <Icon name={tab} />
+          </span>
           {name}
         </button>
       ))}

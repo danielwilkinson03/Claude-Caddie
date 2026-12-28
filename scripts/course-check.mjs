@@ -117,6 +117,15 @@ try {
   await stand(0);
   await reads('Front 385', 'Center 400', 'Back 415', 'Water right 152 clear 205', '2 bunkers left');
   assert.ok(await page.locator('.hm-photo').count(), 'photos show without a connection');
+  const inPanel = await page.locator('div.hm-green').evaluate((panel) => {
+    const text = document.createRange();
+    return [...panel.querySelectorAll('b')].every((b) => (text.selectNodeContents(b), text.getBoundingClientRect().right <= panel.getBoundingClientRect().right - 8));
+  });
+  assert.ok(inPanel, 'the numbers fit their panel');
+  const pin = await page.locator('.hm-pin').boundingBox();
+  const numbers = await page.locator('.hm-panel').boundingBox();
+  const head = await page.locator('.round-head').boundingBox();
+  assert.ok(pin.x > numbers.x + numbers.width && pin.y > head.y + head.height, 'nothing covers the flag');
   await shot('3-tee');
   const map = await page.locator('.hm-picture svg').boundingBox();
   await page.touchscreen.tap(map.x + map.width / 2, map.y + map.height / 2);
@@ -207,6 +216,15 @@ try {
   await changeSaved(10);
   assert.match(await page.locator('.suggestion').innerText(), /^Example Long/);
   await shot('7e-suggestion');
+  // A smaller window, such as split screen: the center number and the buttons still show.
+  for (const [width, height] of [[360, 640], [412, 520]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    const [center, dock, mark] = [await page.locator('.hm-center b').boundingBox(), await page.locator('.dock').boundingBox(), await page.getByText('Mark shot').boundingBox()];
+    await shot(`7f-window-${width}x${height}`);
+    assert.ok(center.y + center.height <= dock.y && mark.y + mark.height <= height, `the ${width}x${height} window hides something`);
+  }
+  await page.setViewportSize({ width: 412, height: 870 });
   await changeSaved(34);
   assert.match(await conditions.innerText(), /^34 mph, too strong for a club suggestion/);
   assert.equal(await page.locator('.suggestion').count(), 0);

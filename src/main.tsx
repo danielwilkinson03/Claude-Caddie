@@ -4,8 +4,7 @@ import { App } from './App';
 import { startSync } from './claude';
 import { store } from './storage/store';
 import { ErrorScreen } from './ui/ErrorScreen';
-import '@fontsource/barlow-condensed/latin-600.css';
-import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource-variable/google-sans-flex/wght.css';
 import './styles.css';
 
 const root = createRoot(document.getElementById('root')!);

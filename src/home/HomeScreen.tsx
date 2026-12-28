@@ -1,15 +1,16 @@
 import { useMemo } from 'react';
 import { useLink } from '../claude';
+import { bagOf } from '../clubs/clubs';
 import { usePlayable } from '../course';
 import { activeRound, toPar, totals } from '../round/round';
-import { RoundRow } from '../round/RoundRow';
+import { dateOf } from '../round/RoundRow';
+import { PaperCard } from '../round/Scorecard';
 import { formatIndex, handicap } from '../stats/handicap';
-import { comparableRounds, finishedRounds, overview, signed } from '../stats/stats';
+import { finishedRounds, overview } from '../stats/stats';
 import { useList } from '../storage/store';
 import type { Tab } from '../ui/Tabs';
 import { Icon } from '../ui/icons';
 import { TabScreen } from '../ui/Screen';
-import { Tile } from '../ui/Tile';
 import './home.css';
 
 interface Props {
@@ -26,8 +27,9 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
   const active = activeRound(rounds);
   const finished = useMemo(() => finishedRounds(rounds), [rounds]);
   const index = useMemo(() => handicap(rounds).index, [rounds]);
-  const lastFive = useMemo(() => overview(comparableRounds(rounds).slice(0, 5)).averageToParPer18Holes, [rounds]);
   const { best18 } = useMemo(() => overview(rounds), [rounds]);
+  const bag = bagOf(useList('clubs')).length;
+  const courses = usePlayable().length;
   const last = finished[0];
   const setUp = <SetUp onOpenTab={onOpenTab} onSettings={onSettings} />;
 
@@ -40,38 +42,30 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
         </button>
       }
     >
-      <section className="hero-card">
-        <Contours />
-        {active ? (
-          <>
-            <p>{active.courseName}</p>
-            <h2>
-              Hole {active.currentHole}
-              {totals(active).holesScored > 0 && ` · ${toPar(totals(active).toPar)}`}
-            </h2>
-            <button className="btn" onClick={() => onResume(active.id)}>
-              Resume round
-            </button>
-          </>
-        ) : (
-          <>
-            <h2>Ready to play?</h2>
-            <button className="btn" onClick={onStart}>
-              Start round
-            </button>
-          </>
-        )}
-      </section>
+      <button className="hero-card" onClick={active ? () => onResume(active.id) : onStart}>
+        <GreenPicture />
+        <span className="hero-words">
+          <b>{active ? 'Resume round' : 'Start round'}</b>
+          {active && (
+            <>
+              <span>
+                Hole {active.currentHole}
+                {totals(active).holesScored > 0 && ` · ${toPar(totals(active).toPar)}`}
+              </span>
+              <span>{active.courseName}</span>
+            </>
+          )}
+        </span>
+      </button>
 
       {!last && setUp}
 
-      {last && (
-        <button className="tiles small as-button" aria-label="See your stats" onClick={() => onOpenTab('stats')}>
-          <Tile label="Handicap est." value={index === null ? null : formatIndex(index)} />
-          <Tile label="Last 5 avg" value={lastFive === null ? null : signed(lastFive)} />
-          <Tile label="Best 18" value={best18} />
-        </button>
-      )}
+      <div className="home-tiles">
+        <HomeTile tab="stats" title="Stats" about="Handicap estimate" value={index === null ? '–' : formatIndex(index)} onOpen={onOpenTab} />
+        <HomeTile tab="rounds" title="Rounds" about={best18 === null ? 'Finished' : `Best 18: ${best18}`} value={finished.length} onOpen={onOpenTab} />
+        <HomeTile tab="clubs" title="Clubs" about="In the bag" value={bag} onOpen={onOpenTab} />
+        <HomeTile tab="courses" title="Courses" about="Saved on this phone" value={courses} onOpen={onOpenTab} />
+      </div>
 
       <button className="btn item" onClick={onAskClaude}>
         <Icon name="ask" />
@@ -85,7 +79,16 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
       {last && (
         <section className="group">
           <h2>Last round</h2>
-          <RoundRow round={last} onOpen={() => onOpenRound(last.id)} />
+          <button className="btn item last-round" onClick={() => onOpenRound(last.id)}>
+            <span className="last-head">
+              <span className="grow">
+                {last.courseName}
+                <small className="muted">{dateOf(last)}</small>
+              </span>
+              <span className="big">{totals(last).holesScored ? totals(last).strokes : '–'}</span>
+            </span>
+            <PaperCard round={last} />
+          </button>
         </section>
       )}
       {last && setUp}
@@ -124,16 +127,34 @@ function SetUp({ onOpenTab, onSettings }: { onOpenTab: (tab: Tab) => void; onSet
   );
 }
 
-/** Height lines around a green, as in a yardage book. Decoration only. */
-const Contours = () => (
-  <svg className="contours" viewBox="0 0 300 200" preserveAspectRatio="xMaxYMid slice" aria-hidden>
-    {[1, 1.35, 1.75, 2.2, 2.7, 3.3, 4].map((size) => (
-      <path
-        key={size}
-        transform={`translate(236 84) scale(${size}) rotate(${size * 9})`}
-        d="M-32-6C-30-24-8-26 8-24S38-16 36 2 18 26 0 24-34 14-32-6z"
-      />
-    ))}
-    <path className="flag" d="M236 88V44l20 8-20 8" />
+function HomeTile({ tab, title, about, value, onOpen }: {
+  tab: Exclude<Tab, 'home'>;
+  title: string;
+  about: string;
+  value: string | number;
+  onOpen: (tab: Tab) => void;
+}) {
+  return (
+    <button className={`home-tile ${tab}`} onClick={() => onOpen(tab)}>
+      <span>
+        <Icon name={tab} />
+        <b>{value}</b>
+      </span>
+      <span>
+        <b>{title}</b>
+        <small>{about}</small>
+      </span>
+    </button>
+  );
+}
+
+/** A made-up green, only for decoration. */
+const GreenPicture = () => (
+  <svg className="hero-picture" viewBox="60 14 200 215" preserveAspectRatio="xMidYMid slice" aria-hidden>
+    <path className="fairway" d="M70 470C78 300 100 262 112 235C130 195 140 150 150 122C154 98 204 98 208 122C206 170 200 215 184 262C166 316 172 390 190 470Z" />
+    <path className="water" d="M48 176C80 168 112 178 116 198C120 220 96 224 74 222C48 220 30 216 28 200C27 186 34 180 48 176Z" />
+    <ellipse className="green" cx="178" cy="70" rx="33" ry="36" />
+    <path className="sand" d="M214 122C230 112 250 120 250 136C250 150 232 152 222 146C210 142 204 130 214 122Z" />
+    <path className="flag" d="M178 70V40l15 6-15 6" />
   </svg>
 );

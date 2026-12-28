@@ -1,8 +1,25 @@
-.hero-card { position: relative; overflow: hidden; border-radius: 20px; padding: 20px; background: var(--deep); color: #fff; display: flex; flex-direction: column; gap: 4px; }
-.hero-card > :not(.contours) { position: relative; }
-.hero-card h2 { font-size: 44px; line-height: 1.05; }
-.hero-card p { font-weight: 600; overflow-wrap: anywhere; }
-.screen .hero-card .btn:not(.primary) { margin-top: 44px; min-height: 72px; font-size: 24px; background: var(--fairway); border-color: var(--fairway); color: var(--deep); }
-.contours { position: absolute; inset: 0; width: 100%; height: 100%; }
-.contours path { fill: none; stroke: #fff; stroke-opacity: 0.2; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.contours .flag { stroke-opacity: 0.9; stroke-width: 2; }
+.hero-card { position: relative; overflow: hidden; height: 176px; border: 0; border-radius: 34px; padding: 22px; background: var(--accent); color: #fff; font: inherit; text-align: left; display: flex; align-items: flex-end; touch-action: manipulation; }
+.hero-card:active, .home-tile:active { filter: brightness(0.9); }
+.hero-words { width: 58%; display: flex; flex-direction: column; gap: 2px; font-size: 17px; line-height: 1.2; }
+.hero-words b { font-size: 32px; line-height: 1.1; margin-bottom: 4px; }
+.hero-words span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-picture { position: absolute; inset: 0 0 0 auto; width: 40%; height: 100%; border-radius: 34px 0 0 34px; background: #a9cf97; }
+.hero-picture .fairway { fill: #cfe9b6; }
+.hero-picture .water { fill: #69b1ea; }
+.hero-picture .green { fill: #f2ffe2; stroke: #2b6b2f; stroke-width: 1.5; }
+.hero-picture .sand { fill: #fff0c2; }
+.hero-picture .flag { fill: #d3301a; stroke: #d3301a; stroke-width: 2.6; stroke-linejoin: round; }
+.home-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.home-tile { min-height: 132px; border: 0; border-radius: 30px; padding: 16px 18px; font: inherit; line-height: 1.2; color: inherit; text-align: left; display: flex; flex-direction: column; justify-content: space-between; touch-action: manipulation; }
+.home-tile > span:first-child { display: flex; align-items: center; justify-content: space-between; }
+.home-tile > span:first-child b { font-size: 30px; line-height: 1; }
+.home-tile .icon { width: 30px; height: 30px; }
+.home-tile b { font-size: 21px; }
+.home-tile small { display: block; font-size: 16px; }
+.home-tile.stats { background: var(--sky); }
+.home-tile.rounds { background: var(--peach); }
+.home-tile.clubs { background: var(--mint); }
+.home-tile.courses { background: var(--bg); }
+.screen .last-round { flex-direction: column; align-items: stretch; gap: 12px; }
+.last-head { display: flex; align-items: center; gap: 12px; }
+.last-head .big { font-size: 36px; }

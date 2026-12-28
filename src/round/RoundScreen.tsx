@@ -12,7 +12,7 @@ import { Sheet } from '../ui/Sheet';
 import {
   addShot, changeShot, measure, neighbour, placeShot, removeShot, scoreOf, shotsOn, toPar, totals,
 } from './round';
-import { Scorecard } from './Scorecard';
+import { HoleNine, Scorecard } from './Scorecard';
 import { ScoreFields } from './ScoreFields';
 import { ClubGrid, describeLength, ShotsPanel } from './ShotList';
 import { useScreenOn } from './screenOn';
@@ -96,92 +96,99 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
   const lastClub = last && clubs.find((c) => c.id === last.club)?.name;
 
   return (
-    <main className="round">
-      <header className="round-head">
-        <button className="btn step" aria-label="Previous hole" disabled={neighbour(round, -1) === null} onClick={() => goTo(neighbour(round, -1))}>
-          <Icon name="back" />
-        </button>
-        <div className="hole-name">
-          <b>Hole {number}</b>
-          <span>
-            Par {hole.par}
-            {hole.strokeIndex ? ` · Hcp ${hole.strokeIndex}` : ''}
-          </span>
+    <main className="round live">
+      <div className="field">
+        <header className="round-head">
+          <div className="hole-nav">
+            <button className="btn step" aria-label="Previous hole" disabled={neighbour(round, -1) === null} onClick={() => goTo(neighbour(round, -1))}>
+              <Icon name="back" />
+            </button>
+            <div className="hole-name">
+              <b>Hole {number}</b>
+              <span>
+                Par {hole.par}
+                {hole.strokeIndex ? ` · Hcp ${hole.strokeIndex}` : ''}
+              </span>
+            </div>
+            <button className="btn step" aria-label="Next hole" disabled={neighbour(round, 1) === null} onClick={() => goTo(neighbour(round, 1))}>
+              <Icon name="next" />
+            </button>
+          </div>
+          <button className="btn total" aria-label="Scorecard" onClick={() => setPanel('card')}>
+            {sum.holesScored ? toPar(sum.toPar) : '–'}
+            <small>card</small>
+          </button>
+        </header>
+
+        <GpsNotice gps={gps} />
+
+        <div className="map">
+          <HoleMap
+            key={number}
+            courseId={round.courseId}
+            hole={number}
+            position={gps.fix}
+            shots={shots}
+            onTargetYards={(yards) => setTarget((t) => (t.hole === number && t.yards === yards ? t : { hole: number, yards }))}
+          />
         </div>
-        <button className="btn step" aria-label="Next hole" disabled={neighbour(round, 1) === null} onClick={() => goTo(neighbour(round, 1))}>
-          <Icon name="next" />
-        </button>
-        <button className="btn total" aria-label="Scorecard" onClick={() => setPanel('card')}>
-          {sum.holesScored ? toPar(sum.toPar) : '–'}
-          <small>card</small>
-        </button>
-      </header>
-
-      <GpsNotice gps={gps} />
-
-      <div className="map">
-        <HoleMap
-          key={number}
-          courseId={round.courseId}
-          hole={number}
-          position={gps.fix}
-          shots={shots}
-          onTargetYards={(yards) => setTarget((t) => (t.hole === number && t.yards === yards ? t : { hole: number, yards }))}
-        />
       </div>
 
-      <ConditionsLine round={round} hole={number} playsLike={playsLike} />
-
-      {suggested && (
-        <p className="suggestion">
-          <b>{suggested.club.name}</b>
-          <span>
-            {suggested.yards} yd, {describeSource(suggested)}
-          </span>
-        </p>
-      )}
-
-      {last && (
-        <div className="row last-shot">
-          <button className="btn item grow" onClick={() => setPanel('shots')}>
-            <span className="grow">
-              Shot {shots.length}
-              {lastClub ? ` · ${lastClub}` : ''}
-              <small>
-                {open ? describeOpen() : describeLength(last)}
-              </small>
+      <section className="dock">
+        {suggested && (
+          <p className="suggestion">
+            <b>{suggested.club.name}</b>
+            <span>
+              {suggested.yards} yd, {describeSource(suggested)}
             </span>
-          </button>
-          {canMeasure && (
-            <button
-              className="btn"
-              style={{ flex: 'none' }}
-              disabled={gps.status !== 'ok'}
-              onClick={() => ballIsHere(last.id)}
-            >
-              Ball is here
-            </button>
-          )}
-        </div>
-      )}
+          </p>
+        )}
 
-      <footer className="row actions">
-        <button className="btn primary" onClick={markShot}>
-          <Icon name="mark" />
-          Mark shot
-        </button>
-        <button className="btn" onClick={() => setPanel('score')}>
-          <Icon name="score" />
-          {score.strokes === null ? 'Score' : `Score ${score.strokes}`}
-        </button>
-        <button className="btn" aria-label="Ask Claude" onClick={() => onAskClaude(number)}>
-          <Icon name="ask" />
-          Claude
-        </button>
-      </footer>
+        <ConditionsLine round={round} hole={number} playsLike={playsLike} />
+
+        {last && (
+          <div className="row last-shot">
+            <button className="btn item grow" onClick={() => setPanel('shots')}>
+              <span className="grow">
+                Shot {shots.length}
+                {lastClub ? ` · ${lastClub}` : ''}
+                <small>
+                  {open ? describeOpen() : describeLength(last)}
+                </small>
+              </span>
+            </button>
+            {canMeasure && (
+              <button
+                className="btn"
+                style={{ flex: 'none' }}
+                disabled={gps.status !== 'ok'}
+                onClick={() => ballIsHere(last.id)}
+              >
+                Ball is here
+              </button>
+            )}
+          </div>
+        )}
+
+        <footer className="row actions">
+          <button className="btn primary" onClick={markShot}>
+            <Icon name="mark" />
+            Mark shot
+          </button>
+          <button className="btn" onClick={() => setPanel('score')}>
+            <Icon name="score" />
+            {score.strokes === null ? 'Score' : `Score ${score.strokes}`}
+          </button>
+          <button className="btn" aria-label="Ask Claude" onClick={() => onAskClaude(number)}>
+            <Icon name="ask" />
+            Claude
+          </button>
+        </footer>
+      </section>
 
       {panel === 'score' && (
         <Sheet title={`Hole ${number} score`} onClose={() => setPanel(null)}>
+          <HoleNine round={round} />
           <ScoreFields round={round} hole={hole} update={update} />
           <button
             className="btn primary"

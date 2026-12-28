@@ -4,7 +4,7 @@
 .stats td { text-align: right; padding: 8px 0 8px 12px; border-top: 1px solid var(--line); }
 .stats th:first-child, .stats td:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
 
-.handicap .hero { font: 700 84px/0.9 var(--display); color: var(--accent); }
+.handicap .hero { font-size: 76px; font-weight: 700; line-height: 0.95; letter-spacing: -2px; color: var(--accent); }
 .handicap summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; color: var(--accent); }
 .handicap summary::after { content: '›'; margin-left: 8px; font-size: 24px; }
 .handicap details[open] summary::after { transform: rotate(90deg); }
