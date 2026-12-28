@@ -1,0 +1,8 @@
+{
+  "appId": "com.danielwilkinson03.claudecaddie",
+  "appName": "Claude Caddie",
+  "webDir": "dist",
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css", "style": "LIGHT" }
+  }
+}

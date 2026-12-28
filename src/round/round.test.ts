@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { bagOf, clubDistance, lengthsByClub, suggestClub } from '../clubs/clubs';
+import { distanceYards } from '../course/geo';
+import { describe as describeGps, FRESH_MS } from '../gps/gps';
+import type { Club, GpsFix, Round } from '../types';
+import {
+  activeRound, addShot, changeShot, neighbour, newRound, placeShot, removeShot, setPar, setScore, shotLength, toPar, totals,
+} from './round';
+
+const YARD_LAT = 0.9144 / 111_195.08; // Degrees of latitude in a yard, on the sphere the app uses.
+let clock = 1000;
+const at = (yards: number, accuracyM = 4): GpsFix => ({ lat: yards * YARD_LAT, lon: 0, accuracyM, at: clock++ });
+
+const start = (holes = 3): Round =>
+  newRound('r', { id: 'c', name: 'Example', holes: Array.from({ length: holes }, (_, i) => ({ number: i + 1, par: 4 })) }, 0);
+
+describe('distances', () => {
+  it('matches known ground distances', () => {
+    // WGS-84 geodesics: 1/100 degree of longitude at the equator is 1113.19 m; of latitude at 45° is 1111.32 m.
+    expect(distanceYards({ lat: 0, lon: 0 }, { lat: 0, lon: 0.01 }) * 0.9144).toBeCloseTo(1113.19, -1);
+    const north = distanceYards({ lat: 44.995, lon: 7 }, { lat: 45.005, lon: 7 }) * 0.9144;
+    expect(Math.abs(north / 1111.32 - 1)).toBeLessThan(0.005);
+    expect(distanceYards({ lat: 45, lon: 7 }, { lat: 45, lon: 7 })).toBe(0);
+  });
+});
+
+describe('scoring', () => {
+  it('compares only scored holes with par', () => {
+    let round = setScore(start(), 1, { strokes: 5, putts: 2 });
+    round = setScore(setPar(round, 2, 3), 2, { strokes: 2 });
+    expect(totals(round)).toEqual({ strokes: 7, toPar: 0, putts: 2, puttHoles: 1, holesScored: 2 });
+  });
+
+  it('never keeps more putts than strokes', () => {
+    expect(setScore(setScore(start(), 1, { putts: 4 }), 1, { strokes: 3 }).scores[1]!.putts).toBe(3);
+  });
+
+  it('shows par the way golfers do', () => {
+    expect([toPar(0), toPar(3), toPar(-2)]).toEqual(['E', '+3', '−2']);
+  });
+
+  it('resumes the newest unfinished round', () => {
+    const [a, b, done] = [{ ...start(), startedAt: 1 }, { ...start(), startedAt: 2 }, { ...start(), startedAt: 3, finishedAt: 4 }];
+    expect(activeRound([a, b, done])).toBe(b);
+    expect(activeRound([done])).toBeUndefined();
+  });
+
+  it('stops at the first and last hole, and follows playing order', () => {
+    const back = newRound('r', { id: 'c', name: 'x', holes: [10, 11, 1].map((number) => ({ number, par: 4 })) }, 0);
+    expect(back.currentHole).toBe(10);
+    expect([neighbour(back, -1), neighbour({ ...back, currentHole: 11 }, 1), neighbour({ ...back, currentHole: 1 }, 1)]).toEqual([null, 1, null]);
+  });
+});
+
+describe('shots', () => {
+  it('ends each shot where the next one starts', () => {
+    const round = addShot(addShot(start(), 'a', 1, at(0), 0), 'b', 1, at(240), 0);
+    expect(round.shots.map(shotLength)).toEqual([{ yards: 240 }, { yards: null, why: 'open' }]);
+  });
+
+  it('does not join shots on different holes', () => {
+    const round = addShot(addShot(start(), 'a', 1, at(0), 0), 'b', 2, at(300), 0);
+    expect(shotLength(round.shots[0]!)).toEqual({ yards: null, why: 'open' });
+  });
+
+  it('keeps an end the golfer marked', () => {
+    let round = changeShot(addShot(start(), 'a', 1, at(0), 0), 'a', { end: at(150) });
+    round = addShot(round, 'b', 1, at(170), 0);
+    expect(shotLength(round.shots[0]!)).toEqual({ yards: 150 });
+  });
+
+  it('keeps a marked end when the next shot, taken on the same GPS reading, is removed', () => {
+    const here = at(150);
+    let round = changeShot(addShot(start(), 'a', 1, at(0), 0), 'a', { end: here, endMarked: true });
+    round = removeShot(addShot(round, 'b', 1, here, 0), 'b');
+    expect(shotLength(round.shots[0]!)).toEqual({ yards: 150 });
+  });
+
+  it('gives no distance when either end was weak or missing', () => {
+    const weak = addShot(addShot(start(), 'a', 1, at(0), 0), 'b', 1, at(200, 30), 0);
+    expect(shotLength(weak.shots[0]!)).toEqual({ yards: null, why: 'weak-gps' });
+    const none = addShot(addShot(start(), 'a', 1, null, 0), 'b', 1, at(200), 0);
+    expect(shotLength(none.shots[0]!)).toEqual({ yards: null, why: 'no-gps' });
+  });
+
+  it('fills in a late position for the shot and the end of the one before, once', () => {
+    let round = addShot(addShot(start(), 'a', 1, at(0), 0), 'b', 1, null, 0);
+    round = placeShot(round, 'b', at(210));
+    expect(shotLength(round.shots[0]!)).toEqual({ yards: 210 });
+    expect(placeShot(round, 'b', at(999))).toBe(round);
+    expect(placeShot(round, 'deleted', at(1))).toBe(round);
+  });
+
+  it('joins the shots either side of one that is removed', () => {
+    let round = addShot(addShot(addShot(start(), 'a', 1, at(0), 0), 'b', 1, at(100), 0), 'c', 1, at(250), 0);
+    round = removeShot(round, 'b');
+    expect(round.shots.map((s) => s.id)).toEqual(['a', 'c']);
+    expect(shotLength(round.shots[0]!)).toEqual({ yards: 250 });
+    expect(shotLength(removeShot(round, 'c').shots[0]!)).toEqual({ yards: null, why: 'open' });
+  });
+});
+
+describe('club suggestions', () => {
+  const club = (id: string, carryYards: number | null, order: number, extra: Partial<Club> = {}): Club => ({ id, name: id, carryYards, order, ...extra });
+  const clubs = [club('7i', 140, 1), club('5i', 165, 0), club('PW', null, 2), club('Putter', 20, 3), club('old', 150, 4, { retired: true })];
+  const played = (id: string, lengths: number[]) => {
+    let round = start();
+    lengths.forEach((yards, i) => {
+      round = addShot(round, `${id}${i}`, 1, at(0), 0);
+      round = changeShot(round, `${id}${i}`, { club: id, end: at(yards) });
+    });
+    return round;
+  };
+
+  it('uses entered distances until there are five measured shots, then the middle one', () => {
+    expect(clubDistance(clubs[0]!, lengthsByClub([played('7i', [150, 152, 151, 90])]))).toMatchObject({ yards: 140, shots: null });
+    expect(clubDistance(clubs[0]!, lengthsByClub([played('7i', [150, 152, 151, 90, 153])]))).toMatchObject({ yards: 151, shots: 5 });
+  });
+
+  it('picks the nearest club in the bag, never a putter, a retired club or an unknown one', () => {
+    expect(suggestClub(150, clubs, new Map())!.club.id).toBe('7i');
+    expect(suggestClub(500, clubs, new Map())!.club.id).toBe('5i');
+    expect(suggestClub(15, clubs, new Map())!.club.id).toBe('7i');
+    expect(suggestClub(150, [clubs[2]!], new Map())).toBeNull();
+    expect(bagOf(clubs).map((c) => c.id)).toEqual(['5i', '7i', 'PW', 'Putter']);
+  });
+});
+
+describe('GPS state', () => {
+  const fix = { lat: 0, lon: 0, accuracyM: 5, at: 0 };
+  it('says so when a reading is weak, old, missing or refused', () => {
+    expect(describeGps(true, fix, null, 0).status).toBe('ok');
+    expect(describeGps(true, { ...fix, accuracyM: 25 }, null, 0).status).toBe('weak');
+    expect(describeGps(true, fix, null, FRESH_MS + 1)).toEqual({ status: 'searching', fix: null });
+    expect(describeGps(true, null, 'unavailable', 0).status).toBe('unavailable');
+    expect(describeGps(true, fix, 'denied', 0)).toEqual({ status: 'denied', fix: null });
+    expect(describeGps(true, { ...fix, accuracyM: 2000 }, null, 0, true).status).toBe('approximate');
+    expect(describeGps(false, fix, null, 0)).toEqual({ status: 'off', fix: null });
+  });
+});
