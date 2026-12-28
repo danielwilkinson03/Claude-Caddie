@@ -90,6 +90,8 @@ export function buildDocs(rounds: Round[], clubs: Club[], measured: Measured | n
     const current =
       measured?.roundId === playing.id &&
       measured.hole === playing.currentHole &&
+      // He marks a shot and walks off, so the distance no longer describes where he is.
+      !playing.shots.some((s) => s.at > measured.at) &&
       Date.now() - measured.at < DISTANCES_LAST_MS;
     docs.now = {
       ...currentHole(playing, playing.currentHole, clubs, rounds),
@@ -224,6 +226,9 @@ export function syncNow(fromHere: Measured | null = measured): Promise<boolean> 
     try {
       await sendChanges(link, buildDocs(store.list('rounds'), store.list('clubs'), measured));
       set({ sending: false, problem: null });
+      // Takes the distances back once they are too old, instead of leaving them with Claude.
+      const left = measured && measured.at + DISTANCES_LAST_MS - Date.now();
+      if (left !== null && left > 0) syncSoon(left + 1000);
       return true;
     } catch (error) {
       set({ sending: false, problem: error instanceof Error ? error.message : String(error) });
