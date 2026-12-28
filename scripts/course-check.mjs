@@ -320,6 +320,8 @@ try {
   await fits('17-no-map-marked');
   await button('Change green mark').click();
   await page.getByText('The mark is 150 yd from you').waitFor();
+  await button('Move the mark').click();
+  await page.getByText('That moves the mark 150 yd').waitFor();
   await fits('18-change-mark');
   await button('Remove the mark').click();
   await button('Tap again to remove it').click();

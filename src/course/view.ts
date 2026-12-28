@@ -39,10 +39,10 @@ function rest(line: XY[], along: number): XY[] {
 /** Something further than this from the hole is a stray reading, and would shrink the hole to a dot. */
 const STRAY_M = 150;
 
-/** `also` holds places that must be in the picture too, such as where shots finished. */
+/** `also` holds places that must be in the picture too, such as where shots finished. `mark` is the green's middle when he marked it himself. */
 export function fitHole(
-  line: LatLon[], green: Feature | null, me: LatLon | null, w: number, h: number,
-  mark: LatLon | null = null, also: LatLon[] = [],
+  line: LatLon[], green: Feature | null, me: LatLon | null, w: number, h: number, also: LatLon[] = [],
+  mark: LatLon | null = null,
 ): HoleView {
   const flat = projectionAt(line[0]!);
   const xy = line.map(flat.toXY);

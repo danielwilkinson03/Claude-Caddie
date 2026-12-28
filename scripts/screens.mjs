@@ -216,6 +216,13 @@ await tap('Next ›');
 await see('Hole 2');
 await tap('Back');
 await see('5 strokes, 2 putts, 1 of 18 holes scored');
+// The handicap needs the rating, and it can be added to a finished round.
+await tap('Course and slope rating');
+await page.getByLabel('Rating', { exact: true }).fill('71.4');
+await page.getByLabel('Slope').fill('128');
+await shot('12b-round-rating');
+await tap('Save rating');
+await see('71.4 / 128');
 await page.reload();
 await see('Start round');
 await tap('Rounds');

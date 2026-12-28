@@ -1,9 +1,9 @@
 // Courses kept on the phone. Reading them never needs a connection.
 
 import { store, useDoc, useList } from '../storage/store';
-import type { CourseNotes, CourseSummary } from '../types';
+import type { CourseNotes, CourseSummary, GpsFix } from '../types';
 import type { SavedCourse } from './download';
-import { isOwn, warningsFor, withNotes } from './notes';
+import { changeNotes, isOwn, warningsFor, withGreen, withNotes, withPar } from './notes';
 import { parseCourses } from './osm';
 import type { Course } from './osm';
 import { unpack } from './pack';
@@ -43,6 +43,43 @@ export function summarise(course: Course): CourseSummary {
     name: course.name,
     holes: course.holes.map(({ number, par, strokeIndex }) => ({ number, par, ...(strokeIndex && { strokeIndex }) })),
   };
+}
+
+/**
+ * Everywhere the same hole on the ground appears. One property can be listed as several courses, such as
+ * "Red + White" and "White + Red", and what he learns about a hole should follow it.
+ */
+function sameHole(courseId: string, name: string, hole: number): { id: string; name: string; hole: number }[] {
+  const here = [{ id: courseId, name, hole }];
+  const saved = store.get<string, SavedCourse>(COLLECTION, propertyId(courseId));
+  const courses = saved ? coursesIn(saved) : [];
+  const wayId = courses.find((c) => c.id === courseId)?.holes.find((h) => h.number === hole)?.wayId;
+  if (wayId === undefined) return here;
+  // A hole that isn't on the map can only be matched by number, which is safe between the nine and "all 18 holes".
+  const numbered = [saved!.id, `${saved!.id}#18`];
+  const others = courses
+    .filter((c) => c.id !== courseId)
+    .flatMap((c) =>
+      c.holes
+        .filter((h) =>
+          wayId === null
+            ? h.wayId === null && h.number === hole && numbered.includes(courseId) && numbered.includes(c.id)
+            : h.wayId === wayId,
+        )
+        .map((h) => ({ id: c.id, name: c.name, hole: h.number })),
+    );
+  return [...here, ...others];
+}
+
+/** Keeps a par he corrected for the next time he plays there. */
+export function rememberPar(courseId: string | null, courseName: string, hole: number, par: number): void {
+  if (!courseId) return;
+  for (const at of sameHole(courseId, courseName, hole)) changeNotes(at.id, at.name, (n) => withPar(n, at.hole, par));
+}
+
+/** Saves the middle of a green, or forgets it when `spot` is null. */
+export function markGreen(courseId: string, courseName: string, hole: number, spot: GpsFix | null): void {
+  for (const at of sameHole(courseId, courseName, hole)) changeNotes(at.id, at.name, (n) => withGreen(n, at.hole, spot));
 }
 
 /** A course he can start a round on, with his own corrections applied. */

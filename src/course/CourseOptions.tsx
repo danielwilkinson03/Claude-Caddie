@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { store } from '../storage/store';
 import { Sheet } from '../ui/Sheet';
 import type { Pick } from './CoursePicker';
-import { changeNotes, isOwn, playingOrder, readTee, teeFor, withPar } from './notes';
+import { changeNotes, isOwn, playingOrder, readTee, teeFor } from './notes';
 import type { Part } from './notes';
+import { rememberPar } from './saved';
 import type { Playable } from './saved';
 
 const PARTS: [Part, string][] = [
@@ -26,7 +27,7 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
   const first = holes[0]!.number;
   const total = course.holes.reduce((s, h) => s + h.par, 0);
   const tee = notes?.tee;
-  const change = (make: Parameters<typeof changeNotes>[2]) => changeNotes(course.id, course.name, make);
+  const teeText = tee && `${tee.rating.toFixed(1)} / ${tee.slope}`;
 
   return (
     <Sheet title={course.name} onClose={onClose}>
@@ -75,7 +76,11 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
       <button className="btn item" aria-expanded={open === 'tee'} onClick={() => toggle('tee')}>
         <span className="grow">
           Course and slope rating
-          <small>{tee ? `${tee.rating.toFixed(1)} / ${tee.slope}` : 'Not entered. A handicap needs them.'}</small>
+          <small>{!teeText
+              ? 'Not entered. A handicap needs them.'
+              : teeFor(notes, count, count)
+                ? teeText
+                : `${teeText} is for ${tee.nineHoles ? 9 : 18} holes, so it isn't used. Enter the one for ${count}.`}</small>
         </span>
       </button>
       {open === 'tee' && (
@@ -84,7 +89,7 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
           rating={tee ? String(tee.rating) : ''}
           slope={tee ? String(tee.slope) : ''}
           onSave={(next) => {
-            change((n) => ({ ...n, tee: next }));
+            changeNotes(course.id, course.name, (n) => ({ ...n, tee: next }));
             setOpen(null);
           }}
         />
@@ -108,7 +113,7 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
                 key={h.number}
                 className="card-hole"
                 aria-label={`Hole ${h.number}, par ${h.par}`}
-                onClick={() => change((n) => withPar(n, h.number, h.par >= 5 ? 3 : h.par + 1))}
+                onClick={() => rememberPar(course.id, course.name, h.number, h.par >= 5 ? 3 : h.par + 1)}
               >
                 <small>
                   <span>{h.number}</span>
@@ -118,7 +123,7 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
             ))}
           </div>
           {parsGuessed && (
-            <button className="btn" onClick={() => change((n) => course.holes.reduce((all, h) => withPar(all, h.number, h.par), n))}>
+            <button className="btn" onClick={() => course.holes.forEach((h) => rememberPar(course.id, course.name, h.number, h.par))}>
               These pars are right
             </button>
           )}
@@ -141,6 +146,7 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
   );
 }
 
+/** Asks for a course and slope rating. `holes` is how many the course has, 9 or 18. */
 export function TeeForm({ holes, onSave, ...saved }: {
   holes: number;
   rating: string;
