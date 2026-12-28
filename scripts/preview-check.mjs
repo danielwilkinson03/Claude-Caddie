@@ -6,6 +6,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createServer, preview } from 'vite';
+import { fakePhoto } from './fakePhotos.mjs';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -20,12 +21,16 @@ mkdirSync(out, { recursive: true });
 const ORIGIN = 'http://localhost:4197/';
 const tools = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 const { fakeCourse, fakeSpot } = await tools.ssrLoadModule('/src/course/fakeCourse.ts');
+const { parseCourses } = await tools.ssrLoadModule('/src/course/osm.ts');
+const { pointInRing } = await tools.ssrLoadModule('/src/course/geo.ts');
+const drawn = parseCourses('way/1', 'Example', fakeCourse.elements)[0];
 const server = await preview({ preview: { port: 4197, strictPort: true }, logLevel: 'error' });
 const browser = await playwright.chromium.launch();
 try {
   // No location permission: the preview must never need it.
   const context = await browser.newContext({ viewport: { width: 410, height: 914 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   let online = true;
+  let photosUp = false;
   const blocked = [];
   await context.route((url) => url.hostname !== 'localhost', (route) => {
     if (!online) {
@@ -34,6 +39,8 @@ try {
     }
     const url = new URL(route.request().url());
     const headers = { 'access-control-allow-origin': '*' };
+    if (url.hostname === 'imagery.nationalmap.gov')
+      return photosUp ? route.fulfill({ body: fakePhoto(url, drawn, pointInRing), contentType: 'image/jpeg', headers }) : route.abort();
     const name = 'Example Links of the Very Long Name Golf and Country Club';
     if (url.hostname === 'nominatim.openstreetmap.org')
       return route.fulfill({ json: [{ osm_type: 'way', osm_id: 1, type: 'golf_course', name, display_name: name, boundingbox: ['29.99', '30.01', '-40.01', '-39.99'] }], headers });
@@ -99,7 +106,20 @@ try {
   await button('Search', true).click();
   await page.getByText('Download', { exact: true }).click();
   await button(/holes · par/).waitFor();
+  await page.getByText(/Saving satellite photos, 0 of/).waitFor();
   await shot('2-courses');
+
+  // Until the photos arrive, the drawn map shows.
+  await button(/holes · par/).click();
+  await button('Look at the holes').click();
+  await page.locator('.hm-fairway').waitFor();
+  assert.equal(await page.locator('.hm-photo').count(), 0);
+  await shot('2b-drawn-until-photos-arrive');
+  photosUp = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.locator('.hm-photo').first().waitFor({ timeout: 60_000 });
+  await button('Back').click();
+  await page.getByText('Satellite photos saved').waitFor({ timeout: 60_000 });
 
   // Airplane mode from here, including closing and reopening the app.
   online = false;
@@ -107,6 +127,8 @@ try {
   await look();
   await page.getByLabel(/Map of the course/).waitFor();
   assert.equal(await page.locator('.pv-number').count(), 3, 'every hole on the map has its number');
+  assert.ok(await page.locator('.hm-photo').count(), 'photos show without a connection');
+  assert.equal(await page.locator('.hm-fairway').count(), 0, 'and replace the drawing');
   await shot('3-whole-course');
 
   await button('Hole 1, par 4').click();

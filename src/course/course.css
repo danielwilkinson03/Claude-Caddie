@@ -51,3 +51,11 @@
 .cp-warning { font-size: 16px; padding: 6px 4px 0; }
 .cp-credit { font-size: 14px; }
 .card-hole.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cp-photos { font-size: 15px; padding: 4px 4px 0; }
+
+/* On a photo: light lines with a dark edge show on grass, trees and sand alike. */
+.hm-picture.photo { background: #59664f; }
+.photo .hm-line, .photo .pv-hole { stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1px #000); }
+.hm-outline .hm-green path { fill: none; stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 1px #000); }
+.photo .hm-shot path { filter: drop-shadow(0 0 1.5px #000); }
+.photo .hm-me .blur { fill: rgb(120 170 255 / 0.35); }

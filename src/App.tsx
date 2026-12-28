@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ClaudeScreen } from './claude';
 import { ClubsScreen } from './clubs/ClubsScreen';
 import { CourseHeights, CoursePreview, CoursesScreen } from './course';
+import { usePhotoDownloads } from './course/photos';
+import { propertyId, useSavedCourses } from './course/saved';
 import { HomeScreen } from './home/HomeScreen';
 import { HistoryScreen } from './round/HistoryScreen';
 import { RoundDetail } from './round/RoundDetail';
@@ -28,6 +30,9 @@ export function App() {
   // Reopening the app mid-round goes straight back to the hole.
   const [view, setView] = useState<View>(active ? { name: 'round', id: active.id } : { name: 'home' });
   const saveError = useSaveError();
+  const courses = useSavedCourses();
+  const playing = view.name === 'round' ? active : null;
+  usePhotoDownloads(playing ? courses.filter((c) => playing.courseId && propertyId(playing.courseId) === c.id) : courses);
   const home = () => setView({ name: 'home' });
   const play = (id: string) => setView({ name: 'round', id });
   const openRound = (id: string) => setView({ name: 'finished', id, back: view });
