@@ -3,12 +3,15 @@ import { scoreOf, toPar, totals } from './round';
 
 export function Scorecard({ round, onHole }: { round: Round; onHole?: (hole: number) => void }) {
   const sum = totals(round);
+  const putts =
+    sum.puttHoles === 0 ? '' : sum.puttHoles === sum.holesScored ? `${sum.putts} putts, ` : `${sum.putts} putts on ${sum.puttHoles}, `;
   return (
     <>
       <div className="card-total">
         <span className="big">{sum.holesScored ? toPar(sum.toPar) : '–'}</span>
         <span>
-          {sum.strokes} strokes, {sum.putts} putts, {sum.holesScored} of {round.holes.length} holes scored
+          {sum.strokes} strokes, {putts}
+          {sum.holesScored} of {round.holes.length} holes scored
         </span>
       </div>
       <div className="card-grid">

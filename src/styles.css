@@ -21,7 +21,7 @@ html, body, #root { height: 100%; margin: 0; }
 body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
 #root { display: flex; flex-direction: column; }
 h1, h2, p { margin: 0; }
-h1 { font-size: 26px; }
+h1 { font-size: 26px; overflow-wrap: anywhere; }
 h2 { font-size: 22px; }
 input { font: inherit; color: inherit; user-select: text; -webkit-user-select: text; border: 2px solid var(--line); border-radius: 12px; padding: 12px; min-height: 56px; width: 100%; background: var(--bg); }
 

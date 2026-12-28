@@ -2,7 +2,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useMemo, useState } from 'react';
 import { bagOf, describeSource, lengthsByClub, suggestClub } from '../clubs/clubs';
 import { HoleMap } from '../course';
-import { retryGps, useGps, waitForFix, type GpsState } from '../gps/gps';
+import { currentGps, isAccurate, retryGps, useGps, WAIT_MS, waitForFix, type GpsState } from '../gps/gps';
 import { newId, store, useDoc, useList } from '../storage/store';
 import type { HoleScore, Round } from '../types';
 import { useBack } from '../ui/back';
@@ -62,14 +62,30 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
   const markShot = () => {
     void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined);
     const id = newId();
-    const good = gps.status === 'ok' ? gps.fix : null;
+    const now = currentGps();
+    const good = now.status === 'ok' ? now.fix : null;
     // Saved before anything else. If GPS is still warming up, the position is filled in when it settles.
     update((r) => addShot(r, id, number, good, Date.now()));
     if (!good) void waitForFix().then((fix) => fix && update((r) => placeShot(r, id, fix)));
     if (bag.length) setPanel({ club: id });
   };
 
-  const live = last && !last.end ? measure(last.start, gps.fix) : null;
+  const ballIsHere = (shotId: string) => {
+    const now = currentGps();
+    if (now.status === 'ok') update((r) => changeShot(r, shotId, { end: now.fix, endMarked: true }));
+  };
+
+  const open = last && !last.end;
+  const canMeasure = open && isAccurate(last.start);
+  const describeOpen = () => {
+    if (!last) return '';
+    if (canMeasure) {
+      const { yards } = measure(last.start, gps.fix);
+      return yards === null ? 'Waiting for a good GPS reading' : `${yards} yd from you`;
+    }
+    const settling = !last.start && Date.now() - last.at <= WAIT_MS;
+    return settling ? 'Waiting for a good GPS reading' : "GPS was too weak here, so this shot can't be measured";
+  };
   const lastClub = last && clubs.find((c) => c.id === last.club)?.name;
 
   return (
@@ -120,16 +136,16 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
               Shot {shots.length}
               {lastClub ? ` · ${lastClub}` : ''}
               <small>
-                {live ? (live.yards === null ? 'Waiting for a good GPS reading' : `${live.yards} yd from you`) : describeLength(last)}
+                {open ? describeOpen() : describeLength(last)}
               </small>
             </span>
           </button>
-          {live && (
+          {canMeasure && (
             <button
               className="btn"
               style={{ flex: 'none' }}
               disabled={gps.status !== 'ok'}
-              onClick={() => update((r) => changeShot(r, last.id, { end: gps.fix }))}
+              onClick={() => ballIsHere(last.id)}
             >
               Ball is here
             </button>
@@ -211,18 +227,26 @@ function ActiveRound({ round, onExit, onAskClaude }: Props & { round: Round }) {
 
 function GpsNotice({ gps }: { gps: GpsState }) {
   if (gps.status === 'ok' || gps.status === 'off') return null;
-  if (gps.status === 'denied')
+  if (gps.status === 'denied' || gps.status === 'approximate')
     return (
       <div className="notice row">
-        <span className="grow">Location is off, so there are no distances. Allow it in the phone's settings.</span>
-        <button className="btn" style={{ flex: 'none' }} onClick={retryGps}>
+        <span className="grow">
+          {gps.status === 'denied'
+            ? "Location is off, so there are no distances. Turn it on in the phone's settings."
+            : 'This app only gets your rough area, so there are no distances. Allow precise location.'}
+        </span>
+        <button className="btn" style={{ flex: 'none' }} onClick={() => void retryGps()}>
           Try again
         </button>
       </div>
     );
   return (
     <div className="notice">
-      {gps.status === 'weak' ? `GPS is weak (within ${Math.round(gps.fix!.accuracyM * 1.09361)} yd)` : 'Finding GPS…'}
+      {gps.status === 'weak'
+        ? `GPS is weak (within ${Math.round(gps.fix!.accuracyM * 1.09361)} yd)`
+        : gps.status === 'unavailable'
+          ? "The phone can't get a GPS position. Still trying."
+          : 'Finding GPS…'}
     </div>
   );
 }

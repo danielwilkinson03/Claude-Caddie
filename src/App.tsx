@@ -4,7 +4,7 @@ import { ClubsScreen } from './clubs/ClubsScreen';
 import { HistoryScreen } from './round/HistoryScreen';
 import { RoundScreen } from './round/RoundScreen';
 import { StartScreen } from './round/StartScreen';
-import { toPar, totals } from './round/round';
+import { activeRound, toPar, totals } from './round/round';
 import { SettingsScreen } from './SettingsScreen';
 import { store, useList, useSaveError } from './storage/store';
 
@@ -14,7 +14,7 @@ type View =
   | { name: 'claude'; roundId: string | null; hole: number | null; back: View };
 
 export function App() {
-  const active = useList('rounds').find((r) => r.finishedAt === null);
+  const active = activeRound(useList('rounds'));
   // Reopening the app mid-round goes straight back to the hole.
   const [view, setView] = useState<View>(active ? { name: 'round', id: active.id } : { name: 'home' });
   const saveError = useSaveError();

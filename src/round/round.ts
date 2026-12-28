@@ -44,18 +44,23 @@ export interface Totals {
   strokes: number;
   toPar: number;
   putts: number;
+  /** Scored holes where putts were entered, so a partial total is never passed off as complete. */
+  puttHoles: number;
   holesScored: number;
 }
 
 /** Counts only holes with a score, so an unfinished round is compared with the par of what was played. */
 export function totals(round: Round): Totals {
-  const sum: Totals = { strokes: 0, toPar: 0, putts: 0, holesScored: 0 };
+  const sum: Totals = { strokes: 0, toPar: 0, putts: 0, puttHoles: 0, holesScored: 0 };
   for (const hole of round.holes) {
     const { strokes, putts } = scoreOf(round, hole.number);
     if (strokes === null) continue;
     sum.strokes += strokes;
     sum.toPar += strokes - hole.par;
-    sum.putts += putts ?? 0;
+    if (putts !== null) {
+      sum.putts += putts;
+      sum.puttHoles++;
+    }
     sum.holesScored++;
   }
   return sum;
@@ -84,9 +89,13 @@ export function placeShot(round: Round, id: string, start: GpsFix): Round {
   };
 }
 
-export function changeShot(round: Round, id: string, change: Partial<Pick<Shot, 'club' | 'end'>>): Round {
+export function changeShot(round: Round, id: string, change: Partial<Pick<Shot, 'club' | 'end' | 'endMarked'>>): Round {
   return { ...round, shots: round.shots.map((s) => (s.id === id ? { ...s, ...change } : s)) };
 }
+
+/** The round in progress: the newest unfinished one. */
+export const activeRound = (rounds: Round[]) =>
+  rounds.filter((r) => r.finishedAt === null).sort((a, b) => b.startedAt - a.startedAt)[0];
 
 /** Removes a shot. If the shot before ended where this one began, it now runs to where this one ended. */
 export function removeShot(round: Round, id: string): Round {
@@ -94,7 +103,7 @@ export function removeShot(round: Round, id: string): Round {
   if (!shot) return round;
   const onHole = shotsOn(round, shot.hole);
   const before = onHole[onHole.indexOf(shot) - 1];
-  const joined = before && before.end?.at === shot.start?.at;
+  const joined = before && !before.endMarked && before.end?.at === shot.start?.at;
   return {
     ...round,
     shots: round.shots.filter((s) => s !== shot).map((s) => (joined && s === before ? { ...s, end: shot.end } : s)),

@@ -4,7 +4,7 @@ import { distanceYards } from '../course/geo';
 import { describe as describeGps, FRESH_MS } from '../gps/gps';
 import type { Club, GpsFix, Round } from '../types';
 import {
-  addShot, changeShot, neighbour, newRound, placeShot, removeShot, setPar, setScore, shotLength, toPar, totals,
+  activeRound, addShot, changeShot, neighbour, newRound, placeShot, removeShot, setPar, setScore, shotLength, toPar, totals,
 } from './round';
 
 const YARD_LAT = 0.9144 / 110_574.28; // Degrees of latitude in a yard at the equator, on the GPS (WGS-84) earth shape.
@@ -28,7 +28,7 @@ describe('scoring', () => {
   it('compares only scored holes with par', () => {
     let round = setScore(start(), 1, { strokes: 5, putts: 2 });
     round = setScore(setPar(round, 2, 3), 2, { strokes: 2 });
-    expect(totals(round)).toEqual({ strokes: 7, toPar: 0, putts: 2, holesScored: 2 });
+    expect(totals(round)).toEqual({ strokes: 7, toPar: 0, putts: 2, puttHoles: 1, holesScored: 2 });
   });
 
   it('never keeps more putts than strokes', () => {
@@ -37,6 +37,12 @@ describe('scoring', () => {
 
   it('shows par the way golfers do', () => {
     expect([toPar(0), toPar(3), toPar(-2)]).toEqual(['E', '+3', '−2']);
+  });
+
+  it('resumes the newest unfinished round', () => {
+    const [a, b, done] = [{ ...start(), startedAt: 1 }, { ...start(), startedAt: 2 }, { ...start(), startedAt: 3, finishedAt: 4 }];
+    expect(activeRound([a, b, done])).toBe(b);
+    expect(activeRound([done])).toBeUndefined();
   });
 
   it('stops at the first and last hole, and follows playing order', () => {
@@ -60,6 +66,13 @@ describe('shots', () => {
   it('keeps an end the golfer marked', () => {
     let round = changeShot(addShot(start(), 'a', 1, at(0), 0), 'a', { end: at(150) });
     round = addShot(round, 'b', 1, at(170), 0);
+    expect(shotLength(round.shots[0]!)).toEqual({ yards: 150 });
+  });
+
+  it('keeps a marked end when the next shot, taken on the same GPS reading, is removed', () => {
+    const here = at(150);
+    let round = changeShot(addShot(start(), 'a', 1, at(0), 0), 'a', { end: here, endMarked: true });
+    round = removeShot(addShot(round, 'b', 1, here, 0), 'b');
     expect(shotLength(round.shots[0]!)).toEqual({ yards: 150 });
   });
 
@@ -121,6 +134,7 @@ describe('GPS state', () => {
     expect(describeGps(true, fix, null, FRESH_MS + 1)).toEqual({ status: 'searching', fix: null });
     expect(describeGps(true, null, 'unavailable', 0).status).toBe('unavailable');
     expect(describeGps(true, fix, 'denied', 0)).toEqual({ status: 'denied', fix: null });
+    expect(describeGps(true, { ...fix, accuracyM: 2000 }, null, 0, true).status).toBe('approximate');
     expect(describeGps(false, fix, null, 0)).toEqual({ status: 'off', fix: null });
   });
 });

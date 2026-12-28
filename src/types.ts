@@ -42,6 +42,8 @@ export interface Shot {
   club: string | null;
   start: GpsFix | null;
   end: GpsFix | null;
+  /** True when he tapped "Ball is here", rather than the end coming from where the next shot began. */
+  endMarked?: boolean;
   at: number;
 }
 
