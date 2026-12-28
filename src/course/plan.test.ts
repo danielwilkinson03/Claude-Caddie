@@ -3,7 +3,7 @@ import { FAKE_ID, fakeCourse, fakeSpot } from './fakeCourse';
 import { distanceYards } from './geo';
 import { parseCourses } from './osm';
 import type { CourseHole, Feature } from './osm';
-import { greenMiddle, legsOf, pickedTee, planId, teesFor } from './plan';
+import { greenMiddle, legsOf, pickedTee, planId, spotsAhead, teesFor } from './plan';
 import { fitCourse } from './view';
 
 const course = parseCourses(FAKE_ID, 'Example', fakeCourse.elements)[0]!;
@@ -73,6 +73,15 @@ describe('planned shots', () => {
     const legs = legsOf(fakeSpot(0), [fakeSpot(240), fakeSpot(330, 30)], greenMiddle(one, null));
     expect(legs).toHaveLength(3);
     near(legs[0]!.yards, 240); near(legs[1]!.yards, 95); near(legs[2]!.yards, 76);
+  });
+  it('drops a spot once he reaches or passes it, and keeps the numbers of the rest', () => {
+    const spots = [fakeSpot(240, 10), fakeSpot(330, -10)];
+    const left = (me: ReturnType<typeof fakeSpot> | null) => spotsAhead(one.line!, me, spots).map((s) => s.number);
+    expect(left(null)).toEqual([1, 2]);
+    expect(left(fakeSpot(-5))).toEqual([1, 2]);
+    expect(left(fakeSpot(233, 10))).toEqual([2]);
+    expect(left(fakeSpot(260, -40))).toEqual([2]);
+    expect(left(fakeSpot(390))).toEqual([]);
   });
   it('has no shot to a green that is not on the map, unless he marked it', () => {
     expect(legsOf(fakeSpot(0, 400), [], greenMiddle(three, null))).toEqual([]);

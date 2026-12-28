@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDoc } from '../storage/store';
 import type { GpsFix, LatLon, Shot } from '../types';
 import './course.css';
 import { judgeGps, markedGreen, measureHole, pickHazards } from './distances';
@@ -8,6 +9,9 @@ import { GreenMark } from './GreenMark';
 import { markOf, useNotes } from './notes';
 import type { Course, CourseHole } from './osm';
 import { GreenNumbers, HazardBadges, HazardList, MapShapes, pathOf, useSize } from './picture';
+import { planId, spotsAhead } from './plan';
+import type { PlannedSpot } from './plan';
+import './preview.css';
 import { useCourse } from './saved';
 import { fitHole } from './view';
 
@@ -25,6 +29,7 @@ export interface HoleMapProps {
 
 const MAX_HAZARDS = 4;
 const MOVED_ON_YD = 30;
+const NO_SPOTS: PlannedSpot[] = [];
 
 export function HoleMap(props: HoleMapProps) {
   const { courseId, onTargetYards } = props;
@@ -42,6 +47,10 @@ export function HoleMap(props: HoleMapProps) {
     return { away: !!mark && !green, green, hazards: [] };
   }, [me, course, hole, mark]);
   const green = measured?.green ?? null;
+  // The plan is only for playing the hole, not for looking back at it.
+  const plan = useDoc('holePlans', onTargetYards && course && hole?.line ? planId(course, hole) : null);
+  const here = measured?.away ? null : me;
+  const planned = useMemo(() => (hole?.line && plan ? spotsAhead(hole.line, here, plan.spots) : NO_SPOTS), [hole, here, plan]);
 
   // Only a good position is used to suggest a club.
   const target = gps.state === 'good' && green ? green.center : null;
@@ -75,7 +84,9 @@ export function HoleMap(props: HoleMapProps) {
           hole={hole}
           line={hole.line!}
           mark={hole.green ? null : mark}
-          me={measured?.away ? null : me}
+          me={here}
+          planned={planned}
+          sure={gps.state === 'good'}
           shots={props.shots}
           hazards={pickHazards(measured?.hazards ?? [], MAX_HAZARDS, green?.center ?? null)}
         />
@@ -102,10 +113,14 @@ interface PictureProps {
   mark: LatLon | null;
   me: GpsFix | null;
   shots: Shot[];
+  /** Spots still to come from the plan he made in the course preview. */
+  planned: PlannedSpot[];
+  /** The position is good enough to show the distance to a planned spot. */
+  sure: boolean;
   hazards: ReturnType<typeof pickHazards>;
 }
 
-function HolePicture({ course, hole, line, mark, me, shots, hazards }: PictureProps) {
+function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazards }: PictureProps) {
   const [box, size] = useSize();
   const [tapped, setTapped] = useState<{ spot: LatLon; from: LatLon | null } | null>(null);
   // Once he walks on, the spot he measured no longer matters.
@@ -115,8 +130,8 @@ function HolePicture({ course, hole, line, mark, me, shots, hazards }: PicturePr
   const view = useMemo(() => {
     // Looking back at a hole, every shot belongs in the picture. While playing, what is left of the hole matters more.
     const ends = me ? [] : shots.flatMap((s) => [s.start, s.end]).filter((p) => p !== null);
-    return fitHole(line, hole.green, me, size.w, size.h, ends, mark);
-  }, [line, hole.green, me, shots, size.w, size.h, mark]);
+    return fitHole(line, hole.green, me, size.w, size.h, [...ends, ...planned.map((s) => s.at)], mark);
+  }, [line, hole.green, me, shots, planned, size.w, size.h, mark]);
   const pin = view.greenCenter;
   const at = (p: LatLon) => view.toScreen(p);
   const mine = me && at(me);
@@ -146,7 +161,7 @@ function HolePicture({ course, hole, line, mark, me, shots, hazards }: PicturePr
           <MapShapes course={course} view={view} />
           {!(mine && goal) && <path className="hm-line" d={pathOf(view, line)} />}
           {mine && goal && (
-            <path className="hm-line" d={`M${mine.x},${mine.y}${aimed ? `L${aimed.x},${aimed.y}` : ''}L${goal.x},${goal.y}`} />
+            <path className="hm-line" d={pathOf(view, [me, ...(aim ? [aim] : planned.map((s) => s.at)), pin])} />
           )}
           {!mine && aimed && goal && <path className="hm-line" d={`M${aimed.x},${aimed.y}L${goal.x},${goal.y}`} />}
           {shots.map((s) => {
@@ -162,6 +177,22 @@ function HolePicture({ course, hole, line, mark, me, shots, hazards }: PicturePr
           })}
           {goal && <circle className="hm-pin" cx={goal.x} cy={goal.y} r={5} />}
           <HazardBadges hazards={hazards} view={view} />
+          {planned.map(({ at: spot, number }, i) => {
+            const p = at(spot);
+            return (
+              <g key={number} className="pv-spot">
+                <circle cx={p.x} cy={p.y} r={13} />
+                <text x={p.x} y={p.y + 6}>
+                  {number}
+                </text>
+                {i === 0 && me && sure && !aim && (
+                  <text className="pv-leg" {...label(p)}>
+                    {Math.round(distanceYards(me, spot))}
+                  </text>
+                )}
+              </g>
+            );
+          })}
           {mine && me && (
             <g className="hm-me">
               <circle className="blur" cx={mine.x} cy={mine.y} r={Math.max(9, me.accuracyM * view.scale)} />
