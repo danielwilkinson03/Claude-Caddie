@@ -13,6 +13,8 @@ export const migrations: Migration[] = [
   // Version 2 adds optional details (fairways, mishits, tee ratings, weather) and course notes. Nothing saved before
   // changes, but the new number stops an older app from opening data it doesn't understand.
   (docs) => docs,
+  // Version 3 adds hole plans from the course preview. Nothing saved before changes.
+  (docs) => docs,
 ];
 
 export const META = { collection: 'meta', id: 'schema' } as const;

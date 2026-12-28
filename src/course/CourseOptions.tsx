@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { overview, signed } from '../stats/stats';
 import { store, useList } from '../storage/store';
+import { Icon } from '../ui/icons';
 import { Sheet } from '../ui/Sheet';
 import { Tile } from '../ui/Tile';
 import type { Pick } from './CoursePicker';
@@ -16,10 +17,18 @@ const PARTS: [Part, string][] = [
 ];
 
 /** Everything about a course that isn't needed to simply tap Play. */
-export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPick: Pick | null; onClose: () => void }) {
-  const { course, notes, parsGuessed } = item;
+export function CourseOptions({ item, onPick, onLook, onClose }: {
+  item: Playable;
+  onPick: Pick | null;
+  onLook?: (courseId: string) => void;
+  onClose: () => void;
+}) {
+  const { course, mapped, notes, parsGuessed } = item;
   const count = course.holes.length;
-  const history = overview(useList('rounds').filter((r) => r.courseId === course.id && r.finishedAt !== null));
+  const rounds = useList('rounds');
+  // Removing it would take away the greens he marked while he still needs them.
+  const playing = rounds.some((r) => r.courseId === course.id && r.finishedAt === null);
+  const history = overview(rounds.filter((r) => r.courseId === course.id && r.finishedAt !== null));
   const [part, setPart] = useState<Part>('all');
   const [start, setStart] = useState<number | null>(null);
   const [open, setOpen] = useState<'start' | 'tee' | 'pars' | 'remove' | null>(null);
@@ -40,6 +49,12 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
           <Tile label="Avg over par" value={history.averageToParPer18Holes === null ? null : signed(history.averageToParPer18Holes)} />
           <Tile label="Best 18" value={history.best18} />
         </div>
+      )}
+      {onLook && mapped && (
+        <button className="btn with-icon" onClick={() => onLook(course.id)}>
+          <Icon name="courses" />
+          Look at the holes
+        </button>
       )}
       {onPick ? (
         <>
@@ -146,7 +161,7 @@ export function CourseOptions({ item, onPick, onClose }: { item: Playable; onPic
         </>
       )}
 
-      {isOwn(course.id) && (
+      {isOwn(course.id) && !playing && (
         <button
           className="btn quiet danger"
           onClick={() => {

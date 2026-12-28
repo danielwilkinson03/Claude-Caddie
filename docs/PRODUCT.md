@@ -40,4 +40,6 @@ When two ideas conflict, the higher one wins.
 - Wind and temperature come from Open-Meteo (free for personal use; credit and link it wherever its numbers show). Ground heights come from the open Terrain Tiles on AWS and are saved with the course.
 - "Plays like" uses common rules of thumb: 1% longer per mph into the wind, 0.5% shorter per mph of helping wind, about 2 yards per 10°F on a 250 yard shot, and a yard for every yard up or down. It shows only from 40 to 280 yards and in winds up to 30 mph. In a stronger wind the app suggests no club. Weather over an hour old is dropped.
 
+- The course preview measures from the tee drawn on the map, or another tee box Daniel picks, never from GPS. It says so on screen, because tee markers move. It leaves out wind and hills. It opens from the Courses menu, under Look at the holes. Plans are saved per hole and don't show during a round yet.
+
 ## Still to decide

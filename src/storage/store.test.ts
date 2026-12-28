@@ -98,11 +98,20 @@ describe('updates', () => {
     expect(shotLength(round.shots[0]!)).toEqual({ yards: 145 });
   });
 
-  it('changes nothing in version 1 data when moving to version 2', async () => {
+  it('changes nothing in version 1 data when moving to version 3', async () => {
     const backend = fakeBackend(v1Docs());
     await new Store(backend).open();
-    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":2}' });
+    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":3}' });
     for (const doc of v1Docs().slice(1)) expect(backend.docs).toContainEqual(doc);
+  });
+
+  it('changes nothing in version 2 data when moving to version 3', async () => {
+    const before = savedV2.docs.map(({ collection, id, value }) => ({ collection, id, json: JSON.stringify(value) }));
+    const backend = fakeBackend([{ collection: 'meta', id: 'schema', json: '{"version":2}' }, ...before]);
+    await new Store(backend).open();
+    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":3}' });
+    expect(backend.docs).toHaveLength(before.length + 1);
+    for (const doc of before) expect(backend.docs).toContainEqual(doc);
   });
 
   const rename: Migration = (docs) =>
@@ -161,6 +170,14 @@ describe('backups', () => {
       await expect(store.importAll({ ...savedV2, docs } as unknown as ExportFile)).rejects.toThrow('damaged');
     },
   );
+
+  it.each([{ tee: 5 }, { spots: null }, { spots: [{ lat: 'x', lon: 1 }] }])('refuses a damaged hole plan: %j', async (broken) => {
+    const store = new Store(fakeBackend());
+    await store.open();
+    const value = { id: '7', tee: null, spots: [{ lat: 0.01, lon: 0.01 }], ...broken };
+    const docs = [{ collection: 'holePlans', id: '7', value }];
+    await expect(store.importAll({ app: 'claude-caddie', version: 3, exportedAt: 0, docs })).rejects.toThrow('damaged');
+  });
 
   it('round-trips', async () => {
     const store = new Store(fakeBackend(v1Docs()));

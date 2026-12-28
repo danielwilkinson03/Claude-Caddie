@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useHeightDownloads } from '../conditions/elevation';
 import { useGps } from '../gps/gps';
 import { useList } from '../storage/store';
@@ -8,20 +8,20 @@ import './course.css';
 import { CourseError, downloadCourse, findByName, findNearby } from './download';
 import { CourseOptions } from './CourseOptions';
 import type { FoundCourse } from './download';
+import { isBusy, setJob, useJob } from './job';
 import { teeFor } from './notes';
 import { propertyId, saveCourse, usePlayable, useSavedCourses } from './saved';
 import type { Playable } from './saved';
-
-type Work = { doing: string } | { failed: string } | null;
 
 /** Starts a round. The course's holes are the ones to play, in playing order. */
 export type Pick = (course: CourseSummary, tee: TeeRating | null) => void;
 
 /**
- * Every saved course, and a way to download more. Tapping a course plays it or, with `browse`, opens its details.
- * `onPick` is null when a round can't be started.
+ * Every saved course, and a way to download more. Tapping a course plays it or, when there is an `onLook` to open its
+ * map with, shows its details. `onPick` is null when a round can't be started.
  */
-export function CoursePicker({ onPick, browse = false }: { onPick: Pick | null; browse?: boolean }) {
+export function CoursePicker({ onPick, onLook }: { onPick: Pick | null; onLook?: (courseId: string) => void }) {
+  const browse = !!onLook;
   const all = usePlayable();
   const rounds = useList('rounds');
   const lastPlayed = (id: string) => Math.max(0, ...rounds.filter((r) => r.courseId === id).map((r) => r.startedAt));
@@ -34,31 +34,27 @@ export function CoursePicker({ onPick, browse = false }: { onPick: Pick | null; 
   const saved = useSavedCourses();
   useHeightDownloads(saved);
   const [text, setText] = useState('');
-  const [found, setFound] = useState<FoundCourse[] | null>(null);
-  const [work, setWork] = useState<Work>(null);
+  const { work, found } = useJob();
   const busy = !!work && 'doing' in work;
-
-  const running = useRef(false);
+  // A failure he has seen isn't shown again next time.
+  useEffect(() => () => void (isBusy() || setJob({ work: null })), []);
   const [jobs, setJobs] = useState(0);
 
   const run = async (doing: string, job: () => Promise<void>) => {
-    if (running.current) return;
-    running.current = true;
+    if (isBusy()) return;
     // Starting anything else also stops a wait for GPS.
     setJobs((n) => n + 1);
-    setWork({ doing });
+    setJob({ work: { doing } });
     try {
       await job();
-      setWork(null);
+      setJob({ work: null });
     } catch (error) {
-      setWork({ failed: error instanceof CourseError ? error.message : "That didn't work. Nothing on your phone changed. Try again." });
-    } finally {
-      running.current = false;
+      setJob({ work: { failed: error instanceof CourseError ? error.message : "That didn't work. Nothing on your phone changed. Try again." } });
     }
   };
   const search = () =>
     run('Searching…', async () => {
-      setFound(await findByName(text.trim()));
+      setJob({ found: await findByName(text.trim()) });
     });
   const download = (course: FoundCourse) =>
     run(`Downloading ${course.name}…`, async () => {
@@ -66,7 +62,7 @@ export function CoursePicker({ onPick, browse = false }: { onPick: Pick | null; 
       if (rounds.some((r) => r.finishedAt === null && r.courseId && propertyId(r.courseId) === course.id))
         throw new CourseError('You have a round going on this course. Finish it first, then update the map.');
       await saveCourse(await downloadCourse(course, Date.now()));
-      setFound(null);
+      setJob({ found: null });
       setText('');
     });
   const have = new Set(saved.map((s) => s.id));
@@ -77,7 +73,7 @@ export function CoursePicker({ onPick, browse = false }: { onPick: Pick | null; 
       {playable.map((p) => (
         <CourseRow key={p.course.id} item={p} browse={browse} onPick={onPick} onOptions={() => setOptionsFor(p.course.id)} />
       ))}
-      {chosen && <CourseOptions key={chosen.course.id} item={chosen} onPick={onPick} onClose={() => setOptionsFor(null)} />}
+      {chosen && <CourseOptions key={chosen.course.id} item={chosen} onPick={onPick} onLook={onLook} onClose={() => setOptionsFor(null)} />}
 
       <h2>{playable.length ? 'Get another course' : 'Get a course map'}</h2>
       <p className="muted">Do this once on Wi-Fi or signal. After that the map and distances work without it.</p>
@@ -86,7 +82,7 @@ export function CoursePicker({ onPick, browse = false }: { onPick: Pick | null; 
         busy={busy}
         onFind={(at) =>
           run('Looking for courses near you…', async () => {
-            setFound(await findNearby(at));
+            setJob({ found: await findNearby(at) });
           })
         }
       />
@@ -94,6 +90,8 @@ export function CoursePicker({ onPick, browse = false }: { onPick: Pick | null; 
         className="row"
         onSubmit={(e) => {
           e.preventDefault();
+          // Puts the keyboard away, so the results can be seen.
+          (document.activeElement as HTMLElement | null)?.blur();
           if (text.trim() && !busy) void search();
         }}
       >

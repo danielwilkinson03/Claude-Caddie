@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "android:sync": "npm run build && cap sync android",
     "check:course": "node scripts/course-check.mjs",
-    "screens": "npm run build && node scripts/screens.mjs && npm run check:course"
+    "check:preview": "node scripts/preview-check.mjs",
+    "screens": "npm run build && node scripts/screens.mjs && npm run check:course && npm run check:preview"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

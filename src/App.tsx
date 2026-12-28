@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ClaudeScreen } from './claude';
 import { ClubsScreen } from './clubs/ClubsScreen';
-import { CoursesScreen } from './course';
+import { CoursePreview, CoursesScreen } from './course';
 import { HomeScreen } from './home/HomeScreen';
 import { HistoryScreen } from './round/HistoryScreen';
 import { RoundDetail } from './round/RoundDetail';
@@ -19,6 +19,7 @@ import { isTab, Tabs, type Tab } from './ui/Tabs';
 type View =
   | { name: Tab | 'start' | 'settings' }
   | { name: 'round'; id: string }
+  | { name: 'preview'; courseId: string }
   | { name: 'finished'; id: string; back: View }
   | { name: 'claude'; roundId: string | null; hole: number | null; back: View };
 
@@ -56,7 +57,13 @@ export function App() {
       {view.name === 'stats' && <StatsScreen onAskClaude={() => askClaude(null, null)} />}
       {view.name === 'clubs' && <ClubsScreen />}
       {view.name === 'courses' && (
-        <CoursesScreen onPick={active ? null : (course, tee) => play(startRound(course, tee))} />
+        <CoursesScreen
+          onPick={active ? null : (course, tee) => play(startRound(course, tee))}
+          onLook={(courseId) => setView({ name: 'preview', courseId })}
+        />
+      )}
+      {view.name === 'preview' && (
+        <CoursePreview courseId={view.courseId} onBack={() => setView({ name: 'courses' })} />
       )}
       {view.name === 'start' && <StartScreen onBack={home} onStart={play} />}
       {view.name === 'round' && (

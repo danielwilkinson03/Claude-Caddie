@@ -1,0 +1,175 @@
+// Looks through a made-up course in the preview and plans a hole, in a Pixel 9 Pro sized window with location off and,
+// once the course is downloaded, every connection blocked. Part of `npm run screens`. Alone: `npm run build && npm run check:preview`.
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { createServer, preview } from 'vite';
+
+const require = createRequire(import.meta.url);
+let playwright;
+try {
+  playwright = require('playwright');
+} catch {
+  playwright = require(join(execSync('npm root -g').toString().trim(), 'playwright'));
+}
+
+const out = 'screens/preview';
+mkdirSync(out, { recursive: true });
+const ORIGIN = 'http://localhost:4197/';
+const tools = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const { fakeCourse } = await tools.ssrLoadModule('/src/course/fakeCourse.ts');
+const server = await preview({ preview: { port: 4197, strictPort: true }, logLevel: 'error' });
+const browser = await playwright.chromium.launch();
+try {
+  // No location permission: the preview must never need it.
+  const context = await browser.newContext({ viewport: { width: 410, height: 914 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  let online = true;
+  const blocked = [];
+  await context.route((url) => url.hostname !== 'localhost', (route) => {
+    if (!online) {
+      blocked.push(route.request().url());
+      return route.abort();
+    }
+    const url = new URL(route.request().url());
+    const headers = { 'access-control-allow-origin': '*' };
+    const name = 'Example Links of the Very Long Name Golf and Country Club';
+    if (url.hostname === 'nominatim.openstreetmap.org')
+      return route.fulfill({ json: [{ osm_type: 'way', osm_id: 1, type: 'golf_course', name, display_name: name, boundingbox: ['29.99', '30.01', '-40.01', '-39.99'] }], headers });
+    if (url.pathname.endsWith('/interpreter')) return route.fulfill({ json: { elements: fakeCourse.elements }, headers });
+    return route.abort();
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const crashes = [];
+  page.on('pageerror', (e) => crashes.push(e.message));
+  await page.addInitScript(() =>
+    addEventListener('DOMContentLoaded', () => {
+      document.documentElement.style.setProperty('--safe-area-inset-top', '52px');
+      document.documentElement.style.setProperty('--safe-area-inset-bottom', '24px');
+    }),
+  );
+  const button = (name, exact = false) => page.getByRole('button', { name, exact }).first();
+  const text = async () => (await page.locator('#root').innerText()).replace(/\s+/g, ' ');
+  const reads = async (...wanted) => {
+    const now = await text();
+    for (const t of wanted) assert.ok(now.includes(t), `expected "${t}" on screen, saw "${now}"`);
+  };
+  const shot = async (name) => {
+    const bad = await page.evaluate(() => ({
+      wide: document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight,
+      small: [...document.querySelectorAll('button')].filter((b) => b.offsetHeight < 48 || b.offsetWidth < 44).map((b) => b.textContent),
+      cut: [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent),
+    }));
+    await page.screenshot({ path: join(out, `${name}.png`) });
+    assert.deepEqual(bad, { wide: false, small: [], cut: [] }, name);
+  };
+  const map = () => page.locator('.pv-map svg').boundingBox();
+  const spots = () => page.locator('.pv-spot').count();
+  const drag = async (from, to) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2);
+    await page.mouse.move(to.x, to.y);
+    await page.mouse.up();
+  };
+  const legs = async () => {
+    const all = await page.locator('.pv-shots .btn').allInnerTexts();
+    return all.map((t) => Number(t.match(/\n\s*(\d+)\s*\n/)[1]));
+  };
+
+  const look = async () => {
+    await button('Courses', true).click();
+    await button(/holes · par/).click();
+    await button('Look at the holes').click();
+  };
+
+  await page.goto(ORIGIN);
+  await button('Clubs').click();
+  await button('Start with a common set').click();
+  for (const [club, yards] of [['Driver', 240], ['7 Iron', 150], ['8 Iron', 140]]) {
+    await button(club, true).or(button(club)).first().click();
+    await page.getByLabel('Your usual distance, in yards').fill(String(yards));
+    await button('Save', true).click();
+  }
+  await button('Courses', true).click();
+  await shot('1-no-courses');
+  await page.getByLabel('Course name').fill('Example');
+  await button('Search', true).click();
+  await page.getByText('Download', { exact: true }).click();
+  await button(/holes · par/).waitFor();
+  await shot('2-courses');
+
+  // Airplane mode from here, including closing and reopening the app.
+  online = false;
+  await page.reload();
+  await look();
+  await page.getByLabel(/Map of the course/).waitFor();
+  assert.equal(await page.locator('.pv-number').count(), 3, 'every hole on the map has its number');
+  await shot('3-whole-course');
+
+  await button('Hole 1, par 4').click();
+  await reads('From the tee · hole is 400 yd on the map', 'Front 385', 'Center 400', 'Back 415', 'Water right 152 clear 205', '2 bunkers left 221 clear 257');
+  await shot('4-hole');
+  await button('Tee at 350 yards').click();
+  await reads('Center 350', 'Water right 103');
+  await button('Tee at 400 yards').click();
+
+  // Tap where the drive should finish.
+  const area = await map();
+  const middle = { x: area.x + area.width / 2, y: area.y + area.height * 0.45 };
+  await page.touchscreen.tap(middle.x, middle.y);
+  let [first, second] = await legs();
+  assert.ok(Math.abs(first + second - 400) <= 2, `a spot on the line splits the 400 yards, got ${first} and ${second}`);
+  await drag(middle, { x: middle.x, y: middle.y - 40 });
+  assert.equal(await spots(), 1, 'dragging a spot must not add another');
+  const [further] = await legs();
+  assert.ok(further > first, 'dragging it up the hole makes the first shot longer');
+  await button('To green').click();
+  await reads('From spot 1');
+  await shot('5-planned');
+  await page.touchscreen.tap(middle.x + 30, middle.y - 90);
+  await page.touchscreen.tap(middle.x - 30, middle.y - 115);
+  await page.touchscreen.tap(middle.x - 60, middle.y);
+  assert.equal(await spots(), 3, 'no more than three spots');
+  await shot('6-three-spots');
+  await button('Remove spot 3').click();
+  await button('Remove spot 2').click();
+  await button('Tee at 350 yards').click();
+  const kept = await legs();
+
+  // Swiping changes hole, and the plan is still there after the app closes.
+  await drag({ x: area.x + area.width - 20, y: area.y + 60 }, { x: area.x + 40, y: area.y + 70 });
+  await page.getByText('Hole 2', { exact: true }).waitFor();
+  await reads('160 yd on the map', 'Center 160');
+  await shot('7-par-3');
+  await button('Next hole').click();
+  await reads("green isn't on the map");
+  await shot('8-green-not-mapped');
+  await button('Next hole').click();
+  await reads("Hole 4 isn't on the map");
+  await shot('9-hole-not-mapped');
+  await page.waitForTimeout(300);
+  await page.reload();
+  await look();
+  // On the course map, a tap on a hole opens it.
+  const number = await page.locator('.pv-number circle').first().boundingBox();
+  await page.touchscreen.tap(number.x + 10, number.y + 10);
+  await page.getByText('Hole 1', { exact: true }).waitFor();
+  assert.deepEqual(await legs(), kept, 'the plan and tee are remembered');
+  await button('All holes').click();
+  await button('Back').click();
+  await button(/holes · par/).waitFor();
+
+  assert.deepEqual(blocked.filter((url) => !url.includes('elevation-tiles')), [], 'the preview must not need a connection');
+  assert.deepEqual(crashes, []);
+  console.log(`Preview check passed. Pictures are in ${out}`);
+} catch (error) {
+  await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(out, 'failed.png') });
+  throw error;
+} finally {
+  await browser.close();
+  await server.close();
+  await tools.close();
+}
