@@ -30,7 +30,7 @@ let nextId = 1;
 const way = (tags: Record<string, string>, geometry: (LatLon | null)[]): OsmElement => ({ type: 'way', id: nextId++, tags, geometry });
 
 const elements: OsmElement[] = [
-  way({ leisure: 'golf_course', name: 'Example Links' }, box(-100, -150, 700, 550)),
+  way({ leisure: 'golf_course', name: 'Example Links', holes: '9' }, box(-100, -150, 700, 550)),
   // Hole 1: 400 yards straight, bunkers short left, a stream, a pond on the right.
   way({ golf: 'hole', ref: '1', par: '4', handicap: '7' }, [fakeSpot(0), fakeSpot(400)]),
   way({ golf: 'tee' }, box(-6, -5, 6, 5)),

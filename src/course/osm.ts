@@ -116,10 +116,13 @@ function join(parts: LatLon[][]): LatLon[][] {
 }
 
 function outline(e: OsmElement): { rings: LatLon[][]; lines: LatLon[][] } {
+  const isLine = e.tags?.natural === 'coastline' || !!e.tags?.waterway;
   const parts =
     e.type === 'relation'
       ? join((e.members ?? []).filter((m) => m.type === 'way' && m.role !== 'inner').flatMap((m) => pieces(m.geometry)))
       : pieces(e.geometry);
+  // A coastline that closes on itself surrounds land, so it is never filled in as water.
+  if (isLine) return { rings: [], lines: parts };
   return { rings: parts.filter(isClosed), lines: parts.filter((p) => !isClosed(p)) };
 }
 
@@ -133,13 +136,16 @@ interface RawHole {
   green: Feature | null;
 }
 
-/** Reads "7", "Blue 7", "B7" or "7B" into a hole number and the nine it belongs to. */
-export function readHoleRef(ref: string | undefined): { number: number; group: string } | null {
-  const m = ref?.trim().match(/^(\D*?)[\s\-#]*(\d{1,2})[\s\-]*(\D*)$/);
-  if (!m) return null;
-  const number = Number(m[2]!);
-  if (number < 1 || number > 36) return null;
-  return { number, group: (m[1]! || m[3]!).replace(/\b(hole|no\.?)\b/gi, '').trim() };
+/** Reads "7", "Blue 7", "B7", "7B" or "1;10" into hole numbers and the nine they belong to. */
+export function readHoleRef(ref: string | undefined): { number: number; group: string }[] {
+  const out: { number: number; group: string }[] = [];
+  for (const part of ref?.split(/[;/,]/) ?? []) {
+    const m = part.trim().match(/^(\D*?)[\s\-#]*(\d{1,2})[\s\-]*(\D*)$/);
+    const number = Number(m?.[2]);
+    if (!m || number < 1 || number > 36) return [];
+    out.push({ number, group: (m[1] || m[3] || '').replace(/\b(hole|no\.?)\b/gi, '').trim() });
+  }
+  return out;
 }
 
 function wholeNumber(text: string | undefined, min: number, max: number): number | undefined {
@@ -153,8 +159,11 @@ function parFromLength(line: LatLon[]): number {
   return yards < 240 ? 3 : yards < 475 ? 4 : 5;
 }
 
-/** Finds the green a hole finishes on, and flips the hole if it was drawn from green to tee. */
-function matchGreen(line: LatLon[], greens: Feature[]): { line: LatLon[]; green: Feature | null } {
+/**
+ * Finds the green a hole finishes on, and flips the hole if it was drawn from green to tee.
+ * `taken` greens have another hole ending on them, so ending merely near one proves nothing.
+ */
+function matchGreen(line: LatLon[], greens: Feature[], taken: Set<Feature>): { line: LatLon[]; green: Feature | null } {
   const p = projectionAt(line[0]!);
   const gap = (point: LatLon, g: Feature) =>
     Math.min(
@@ -164,21 +173,30 @@ function matchGreen(line: LatLon[], greens: Feature[]): { line: LatLon[]; green:
         return pointInRing(at, ring) ? 0 : nearestOnLine(at, ring).away;
       }),
     );
-  const closest = (point: LatLon) =>
-    greens.reduce<{ g: Feature | null; d: number }>(
+  const closest = (point: LatLon, from: Feature[]) =>
+    from.reduce<{ g: Feature | null; d: number }>(
       (best, g) => {
         const d = gap(point, g);
         return d < best.d ? { g, d } : best;
       },
       { g: null, d: Infinity },
     );
-  const end = closest(line[line.length - 1]!);
-  if (end.d <= GREEN_MATCH_M) {
-    return { line, green: end.g };
-  }
-  const start = closest(line[0]!);
+  const end = closest(line[line.length - 1]!, greens);
+  if (end.d === 0) return { line, green: end.g };
+  const start = closest(line[0]!, greens);
   if (start.d === 0) return { line: [...line].reverse(), green: start.g };
-  return { line, green: null };
+  const near = closest(line[line.length - 1]!, greens.filter((g) => !taken.has(g)));
+  return { line, green: near.d <= GREEN_MATCH_M ? near.g : null };
+}
+
+/** Greens that some hole's line finishes inside. */
+function greensInUse(lines: LatLon[][], greens: Feature[]): Set<Feature> {
+  const used = new Set<Feature>();
+  for (const line of lines) {
+    const p = projectionAt(line[line.length - 1]!);
+    for (const g of greens) if (g.rings.some((r) => pointInRing({ x: 0, y: 0 }, r.map(p.toXY)))) used.add(g);
+  }
+  return used;
 }
 
 /**
@@ -214,9 +232,9 @@ function chain(holes: RawHole[]): RawHole[][] {
 
 const listed = (n: number[]) => (n.length === 1 ? `hole ${n[0]!}` : `holes ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]!}`);
 
-function buildCourse(id: string, name: string, raw: RawHole[], features: Feature[], warnings: string[]): Course {
+function buildCourse(id: string, name: string, raw: RawHole[], features: Feature[], warnings: string[], length?: 9 | 18): Course {
   const byNumber = new Map(raw.map((h) => [h.number, h]));
-  const count = Math.max(...byNumber.keys()) <= 9 ? 9 : 18;
+  const count = Math.max(...byNumber.keys()) > 9 ? 18 : (length ?? 9);
   const holes: CourseHole[] = [];
   for (let number = 1; number <= count; number++) {
     const h = byNumber.get(number);
@@ -266,12 +284,13 @@ export function parseCourses(id: string, name: string, elements: OsmElement[]): 
 
   const raw: RawHole[] = [];
   const seenHoles = new Set<number>();
+  const drawnHoles: { e: OsmElement; refs: { number: number; group: string }[]; line: LatLon[] }[] = [];
   for (const e of elements) {
     if (e.type !== 'way' || e.tags?.golf !== 'hole' || seenHoles.has(e.id)) continue;
     seenHoles.add(e.id);
-    const ref = readHoleRef(e.tags.ref);
+    const refs = readHoleRef(e.tags.ref);
     const drawn = pieces(e.geometry);
-    if (!ref || drawn.length !== 1) continue;
+    if (!refs.length || drawn.length !== 1) continue;
     if (area.length) {
       const p = projectionAt(drawn[0]![0]!);
       const rings = area.map((r) => r.map(p.toXY));
@@ -279,19 +298,27 @@ export function parseCourses(id: string, name: string, elements: OsmElement[]): 
       const inside = points.filter((q) => rings.some((r) => pointInRing(q, r))).length;
       if (inside * 2 < points.length) continue;
     }
-    raw.push({
-      osmId: e.id,
-      number: ref.number,
-      group: loopNames.get(e.id) ?? e.tags['golf:course:name'] ?? ref.group,
-      par: wholeNumber(e.tags.par, 3, 7) ?? null,
-      strokeIndex: wholeNumber(e.tags['handicap:men'] ?? e.tags.handicap, 1, 18),
-      ...matchGreen(drawn[0]!, greens),
-    });
+    drawnHoles.push({ e, refs, line: drawn[0]! });
+  }
+  const taken = greensInUse(drawnHoles.map((h) => h.line), greens);
+  for (const { e, refs, line } of drawnHoles) {
+    const tags = e.tags!;
+    const matched = matchGreen(line, greens, taken);
+    for (const ref of refs)
+      raw.push({
+        osmId: e.id,
+        number: ref.number,
+        group: loopNames.get(e.id) ?? tags['golf:course:name'] ?? ref.group,
+        par: wholeNumber(tags.par, 3, 7) ?? null,
+        strokeIndex: wholeNumber(tags['handicap:men'] ?? tags.handicap, 1, 18),
+        ...matched,
+      });
   }
   if (!raw.length) return [];
 
   const groups = new Map<string, RawHole[]>();
   for (const h of raw) groups.set(h.group, [...(groups.get(h.group) ?? []), h]);
+  splitLongNumbering(groups);
   const loops: { label: string; holes: RawHole[]; guessed: boolean }[] = [];
   for (const [label, holes] of groups) {
     const clash = new Set(holes.map((h) => h.number)).size < holes.length;
@@ -302,7 +329,15 @@ export function parseCourses(id: string, name: string, elements: OsmElement[]): 
         .forEach((c) => loops.push({ label: `${label} from tee ${c[0]!.osmId}`.trim(), holes: c, guessed: true }));
   }
 
-  if (loops.length === 1 && !loops[0]!.guessed) return [buildCourse(id, name, loops[0]!.holes, features, [])];
+  if (loops.length === 1 && !loops[0]!.guessed) {
+    const { holes } = loops[0]!;
+    const says = boundary?.tags?.['golf:course'] ?? boundary?.tags?.holes ?? '';
+    const length = /^18/.test(says) ? 18 : 9;
+    const only = buildCourse(id, name, holes, features, [], length);
+    if (only.holes.length === 18 || /^9/.test(says)) return [only];
+    // The map can't say whether this is a nine-hole course or half of an eighteen, so Daniel picks.
+    return [only, buildCourse(`${id}#18`, `${name}: all 18 holes`, holes, features, [], 18)];
+  }
   const out: Course[] = [];
   let letter = 0;
   const named = loops.map((l) => ({
@@ -312,20 +347,40 @@ export function parseCourses(id: string, name: string, elements: OsmElement[]): 
     title: l.guessed ? `Course ${String.fromCharCode(65 + letter++)}` : l.label || 'Main course',
   }));
   const guess = 'This property has holes that share numbers, so the app worked out which belong together. Check the map on each hole.';
-  for (const l of named) {
-    out.push(buildCourse(`${id}#${l.suffix}`, `${name}: ${l.title}`, l.holes, features, l.guessed ? [guess] : []));
-  }
-  const nines = named.filter((l) => l.holes.length === 9 && l.holes.every((h) => h.number <= 9));
+  const add = (suffix: string, title: string, holes: RawHole[], guessed: boolean) =>
+    out.push(buildCourse(`${id}#${suffix}`, `${name}: ${title}`, holes, features, guessed ? [guess] : []));
+  const numbered = (l: (typeof named)[number], test: (n: number) => boolean) => l.holes.every((h) => test(h.number));
+  const fronts = named.filter((l) => numbered(l, (n) => n <= 9));
+  const backs = named.filter((l) => numbered(l, (n) => n > 9));
+  // A labelled back nine keeps its own numbers, so it goes straight after any front nine.
+  for (const a of fronts)
+    for (const b of backs) add(`${a.suffix}+${b.suffix}`, `${a.title} + ${b.title}`, [...a.holes, ...b.holes], a.guessed || b.guessed);
+  for (const l of named) if (!fronts.length || !backs.includes(l)) add(l.suffix, l.title, l.holes, l.guessed);
+  // Any two nines numbered 1 to 9 make an eighteen. A nine with most of its holes drawn still counts.
+  const nines = fronts.filter((l) => l.holes.length >= 5);
   for (const a of nines)
     for (const b of nines) {
       if (a === b) continue;
-      const back = b.holes.map((h) => ({ ...h, number: h.number + 9, strokeIndex: undefined }));
       const front = a.holes.map((h) => ({ ...h, strokeIndex: undefined }));
-      out.push(
-        buildCourse(`${id}#${a.suffix}+${b.suffix}`, `${name}: ${a.title} + ${b.title}`, [...front, ...back], features, a.guessed || b.guessed ? [guess] : []),
-      );
+      const back = b.holes.map((h) => ({ ...h, number: h.number + 9, strokeIndex: undefined }));
+      add(`${a.suffix}+${b.suffix}`, `${a.title} + ${b.title}`, [...front, ...back], a.guessed || b.guessed);
     }
   return out;
+}
+
+/** 27 holes numbered straight through become three nines, and 36 become two eighteens. */
+function splitLongNumbering(groups: Map<string, RawHole[]>) {
+  for (const [label, holes] of [...groups]) {
+    const top = Math.max(...holes.map((h) => h.number));
+    if (top <= 18) continue;
+    const size = top <= 27 ? 9 : 18;
+    groups.delete(label);
+    for (const h of holes) {
+      const start = Math.floor((h.number - 1) / size) * size;
+      const part = `${label} ${start + 1}-${start + size}`.trim();
+      groups.set(part, [...(groups.get(part) ?? []), { ...h, number: h.number - start }]);
+    }
+  }
 }
 
 /** The biggest outline of a feature, in flat coordinates. */

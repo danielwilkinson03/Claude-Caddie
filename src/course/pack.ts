@@ -13,7 +13,7 @@ export interface PackedElement extends Omit<OsmElement, 'geometry' | 'members' |
 }
 
 const UNIT = 1e7;
-const KEEP_TAGS = /^(golf|golf:.*|leisure|name|ref|par|handicap|handicap:men|dist:.*|natural|waterway|tunnel)$/;
+const KEEP_TAGS = /^(golf|golf:.*|leisure|holes|name|ref|par|handicap|handicap:men|dist:.*|natural|waterway|tunnel)$/;
 
 function packLine(points: (LatLon | null)[]): PackedLine {
   const out: PackedLine = [];
