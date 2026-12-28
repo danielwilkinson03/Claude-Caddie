@@ -36,11 +36,11 @@ function rest(line: XY[], along: number): XY[] {
   return out.length ? out : [line[line.length - 1]!];
 }
 
-export function fitHole(line: LatLon[], green: Feature | null, me: LatLon | null, w: number, h: number): HoleView {
+export function fitHole(line: LatLon[], green: Feature | null, me: LatLon | null, w: number, h: number, mark: LatLon | null = null): HoleView {
   const flat = projectionAt(line[0]!);
   const xy = line.map(flat.toXY);
   const ring = green && mainRing(green, flat.toXY);
-  const middle = ring && centroid(ring);
+  const middle = ring ? centroid(ring) : mark && flat.toXY(mark);
   const end = middle ?? xy[xy.length - 1]!;
   const mine = me && flat.toXY(me);
   const start = mine ?? xy[0]!;

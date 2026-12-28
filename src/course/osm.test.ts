@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import 'fake-indexeddb/auto';
 import { FAKE_ID, fakeCourse, fakeSpot } from './fakeCourse';
+import { warningsFor } from './notes';
 import { parseCourses, readHoleRef } from './osm';
 import type { OsmElement } from './osm';
 
@@ -23,8 +25,8 @@ describe('reading a downloaded course', () => {
   it('says what is missing instead of guessing', () => {
     expect(course.holes[2]!.green).toBeNull();
     expect(course.holes[3]!.line).toBeNull();
-    expect(course.warnings.join(' ')).toContain('No green distances for hole 3.');
-    expect(course.warnings.join(' ')).toContain('No map for holes 4, 5, 6, 7, 8 and 9.');
+    expect(warningsFor(course, undefined).join(' ')).toContain('No green distances for hole 3.');
+    expect(warningsFor(course, undefined).join(' ')).toContain('No map for holes 4, 5, 6, 7, 8 and 9.');
   });
   it('ignores holes on the neighbouring course', () => {
     const c = first([...fakeCourse.elements, hole(900, '4', 3000, 3000)]);
@@ -72,7 +74,7 @@ describe('awkward map data', () => {
     );
     expect(courses.map((c) => c.id)).toEqual(['way/999#10', 'way/999#11']);
     expect(courses[0]!.holes[1]!.line![0]!.lon).toBeCloseTo(fakeSpot(0, 0).lon, 6);
-    expect(courses[0]!.warnings[0]!).toContain('worked out');
+    expect(warningsFor(courses[0]!, undefined)[0]!).toContain('worked out');
   });
   const run = (from: number, to: number, right: number, label = '') =>
     Array.from({ length: to - from + 1 }, (_, i) => hole(right * 100 + from + i, `${label}${from + i}`, i * 310, right));
@@ -108,7 +110,7 @@ describe('awkward map data', () => {
     const [nine, full] = parse(run(1, 9, 0), 'way/999');
     expect(nine!.holes).toHaveLength(9);
     expect(full!.holes).toHaveLength(18);
-    expect(full!.warnings[0]).toContain('No map for holes 10');
+    expect(warningsFor(full!, undefined)[0]).toContain('No map for holes 10');
   });
   it('joins a front and back nine that are labelled', () => {
     const courses = parse([...run(1, 9, 0, 'Front '), ...run(10, 18, 500, 'Back ')], 'way/999');

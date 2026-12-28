@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { GpsFix, LatLon, Shot } from '../types';
 import './course.css';
-import { judgeGps, measureHole, pickHazards } from './distances';
+import { judgeGps, markedGreen, measureHole, pickHazards } from './distances';
+import type { GpsState as GpsQuality, GreenDistances, HoleDistances } from './distances';
 import { distanceYards } from './geo';
+import { GreenMark } from './GreenMark';
 import { hazardName } from './holeDistances';
+import { markOf, useNotes } from './notes';
 import type { Course, CourseHole, FeatureKind } from './osm';
 import { useCourse } from './saved';
 import { fitHole } from './view';
@@ -13,7 +16,10 @@ export interface HoleMapProps {
   hole: number;
   position: GpsFix | null;
   shots: Shot[];
-  /** Yards to the middle of the green, or null when it can't be measured. Drives the club suggestion. */
+  /**
+   * Yards to the middle of the green, or null when it can't be measured. Drives the club suggestion. Pass it only
+   * while the hole is being played, because it also turns on marking the green.
+   */
   onTargetYards?: (yards: number | null) => void;
 }
 
@@ -23,79 +29,107 @@ const MOVED_ON_YD = 30;
 const LAYERS: FeatureKind[] = ['fairway', 'water', 'tee', 'green', 'bunker'];
 
 export function HoleMap(props: HoleMapProps) {
-  const course = useCourse(props.courseId);
+  const { courseId, onTargetYards } = props;
+  const course = useCourse(courseId);
+  const notes = useNotes(courseId);
   const hole = course?.holes.find((h) => h.number === props.hole);
+  const mark = markOf(notes, props.hole);
+  const gps = judgeGps(props.position, Date.now());
+  const me = props.position && (gps.state === 'good' || gps.state === 'rough') ? props.position : null;
   const mapped = !!course && !!hole?.line;
-  const { onTargetYards } = props;
-  useEffect(() => {
-    if (!mapped) onTargetYards?.(null);
-  }, [mapped, onTargetYards]);
-  if (!course || !hole?.line)
-    return (
-      <div className="notice">
-        {course ? `Hole ${props.hole} isn't on the map, so there are no distances for it.` : 'No map for this course, so no distances to the green.'}
-      </div>
-    );
-  return <MappedHole {...props} course={course} hole={hole} line={hole.line} />;
-}
-
-function MappedHole({
-  course, hole, line, position, shots, onTargetYards,
-}: Omit<HoleMapProps, 'hole'> & { course: Course; hole: CourseHole; line: LatLon[] }) {
-  const gps = judgeGps(position, Date.now());
-  const me = position && (gps.state === 'good' || gps.state === 'rough') ? position : null;
-  const measured = useMemo(() => (me ? measureHole(me, course, hole) : null), [me, course, hole]);
-  const here = me && !measured?.away ? me : null;
+  const measured = useMemo((): HoleDistances | null => {
+    if (!me) return null;
+    if (course && hole?.line) return measureHole(me, course, hole, mark);
+    const green = mark && markedGreen(me, mark);
+    return { away: !!mark && !green, green, hazards: [] };
+  }, [me, course, hole, mark]);
   const green = measured?.green ?? null;
-  const hazards = pickHazards(measured?.hazards ?? [], MAX_HAZARDS, green?.center ?? null);
-  const rough = gps.state === 'rough';
 
   // Only a good position is used to suggest a club.
   const target = gps.state === 'good' && green ? green.center : null;
   useEffect(() => onTargetYards?.(target), [target, onTargetYards]);
 
   let status: string | null = null;
-  if (!hole.green) status = "This green isn't on the map, so there are no green distances.";
+  if (!mapped && !mark)
+    status = course ? `Hole ${props.hole} isn't on the map, so there are no distances for it.` : 'No map for this course, so no distances to the green.';
+  else if (!hole?.green && !mark) status = "This green isn't on the map, so there are no green distances.";
   else if (measured?.away) status = "You're not near this hole, so there are no distances.";
   else if (gps.state === 'useless') status = 'GPS is too weak for distances.';
 
+  // A course without a map is only known by its notes, so there must be some to add to.
+  const canMark = !!onTargetYards && !!courseId && (!!course || !!notes) && !hole?.green;
+
   return (
     <div className="hm">
-      {status ? (
-        <p className="hm-status">{status}</p>
-      ) : (
-        <div className={`hm-green ${rough ? 'rough' : ''}`} aria-label="Yards to the green">
-          <span>
-            <small>Front</small>
-            <b>{green?.front ?? '–'}</b>
-          </span>
-          <span className="hm-center">
-            <small>{green?.onGreen ? 'On the green' : rough ? `Center, ±${gps.yards} yd` : 'Center'}</small>
-            <b>{green?.center ?? '–'}</b>
-          </span>
-          <span>
-            <small>Back</small>
-            <b>{green?.back ?? '–'}</b>
-          </span>
-        </div>
+      {status ? <p className="hm-status">{status}</p> : <GreenNumbers green={green} gps={gps} marked={!hole?.green} />}
+      {canMark && (
+        <GreenMark
+          courseId={courseId}
+          courseName={course?.name ?? notes!.name}
+          hole={props.hole}
+          mark={mark}
+          end={hole?.line?.at(-1) ?? null}
+        />
       )}
-      <div className="hm-body">
-        <HolePicture course={course} hole={hole} line={line} me={here} shots={shots} hazards={hazards} />
-        {hazards.length > 0 && (
-          <ol className="hm-hazards" aria-label="Hazards ahead">
-            {hazards.map((h, i) => (
-              <li key={i} className={h.kind}>
-                <small>
-                  <i>{i + 1}</i>
-                  {hazardName(h)}
-                </small>
-                <b>{h.reach}</b>
-                {h.carry !== null && <span>clear {h.carry}</span>}
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
+      {mapped && (
+        <MappedHole
+          course={course}
+          hole={hole}
+          line={hole.line!}
+          mark={hole.green ? null : mark}
+          me={measured?.away ? null : me}
+          shots={props.shots}
+          hazards={pickHazards(measured?.hazards ?? [], MAX_HAZARDS, green?.center ?? null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function GreenNumbers({ green, gps, marked }: { green: GreenDistances | null; gps: GpsQuality; marked: boolean }) {
+  const rough = gps.state === 'rough';
+  const center = green?.onGreen ? 'On the green' : rough ? `Center, ±${gps.yards} yd` : marked ? 'Center, your mark' : 'Center';
+  return (
+    <div className={`hm-green ${rough ? 'rough' : ''}`} aria-label="Yards to the green">
+      {!marked && (
+        <span>
+          <small>Front</small>
+          <b>{green?.front ?? '–'}</b>
+        </span>
+      )}
+      <span className="hm-center">
+        <small>{center}</small>
+        <b>{green?.center ?? '–'}</b>
+      </span>
+      {!marked && (
+        <span>
+          <small>Back</small>
+          <b>{green?.back ?? '–'}</b>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function MappedHole(props: PictureProps) {
+  const { hazards } = props;
+  return (
+    <div className="hm-body">
+      <HolePicture {...props} />
+      {hazards.length > 0 && (
+        <ol className="hm-hazards" aria-label="Hazards ahead">
+          {hazards.map((h, i) => (
+            <li key={i} className={h.kind}>
+              <small>
+                <i>{i + 1}</i>
+                {hazardName(h)}
+              </small>
+              <b>{h.reach}</b>
+              {h.carry !== null && <span>clear {h.carry}</span>}
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
@@ -104,12 +138,14 @@ interface PictureProps {
   course: Course;
   hole: CourseHole;
   line: LatLon[];
+  /** Middle of the green he marked, when the map has no green. */
+  mark: LatLon | null;
   me: GpsFix | null;
   shots: Shot[];
   hazards: ReturnType<typeof pickHazards>;
 }
 
-function HolePicture({ course, hole, line, me, shots, hazards }: PictureProps) {
+function HolePicture({ course, hole, line, mark, me, shots, hazards }: PictureProps) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [tapped, setTapped] = useState<{ spot: LatLon; from: LatLon | null } | null>(null);
@@ -125,7 +161,7 @@ function HolePicture({ course, hole, line, me, shots, hazards }: PictureProps) {
     return () => watch.disconnect();
   }, []);
 
-  const view = useMemo(() => fitHole(line, hole.green, me, size.w, size.h), [line, hole.green, me, size.w, size.h]);
+  const view = useMemo(() => fitHole(line, hole.green, me, size.w, size.h, mark), [line, hole.green, me, size.w, size.h, mark]);
   const path = (points: LatLon[], close: boolean) => {
     const d = points.map((p) => view.toScreen(p)).map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`);
     return `M${d.join('L')}${close ? 'Z' : ''}`;
