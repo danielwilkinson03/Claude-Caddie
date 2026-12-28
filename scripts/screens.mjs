@@ -70,6 +70,48 @@ const shot = async (name) => {
   await page.screenshot({ path: `screens/${name}.png` });
 };
 
+/** 24 rounds with a rating of 72 and slope of 113, so each differential is simply the strokes over 72. */
+function madeUpRounds() {
+  const DAY = 86_400_000;
+  const overs = [24, 22, 25, 21, 23, 20, 22, 24, 19, 21, 23, 18, 20, 22, 17, 19, 21, 16, 18, 20, 15, 17, 19, 14];
+  const pars = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4];
+  const holes = pars.map((par, i) => ({ number: i + 1, par, strokeIndex: ((i * 7) % 18) + 1 }));
+  const fix = (yards) => ({ lat: yards * YARD, lon: 0, accuracyM: 4, at: 0 });
+  const lengths = { Driver: 240, '3 Wood': 215, '5 Iron': 175, '7 Iron': 150, '9 Iron': 125, PW: 110 };
+  const clubs = Object.keys(lengths).map((name, order) => ({ id: `x${order}`, name, carryYards: null, order: 20 + order }));
+  const rounds = overs.map((over, r) => ({
+    id: `made-up-${r}`,
+    courseId: null,
+    courseName: r % 2 ? 'Example Links' : 'Sample Creek Golf Club',
+    startedAt: Date.now() - (30 - r) * 6 * DAY,
+    finishedAt: Date.now() - (30 - r) * 6 * DAY + 1,
+    holes,
+    currentHole: 18,
+    scores: Object.fromEntries(
+      holes.map((h, i) => {
+        const at = (i * 5 + r) % 18;
+        const strokes = h.par + (at < over - 18 ? 2 : at < over ? 1 : 0);
+        const fairway = h.par === 3 ? null : ['hit', 'left', 'hit', 'right', 'right'][(i + r) % 5];
+        return [h.number, { strokes, putts: (i + r) % 9 ? 2 : 3, penalties: (i + r) % 13 ? 0 : 1, fairway }];
+      }),
+    ),
+    shots: clubs.slice(0, r < 3 ? 6 : 5).map((club, i) => ({
+      id: `made-up-${r}-${i}`,
+      hole: i + 1,
+      club: club.id,
+      start: fix(0),
+      end: fix(lengths[club.name] + ((r * 7 + i * 3) % 25) - 12),
+      at: r * 100 + i,
+    })),
+    tee: { rating: 72, slope: 113 },
+  }));
+  const docs = [
+    ...clubs.map((value) => ({ collection: 'clubs', id: value.id, value })),
+    ...rounds.map((value) => ({ collection: 'rounds', id: value.id, value })),
+  ];
+  return { app: 'claude-caddie', version: 2, exportedAt: Date.now(), docs };
+}
+
 await walkTo(0);
 await page.goto(ORIGIN);
 await shot('01-home');
@@ -152,6 +194,32 @@ await page.reload();
 await see('Start round');
 await tap('Rounds');
 await see('5 (+1)');
+await tap('Back');
+
+// Statistics: honest with one short round, then right with a backup of made-up rounds.
+await tap('Stats');
+await see('Not enough rounds yet');
+await see('Play 10 more rounds');
+await shot('13-stats-too-few');
+await tap('Back');
+await tap('Settings');
+await page.locator('input[type=file]').setInputFiles({
+  name: 'backup.json',
+  mimeType: 'application/json',
+  buffer: Buffer.from(JSON.stringify(madeUpRounds())),
+});
+await tap('Restore', true);
+await see('Backup restored.');
+await tap('Back');
+await tap('Stats');
+await see('From your best 8 rounds of the last 20.');
+assert.equal(await page.locator('.handicap .hero').textContent(), '16.8'); // The lowest 8 of the last 20 average 16.75.
+await page.getByText("How it's worked out").tap();
+await shot('14-stats');
+for (const [i, heading] of ['Scores', 'Average over par', 'Greens and putting', 'Club distances'].entries()) {
+  await page.getByRole('heading', { name: heading, exact: true }).evaluate((h) => h.scrollIntoView());
+  await shot(`15-stats-${i + 1}`);
+}
 
 await browser.close();
 assert.deepEqual(outside, [], 'nothing should need a connection');
