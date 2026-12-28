@@ -97,6 +97,11 @@ it('carries on where it stopped, and gives up when nothing answers', async () =>
   await downloadPhotos([property], none);
   expect(none.mock.calls.length).toBeLessThan(14);
 
+  // When writing fails, as on a full phone, it stops rather than use up data. This isn't base64, so it can't be written.
+  const wasted = vi.fn(() => Promise.resolve({ base64: '!', whole: true }));
+  await downloadPhotos([property], wasted);
+  expect(wasted.mock.calls.length).toBeLessThan(8);
+
   let left = 5;
   await downloadPhotos([property], () => (left-- > 0 ? Promise.resolve({ base64: 'AAAA', whole: true }) : Promise.reject(new Error('lost signal'))));
   // One request in three fails, which mustn't stop the rest.

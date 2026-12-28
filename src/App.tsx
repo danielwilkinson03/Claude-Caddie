@@ -31,7 +31,8 @@ export function App() {
   const [view, setView] = useState<View>(active ? { name: 'round', id: active.id } : { name: 'home' });
   const saveError = useSaveError();
   const courses = useSavedCourses();
-  usePhotoDownloads(active ? courses.filter((c) => active.courseId && propertyId(active.courseId) === c.id) : courses);
+  const playing = view.name === 'round' ? active : null;
+  usePhotoDownloads(playing ? courses.filter((c) => playing.courseId && propertyId(playing.courseId) === c.id) : courses);
   const home = () => setView({ name: 'home' });
   const play = (id: string) => setView({ name: 'round', id });
   const openRound = (id: string) => setView({ name: 'finished', id, back: view });

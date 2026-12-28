@@ -161,7 +161,9 @@ function CourseRow({ item, saved, browse, onPick, onOptions }: { item: Playable;
       {photos.total > 0 && (
         <p className="cp-photos muted">
           {photos.done < photos.total
-            ? `Saving satellite photos, ${photos.done} of ${photos.total}`
+            ? photos.cantSave
+              ? "Satellite photos couldn't be saved. Check that the phone has free space."
+              : `Saving satellite photos, ${photos.done} of ${photos.total}`
             : photos.some
               ? 'Satellite photos saved'
               : 'No satellite photos here, so the map is drawn'}

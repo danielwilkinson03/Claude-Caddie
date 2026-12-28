@@ -128,6 +128,8 @@ export interface Photo {
 type Saved = ReadonlyMap<string, Photo | null>;
 
 let saved: Saved = new Map();
+/** The last photo couldn't be written, most likely because the phone is full. */
+let cantSave = false;
 let opening: Promise<void> | null = null;
 let folderUrl = '';
 const listeners = new Set<() => void>();
@@ -247,13 +249,24 @@ export async function downloadPhotos(courses: SavedCourse[], load: LoadPhoto = l
   let failures = 0;
   const work = async () => {
     for (let s = todo.shift(); s && failures < GIVE_UP_AFTER && !stop(); s = todo.shift()) {
+      let picture: Picture | null;
       try {
-        await keep(s.key, await load(s));
+        picture = await load(s);
         failures = 0;
       } catch {
         // The service drops a request now and then, so this one goes to the back of the line.
         failures++;
         todo.push(s);
+        continue;
+      }
+      try {
+        await keep(s.key, picture);
+        cantSave = false;
+      } catch {
+        // Fetching more would only use up data.
+        todo.length = 0;
+        cantSave = true;
+        listeners.forEach((l) => l());
       }
     }
   };
@@ -265,7 +278,7 @@ let getMissing: (() => void) | null = null;
 
 /**
  * Fetches missing photos in the background while the app is open. While photos are missing it keeps trying, less and
- * less often. During a round, pass only the course being played, to spare the battery and a weak signal.
+ * less often. On the round screen, pass only the course being played, to spare the battery and a weak signal.
  */
 export function usePhotoDownloads(courses: SavedCourse[]) {
   // Saving anything, such as a shot, makes a new list. Only a new or updated course should start this again.
@@ -288,7 +301,10 @@ export function usePhotoDownloads(courses: SavedCourse[]) {
         .then(async () => {
           if (stopped) return;
           await openPhotos();
+          const before = saved.size;
           if (navigator.onLine) await downloadPhotos(latest.current, loadPhoto, () => stopped);
+          // A patchy connection that gets some through is worth trying again soon.
+          if (saved.size > before) pause = RETRY_MS;
         })
         // Until the next try the drawn map shows.
         .catch(() => undefined)
@@ -315,13 +331,14 @@ export function usePhotoDownloads(courses: SavedCourse[]) {
   }, [which]);
 }
 
-/** How many of a course's photo squares are on the phone, and whether any has a photo. */
-export function usePhotoProgress(course: SavedCourse | undefined): { done: number; total: number; some: boolean } {
+/** How many of a course's photo squares are on the phone, and whether any has a photo. `cantSave` means the phone has no room. */
+export function usePhotoProgress(course: SavedCourse | undefined): { done: number; total: number; some: boolean; cantSave: boolean } {
   const have = useSaved();
+  const full = useSyncExternalStore(subscribe, () => cantSave);
   return useMemo(() => {
     const all = course ? squaresFor(course) : [];
-    return { done: all.filter((s) => have.has(s.key)).length, total: all.length, some: all.some((s) => have.get(s.key)) };
-  }, [course, have]);
+    return { done: all.filter((s) => have.has(s.key)).length, total: all.length, some: all.some((s) => have.get(s.key)), cantSave: full };
+  }, [course, have, full]);
 }
 
 export interface PlacedPhoto {
