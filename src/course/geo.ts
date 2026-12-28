@@ -1,10 +1,9 @@
 // Distance maths. Every distance the app shows comes from here, never from Claude.
 // Kept free of React and storage so it can be tested on its own.
 
-export interface LatLon {
-  lat: number;
-  lon: number;
-}
+import type { LatLon } from '../types';
+
+export type { LatLon };
 
 /** A point in metres east (x) and north (y) of some nearby origin. */
 export interface XY {
@@ -70,18 +69,18 @@ export interface LineHit {
 
 export function lineLength(line: XY[]): number {
   let total = 0;
-  for (let i = 1; i < line.length; i++) total += dist(line[i - 1], line[i]);
+  for (let i = 1; i < line.length; i++) total += dist(line[i - 1]!, line[i]!);
   return total;
 }
 
 /** Closest place on a line to a point. */
 export function nearestOnLine(p: XY, line: XY[]): LineHit {
-  let best: LineHit = { along: 0, away: line.length ? dist(p, line[0]) : Infinity, side: 'left' };
+  let best: LineHit = { along: 0, away: line.length ? dist(p, line[0]!) : Infinity, side: 'left' };
   let travelled = 0;
   let found = false;
   for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1];
-    const b = line[i];
+    const a = line[i - 1]!;
+    const b = line[i]!;
     const len = dist(a, b);
     if (len === 0) continue;
     const dx = (b.x - a.x) / len;
@@ -101,10 +100,10 @@ export function nearestOnLine(p: XY, line: XY[]): LineHit {
 /** Adds points so that no gap is longer than `step` metres. */
 export function densify(line: XY[], step: number): XY[] {
   if (line.length === 0) return [];
-  const out: XY[] = [line[0]];
+  const out: XY[] = [line[0]!];
   for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1];
-    const b = line[i];
+    const a = line[i - 1]!;
+    const b = line[i]!;
     const n = Math.max(1, Math.ceil(dist(a, b) / step));
     for (let k = 1; k <= n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
   }
@@ -114,8 +113,8 @@ export function densify(line: XY[], step: number): XY[] {
 export function pointInRing(p: XY, ring: XY[]): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i];
-    const b = ring[j];
+    const a = ring[i]!;
+    const b = ring[j]!;
     if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
   }
   return inside;
@@ -124,15 +123,15 @@ export function pointInRing(p: XY, ring: XY[]): boolean {
 /** Middle of an area, weighted by its shape (not by how many points were drawn). */
 export function centroid(ring: XY[]): XY {
   // Measured from the first point so that large coordinates don't lose precision.
-  const o = ring[0];
+  const o = ring[0]!;
   let area = 0;
   let x = 0;
   let y = 0;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const ax = ring[j].x - o.x;
-    const ay = ring[j].y - o.y;
-    const bx = ring[i].x - o.x;
-    const by = ring[i].y - o.y;
+    const ax = ring[j]!.x - o.x;
+    const ay = ring[j]!.y - o.y;
+    const bx = ring[i]!.x - o.x;
+    const by = ring[i]!.y - o.y;
     const c = ax * by - bx * ay;
     area += c;
     x += (ax + bx) * c;
@@ -153,10 +152,10 @@ export function crossings(from: XY, through: XY, ring: XY[]): number[] {
   const dy = (through.y - from.y) / len;
   const out: number[] = [];
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const ax = ring[j].x - from.x;
-    const ay = ring[j].y - from.y;
-    const bx = ring[i].x - from.x;
-    const by = ring[i].y - from.y;
+    const ax = ring[j]!.x - from.x;
+    const ay = ring[j]!.y - from.y;
+    const bx = ring[i]!.x - from.x;
+    const by = ring[i]!.y - from.y;
     const sa = dx * ay - dy * ax;
     const sb = dx * by - dy * bx;
     if (sa >= 0 === sb >= 0) continue;

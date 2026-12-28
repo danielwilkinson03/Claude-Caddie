@@ -18,7 +18,7 @@ const oval = (up: number, right: number, halfUp: number, halfRight: number): Lat
     const a = (i / 36) * 2 * Math.PI;
     return fakeSpot(up + halfUp * Math.cos(a), right + halfRight * Math.sin(a));
   });
-  return [...points, points[0]];
+  return [...points, points[0]!];
 };
 const box = (up1: number, right1: number, up2: number, right2: number): LatLon[] => [
   fakeSpot(up1, right1),

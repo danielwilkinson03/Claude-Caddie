@@ -1,0 +1,27 @@
+import type { Doc } from './backend';
+
+/**
+ * How saved data moves from one app version to the next.
+ *
+ * To change how anything is stored: append a function that turns the previous shape into the new one, and add a
+ * test that upgrades test/fixtures/saved-v<previous>.json. Never edit or remove an existing entry.
+ * migrations[0] upgrades version 1 to version 2, and so on.
+ */
+export type Migration = (docs: Doc[]) => Doc[];
+
+export const migrations: Migration[] = [];
+
+export const META = { collection: 'meta', id: 'schema' } as const;
+
+export class NewerDataError extends Error {
+  constructor() {
+    super('This data was saved by a newer version of the app. Install the latest version to open it.');
+  }
+}
+
+/** Returns upgraded documents. */
+export function migrate(docs: Doc[], from: number, steps: Migration[] = migrations): Doc[] {
+  const current = steps.length + 1;
+  if (from > current) throw new NewerDataError();
+  return steps.slice(from - 1).reduce((acc, step) => step(acc), docs);
+}

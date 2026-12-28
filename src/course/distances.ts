@@ -2,6 +2,7 @@
 // Anything that can't be measured honestly comes back as null, never as an estimate.
 
 import { centroid, crossings, densify, dist, lineLength, nearestOnLine, pointInRing, projectionAt, YARDS_PER_METRE } from './geo';
+import type { GpsFix } from '../types';
 import type { LatLon, XY } from './geo';
 import { mainRing } from './osm';
 import type { Course, CourseHole, Feature } from './osm';
@@ -19,11 +20,6 @@ const IN_PLAY_M = 45;
 /** Hazards of one kind on one side, closer together than this, are shown as one. */
 const MERGE_M = 15;
 
-export interface Fix extends LatLon {
-  accuracyM: number;
-  at: number;
-}
-
 export type GpsState =
   | { state: 'none' }
   | { state: 'old'; seconds: number }
@@ -31,7 +27,7 @@ export type GpsState =
   | { state: 'rough'; yards: number; seconds: number | null }
   | { state: 'good'; yards: number };
 
-export function judgeGps(fix: Fix | null, now: number): GpsState {
+export function judgeGps(fix: GpsFix | null, now: number): GpsState {
   if (!fix || !Number.isFinite(fix.lat) || !Number.isFinite(fix.lon)) return { state: 'none' };
   const age = now - fix.at;
   if (!(age < DEAD_FIX_MS)) return { state: 'old', seconds: Math.round(age / 1000) };
@@ -82,7 +78,7 @@ export function greenDistances(from: LatLon, green: Feature): GreenDistances | n
   if (pointInRing(me, ring)) return { front: null, center, back: null, onGreen: true };
   const hits = crossings(me, middle, ring);
   if (hits.length < 2) return { front: null, center, back: null, onGreen: false };
-  return { front: yd(hits[0]), center, back: yd(hits[hits.length - 1]), onGreen: false };
+  return { front: yd(hits[0]!), center, back: yd(hits[hits.length - 1]!), onGreen: false };
 }
 
 interface Found {

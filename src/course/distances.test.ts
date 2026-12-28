@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { hazardsAhead, judgeGps, measureHole, pickHazards } from './distances';
 import { FAKE_ID, fakeCourse, fakeSpot } from './fakeCourse';
 import { parseCourses } from './osm';
+import type { CourseHole } from './osm';
 
-const [course] = parseCourses(FAKE_ID, 'Example', fakeCourse.elements);
-const [one, , three, four] = course.holes;
+const course = parseCourses(FAKE_ID, 'Example', fakeCourse.elements)[0]!;
+const [one, two, three, four] = course.holes as [CourseHole, CourseHole, CourseHole, CourseHole];
 const near = (n: number | null | undefined, want: number) => expect(Math.abs((n ?? NaN) - want)).toBeLessThanOrEqual(1);
 
 describe('green distances', () => {
@@ -15,6 +16,9 @@ describe('green distances', () => {
   it('measures along the line he is playing from the side', () => {
     const g = measureHole(fakeSpot(400, -100), course, one).green!;
     near(g.front, 88); near(g.center, 100); near(g.back, 112);
+  });
+  it('measures a hole that was drawn backwards', () => {
+    near(measureHole(fakeSpot(400, 200), course, two).green!.center, 160);
   });
   it('drops front and back once he is on the green', () => {
     expect(measureHole(fakeSpot(395), course, one).green).toMatchObject({ onGreen: true, front: null, back: null });
@@ -34,20 +38,20 @@ describe('hazards', () => {
     expect(fromTee.map((h) => [h.kind, h.side, h.count])).toEqual([
       ['water', 'right', 1], ['bunker', 'left', 2], ['water', 'across', 1], ['bunker', 'right', 1],
     ]);
-    near(fromTee[0].reach, 152); near(fromTee[0].carry, 205);
-    near(fromTee[1].reach, 221); near(fromTee[1].carry, 257);
+    near(fromTee[0]!.reach, 152); near(fromTee[0]!.carry, 205);
+    near(fromTee[1]!.reach, 221); near(fromTee[1]!.carry, 257);
   });
   it('gives no carry for a stream, whose width is not on the map', () => {
-    near(fromTee[2].reach, 300);
-    expect(fromTee[2].carry).toBeNull();
+    near(fromTee[2]!.reach, 300);
+    expect(fromTee[2]!.carry).toBeNull();
   });
   it('drops hazards he has passed', () => {
     const left = hazardsAhead(fakeSpot(270), one, course.features);
     expect(left.map((h) => h.kind)).toEqual(['water', 'bunker']);
-    near(left[0].reach, 30);
+    near(left[0]!.reach, 30);
   });
   it('skips easy carries only when space is short', () => {
-    const h = (reach: number, carry: number) => ({ ...fromTee[1], reach, carry });
+    const h = (reach: number, carry: number) => ({ ...fromTee[1]!, reach, carry });
     const all = [h(30, 40), h(150, 160), h(200, 210)];
     expect(pickHazards(all, 3)).toHaveLength(3);
     expect(pickHazards(all, 2).map((x) => x.reach)).toEqual([150, 200]);

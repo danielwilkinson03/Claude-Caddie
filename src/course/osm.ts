@@ -71,7 +71,7 @@ function kindOf(tags: Record<string, string>): FeatureKind | null {
 }
 
 const same = (a: LatLon, b: LatLon) => a.lat === b.lat && a.lon === b.lon;
-const isClosed = (l: LatLon[]) => l.length >= 4 && same(l[0], l[l.length - 1]);
+const isClosed = (l: LatLon[]) => l.length >= 4 && same(l[0]!, l[l.length - 1]!);
 
 /** Splits a line wherever the download cut it off. */
 function pieces(geometry: (LatLon | null)[] | undefined): LatLon[][] {
@@ -98,12 +98,12 @@ function join(parts: LatLon[][]): LatLon[][] {
     while (grew && !isClosed(line)) {
       grew = false;
       for (let i = 0; i < open.length; i++) {
-        const o = open[i];
-        const end = line[line.length - 1];
-        if (same(end, o[0])) line = [...line, ...o.slice(1)];
-        else if (same(end, o[o.length - 1])) line = [...line, ...o.slice(0, -1).reverse()];
-        else if (same(line[0], o[o.length - 1])) line = [...o, ...line.slice(1)];
-        else if (same(line[0], o[0])) line = [...o.slice(1).reverse(), ...line];
+        const o = open[i]!;
+        const end = line[line.length - 1]!;
+        if (same(end, o[0]!)) line = [...line, ...o.slice(1)];
+        else if (same(end, o[o.length - 1]!)) line = [...line, ...o.slice(0, -1).reverse()];
+        else if (same(line[0]!, o[o.length - 1]!)) line = [...o, ...line.slice(1)];
+        else if (same(line[0]!, o[0]!)) line = [...o.slice(1).reverse(), ...line];
         else continue;
         open.splice(i, 1);
         grew = true;
@@ -137,9 +137,9 @@ interface RawHole {
 export function readHoleRef(ref: string | undefined): { number: number; group: string } | null {
   const m = ref?.trim().match(/^(\D*?)[\s\-#]*(\d{1,2})[\s\-]*(\D*)$/);
   if (!m) return null;
-  const number = Number(m[2]);
+  const number = Number(m[2]!);
   if (number < 1 || number > 36) return null;
-  return { number, group: (m[1] || m[3]).replace(/\b(hole|no\.?)\b/gi, '').trim() };
+  return { number, group: (m[1]! || m[3]!).replace(/\b(hole|no\.?)\b/gi, '').trim() };
 }
 
 function wholeNumber(text: string | undefined, min: number, max: number): number | undefined {
@@ -148,14 +148,14 @@ function wholeNumber(text: string | undefined, min: number, max: number): number
 }
 
 function parFromLength(line: LatLon[]): number {
-  const p = projectionAt(line[0]);
+  const p = projectionAt(line[0]!);
   const yards = lineLength(line.map(p.toXY)) * YARDS_PER_METRE;
   return yards < 240 ? 3 : yards < 475 ? 4 : 5;
 }
 
 /** Finds the green a hole finishes on, and flips the hole if it was drawn from green to tee. */
 function matchGreen(line: LatLon[], greens: Feature[]): { line: LatLon[]; green: Feature | null } {
-  const p = projectionAt(line[0]);
+  const p = projectionAt(line[0]!);
   const gap = (point: LatLon, g: Feature) =>
     Math.min(
       ...g.rings.map((r) => {
@@ -172,11 +172,11 @@ function matchGreen(line: LatLon[], greens: Feature[]): { line: LatLon[]; green:
       },
       { g: null, d: Infinity },
     );
-  const end = closest(line[line.length - 1]);
+  const end = closest(line[line.length - 1]!);
   if (end.d <= GREEN_MATCH_M) {
     return { line, green: end.g };
   }
-  const start = closest(line[0]);
+  const start = closest(line[0]!);
   if (start.d === 0) return { line: [...line].reverse(), green: start.g };
   return { line, green: null };
 }
@@ -189,14 +189,14 @@ function chain(holes: RawHole[]): RawHole[][] {
   const byNumber = new Map<number, RawHole[]>();
   for (const h of holes) byNumber.set(h.number, [...(byNumber.get(h.number) ?? []), h]);
   const numbers = [...byNumber.keys()].sort((a, b) => a - b);
-  const p = projectionAt(holes[0].line[0]);
-  const loops: RawHole[][] = byNumber.get(numbers[0])!.map((h) => [h]);
+  const p = projectionAt(holes[0]!.line[0]!);
+  const loops: RawHole[][] = byNumber.get(numbers[0]!)!.map((h) => [h]);
   for (const n of numbers.slice(1)) {
     const next = [...byNumber.get(n)!];
     const pairs = loops
       .flatMap((loop) => {
-        const last = loop[loop.length - 1].line;
-        return next.map((h) => ({ loop, h, d: dist(p.toXY(last[last.length - 1]), p.toXY(h.line[0])) }));
+        const last = loop[loop.length - 1]!.line;
+        return next.map((h) => ({ loop, h, d: dist(p.toXY(last[last.length - 1]!), p.toXY(h.line[0]!)) }));
       })
       .sort((a, b) => a.d - b.d);
     const usedLoops = new Set<RawHole[]>();
@@ -212,7 +212,7 @@ function chain(holes: RawHole[]): RawHole[][] {
   return loops;
 }
 
-const listed = (n: number[]) => (n.length === 1 ? `hole ${n[0]}` : `holes ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
+const listed = (n: number[]) => (n.length === 1 ? `hole ${n[0]!}` : `holes ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]!}`);
 
 function buildCourse(id: string, name: string, raw: RawHole[], features: Feature[], warnings: string[]): Course {
   const byNumber = new Map(raw.map((h) => [h.number, h]));
@@ -273,9 +273,9 @@ export function parseCourses(id: string, name: string, elements: OsmElement[]): 
     const drawn = pieces(e.geometry);
     if (!ref || drawn.length !== 1) continue;
     if (area.length) {
-      const p = projectionAt(drawn[0][0]);
+      const p = projectionAt(drawn[0]![0]!);
       const rings = area.map((r) => r.map(p.toXY));
-      const points = densify(drawn[0].map(p.toXY), 10);
+      const points = densify(drawn[0]!.map(p.toXY), 10);
       const inside = points.filter((q) => rings.some((r) => pointInRing(q, r))).length;
       if (inside * 2 < points.length) continue;
     }
@@ -285,7 +285,7 @@ export function parseCourses(id: string, name: string, elements: OsmElement[]): 
       group: loopNames.get(e.id) ?? e.tags['golf:course:name'] ?? ref.group,
       par: wholeNumber(e.tags.par, 3, 7) ?? null,
       strokeIndex: wholeNumber(e.tags['handicap:men'] ?? e.tags.handicap, 1, 18),
-      ...matchGreen(drawn[0], greens),
+      ...matchGreen(drawn[0]!, greens),
     });
   }
   if (!raw.length) return [];
@@ -298,17 +298,17 @@ export function parseCourses(id: string, name: string, elements: OsmElement[]): 
     if (!clash) loops.push({ label, holes, guessed: false });
     else
       chain(holes)
-        .sort((a, b) => b.length - a.length || a[0].osmId - b[0].osmId)
-        .forEach((c) => loops.push({ label: `${label} from tee ${c[0].osmId}`.trim(), holes: c, guessed: true }));
+        .sort((a, b) => b.length - a.length || a[0]!.osmId - b[0]!.osmId)
+        .forEach((c) => loops.push({ label: `${label} from tee ${c[0]!.osmId}`.trim(), holes: c, guessed: true }));
   }
 
-  if (loops.length === 1 && !loops[0].guessed) return [buildCourse(id, name, loops[0].holes, features, [])];
+  if (loops.length === 1 && !loops[0]!.guessed) return [buildCourse(id, name, loops[0]!.holes, features, [])];
   const out: Course[] = [];
   let letter = 0;
   const named = loops.map((l) => ({
     ...l,
     // The id keeps the map's own hole number, so a saved round still opens the right loop later.
-    suffix: l.guessed ? String(l.holes[0].osmId) : l.label || 'main',
+    suffix: l.guessed ? String(l.holes[0]!.osmId) : l.label || 'main',
     title: l.guessed ? `Course ${String.fromCharCode(65 + letter++)}` : l.label || 'Main course',
   }));
   const guess = 'This property has holes that share numbers, so the app worked out which belong together. Check the map on each hole.';
@@ -337,7 +337,7 @@ export function mainRing(f: Feature, toXY: (p: LatLon) => XY): XY[] | null {
     const c = centroid(ring);
     let a = 0;
     for (let i = 1; i < ring.length; i++)
-      a += (ring[i - 1].x - c.x) * (ring[i].y - c.y) - (ring[i].x - c.x) * (ring[i - 1].y - c.y);
+      a += (ring[i - 1]!.x - c.x) * (ring[i]!.y - c.y) - (ring[i]!.x - c.x) * (ring[i - 1]!.y - c.y);
     if (Math.abs(a) > bestArea) {
       bestArea = Math.abs(a);
       best = ring;
