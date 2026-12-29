@@ -2,9 +2,9 @@
 
 This lets you ask Claude about your golf in the Claude app, on your phone or computer. It costs nothing.
 
-**How it works.** Claude can't reach into another app on your phone, so Claude Caddie sends a copy of your golf summaries to a small private service in your own Cloudflare account. Claude reads them there. Claude can look, but can't change anything.
+**How it works.** Claude can't reach into another app on your phone, so Claude Caddie sends a copy of your golf summaries to a small private service in your own Cloudflare account. Claude reads them there. Claude can look, and can suggest advice, but nothing is saved until you keep it in the app.
 
-**What is sent:** course names, dates, scores, putts, penalties, shot lengths, club distances, and your distances to the green when you ask a question on the course. Your GPS positions are never sent.
+**What is sent:** course names, dates, scores, putts, penalties, shot lengths, club distances, your distances to the green when you ask a question on the course, and the hole lengths, hazards and planned shots of a course you ask a game plan for. Advice you kept is sent too, so Claude can follow up. Your GPS positions are never sent.
 
 You need the Claude Caddie app on your phone and a computer with a web browser. You do this once.
 
@@ -29,12 +29,14 @@ Do this straight after step 1, because the first phone to connect owns the servi
 2. Enter the address shown in Claude Caddie's Settings. It is the same address with `/mcp` at the end.
 3. If it asks how to sign in, choose **OAuth** or **Sign in now**. Add the connector, then choose **Connect**.
 4. A page asks for a code. On your phone, tap **Get a code** in Claude Caddie's Settings and type it in.
-5. The first time Claude uses the connector, choose to always allow it. It is read-only.
+5. The first time Claude uses the connector, choose to always allow it. That is safe: it can only read your golf data and send suggestions, which wait for your OK in Claude Caddie.
 
 It now works in the Claude app on your phone too, because connectors belong to your Claude account.
 
 ## 4. Try it
 In Claude Caddie, tap **Ask Claude** and pick a question. The Claude app opens with it typed in. Tap send.
+
+For a game plan, download the course first. Then tap **Ask Claude** and **Game plan from Claude**, and send the question. When Claude says it has sent the plan, go back to Claude Caddie and keep the holes you like. You need signal for this part. After that, the plan works without signal: look under **Courses**, or tap **Ask Claude** on the hole.
 
 ## Starting over
 You need this if you reinstall Claude Caddie or change phones, or if it says the service is already connected to another copy of the app.

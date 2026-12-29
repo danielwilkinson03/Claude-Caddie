@@ -1,43 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
 import { useGps } from '../gps/gps';
 import { useDoc } from '../storage/store';
 import { Icon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
+import { AdviceHere, PlanACourse } from './AdviceHere';
 import type { ClaudeScreenProps } from './ClaudeScreen';
 import { measureFromHere } from './distances';
-import { syncNow, useLink } from './link';
-import { openClaude } from './openClaude';
+import { syncNow } from './link';
 import { placeOf, SUGGESTIONS } from './prompt';
-import { useOnline } from './useOnline';
+import { Unsent, useAsk } from './useAsk';
 
 /** Sends the latest shots and scores, then opens the Claude app with the question typed in. */
 export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) {
-  const link = useLink();
-  const online = useOnline();
   const round = useDoc('rounds', roundId);
   const place = placeOf(roundId, hole);
-  const [waiting, setWaiting] = useState<string | null>(null);
-  const [unsent, setUnsent] = useState<string | null>(null);
-  const shown = useRef(true);
-  useEffect(() => {
-    shown.current = true;
-    return () => {
-      shown.current = false;
-    };
-  }, []);
+  const { ask, waiting, unsent, connected, online, canAsk } = useAsk();
 
-  const ask = async (question: string) => {
-    setUnsent(null);
-    setWaiting(question);
-    let sent: boolean;
-    if (round && hole !== null) {
-      const distances = await measureFromHere(round, hole).catch(() => null);
-      sent = await syncNow({ roundId: round.id, hole, at: Date.now(), distances });
-    } else sent = await syncNow();
-    if (!shown.current) return;
-    setWaiting(null);
-    if (sent) openClaude(question);
-    else setUnsent(question);
+  const send = async () => {
+    if (!round || hole === null) return syncNow();
+    const distances = await measureFromHere(round, hole).catch(() => null);
+    return syncNow({ roundId: round.id, hole, at: Date.now(), distances });
   };
 
   const about = round && place === 'finished' ? ` The round is ${round.courseName}, roundId ${round.id}.` : '';
@@ -46,7 +27,7 @@ export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) 
   return (
     <Screen title="Ask Claude" onBack={onClose}>
       {place === 'playing' && <KeepGpsOn />}
-      {link.connected === false && (
+      {connected === false && (
         <p className="notice">Claude can't see your golf data yet. Set it up once in Settings, under Claude.</p>
       )}
       {!online && (
@@ -54,12 +35,13 @@ export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) 
           No connection. Claude needs signal, but distances, shots and scores still work.
         </p>
       )}
+      <AdviceHere roundId={roundId} hole={hole} />
       {SUGGESTIONS[place].map(({ label, question }) => (
         <button
           key={label}
           className="btn item"
-          disabled={!link.connected || !online || waiting !== null}
-          onClick={() => void ask(`${now}${question}${about} Use my Claude Caddie data.`)}
+          disabled={!canAsk}
+          onClick={() => void ask(`${now}${question}${about} Use my Claude Caddie data.`, send)}
         >
           <span className="grow">
             {label}
@@ -68,6 +50,7 @@ export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) 
           <Icon name="next" />
         </button>
       ))}
+      {place === 'home' && <PlanACourse />}
       {waiting && (
         <p role="status">
           {place === 'playing'
@@ -75,17 +58,7 @@ export function OpenClaudeScreen({ roundId, hole, onClose }: ClaudeScreenProps) 
             : 'Sending your latest shots to Claude...'}
         </p>
       )}
-      {unsent && (
-        <div className="notice" role="alert">
-          <p>
-            {link.problem ?? "Couldn't send your latest shots."} Claude may be missing your most recent shots and
-            scores.
-          </p>
-          <button className="btn" onClick={() => openClaude(unsent)}>
-            Open Claude anyway
-          </button>
-        </div>
-      )}
+      <Unsent question={unsent} missing="Claude may be missing your most recent shots and scores." />
       <p className="muted">Opens the Claude app with your question typed in. Change it there if you like, then send.</p>
     </Screen>
   );

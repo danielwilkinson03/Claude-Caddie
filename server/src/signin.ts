@@ -26,6 +26,7 @@ const TITLE = 'Connect Claude to your golf data';
 const form = (handle: string, error = '') => `
 ${error && `<p class="error" role="alert">${error}</p>`}
 <p>This lets Claude read your scores, shots and club distances. It can't change them.</p>
+<p>Claude can also suggest hole plans and things to work on. Nothing is saved until you keep it in Claude Caddie.</p>
 <p>In Claude Caddie on your phone, open <b>Settings</b>, tap <b>Get a code</b>, and type it here.</p>
 <form method="post"><input type="hidden" name="handle" value="${handle}">
 <input name="code" aria-label="Code" autocomplete="off" autocapitalize="characters" maxlength="12" required autofocus>

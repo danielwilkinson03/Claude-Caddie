@@ -17,6 +17,9 @@ How to answer
 - Write plain text with short paragraphs. You may use **bold** and "- " lists. Don't use tables, headings or links.
 - You can read the golfer's data but not change it. If they ask you to change a score, shot or club, tell them to do it in the app.`;
 
+export const gamePlanQuestion = (course: string) =>
+  `Make me a game plan for ${course}. Go hole by hole: what to hit off the tee, where to miss and what to avoid. Then send it to Claude Caddie so I can keep it. Use my Claude Caddie data.`;
+
 export type Place = 'playing' | 'finished' | 'home';
 
 export const placeOf = (roundId: string | null, hole: number | null): Place =>

@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { activeRound } from '../round/round';
 import { store } from '../storage/store';
-import type { Club, Round } from '../types';
+import type { Advice, Club, Round } from '../types';
+import { adviceFor, ideasFrom } from './advice';
+import { chosenCourse, courseForClaude } from './coursePlan';
 import { clubStats, currentHole, gameStats, roundDetail } from './gameData';
 import { forgetSecret, readSecret, saveSecret } from './keyVault';
 
@@ -81,9 +83,22 @@ export interface Measured {
 }
 const DISTANCES_LAST_MS = 5 * 60_000;
 
+/** What Claude is told besides rounds and clubs. */
+export interface Extras {
+  measured?: Measured | null;
+  /** The course he wants a game plan for. */
+  course?: object | null;
+  /** What he has kept from Claude. */
+  advice?: Advice[];
+}
+
 /** Every summary Claude can read, by name. The names are part of the service's interface (server/src/phone.ts). */
-export function buildDocs(rounds: Round[], clubs: Club[], measured: Measured | null = null): Record<string, string> {
-  const docs: Record<string, unknown> = { stats: gameStats(rounds), clubs: clubStats(clubs, rounds) };
+export function buildDocs(rounds: Round[], clubs: Club[], { measured = null, course = null, advice = [] }: Extras = {}): Record<string, string> {
+  const docs: Record<string, unknown> = {
+    stats: { ...gameStats(rounds), adviceHeKept: ideasFrom(advice).map(({ kind, text }) => ({ kind, text })) },
+    clubs: clubStats(clubs, rounds),
+  };
+  if (course) docs.course = course;
   for (const round of rounds) docs[`round:${round.id}`] = roundDetail(round, clubs);
   const playing = activeRound(rounds);
   if (playing) {
@@ -95,6 +110,7 @@ export function buildDocs(rounds: Round[], clubs: Club[], measured: Measured | n
       Date.now() - measured.at < DISTANCES_LAST_MS;
     docs.now = {
       ...currentHole(playing, playing.currentHole, clubs, rounds),
+      planHeKept: adviceFor(advice, playing.courseId, playing.currentHole)?.text ?? null,
       distancesFromHere: current ? measured.distances : null,
     };
   }
@@ -201,6 +217,11 @@ export async function forgetService(): Promise<void> {
   set({ connected: false, address: null, problem: null });
 }
 
+/** Asks the connected service for something. Null when no service is connected. */
+export async function askService(method: string, path: string, body?: object): Promise<Record<string, unknown> | null> {
+  return link && call(link, method, path, body);
+}
+
 export async function getCode(): Promise<string> {
   if (!link) throw new LinkProblem('Connect this phone first.');
   const { code } = await call(link, 'POST', '/phone/code');
@@ -226,7 +247,9 @@ export function syncNow(fromHere: Measured | null = measured): Promise<boolean> 
     if (!link) return false;
     set({ sending: true });
     try {
-      await sendChanges(link, buildDocs(store.list('rounds'), store.list('clubs'), measured));
+      const [rounds, clubs, chosen] = [store.list('rounds'), store.list('clubs'), chosenCourse()];
+      const course = chosen && courseForClaude(chosen, rounds, clubs);
+      await sendChanges(link, buildDocs(rounds, clubs, { measured, course: course || null, advice: store.list('advice') }));
       set({ sending: false, problem: null });
       // Takes the distances back once they are too old, instead of leaving them with Claude.
       const left = measured && measured.at + DISTANCES_LAST_MS - Date.now();
@@ -243,8 +266,8 @@ export function syncNow(fromHere: Measured | null = measured): Promise<boolean> 
   return run;
 }
 
-/** Starts keeping the service up to date. Call once, after the store is open. */
-export async function startSync(): Promise<void> {
+/** Starts keeping the service up to date. */
+export async function startSending(): Promise<void> {
   await openLink();
   store.subscribe(() => {
     if (link) syncSoon(3000);

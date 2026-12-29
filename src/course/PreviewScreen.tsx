@@ -2,6 +2,7 @@
 // Works anywhere and without signal, because everything is measured on the saved map.
 
 import { useMemo, useState } from 'react';
+import { GamePlan, HolePlanButton } from '../claude/AdviceViews';
 import { bagOf, clubDistance, isPutter, lengthsByClub, suggestClub } from '../clubs/clubs';
 import { store, useDoc, useList } from '../storage/store';
 import type { HoleInfo, HolePlan, LatLon } from '../types';
@@ -94,6 +95,7 @@ function Overview({ course, holes, onHole, onBack }: { course: Course; holes: Ho
         <Credit backdrop={backdrop}> · north is up</Credit>
       </div>
       <p className="muted">Each number is at the tee. Tap a hole to look at it and plan your shots.</p>
+      <GamePlan courseId={course.id} name={course.name} />
       <div className="card-grid">
         {holes.map((h) => (
           <button key={h.number} className="card-hole" aria-label={`Hole ${h.number}, par ${h.par}`} onClick={() => onHole(h.number)}>
@@ -134,6 +136,7 @@ function HolePreview({ course, holes, info, onHole }: { course: Course; holes: H
           All holes
         </button>
       </header>
+      <HolePlanButton courseId={course.id} hole={info.number} />
       {hole?.line ? (
         <Planner course={course} hole={hole} line={hole.line} onStep={step} />
       ) : (
