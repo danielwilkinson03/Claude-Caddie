@@ -6,7 +6,7 @@ import { distanceMetres, projectionAt } from './geo';
 import type { LatLon } from './geo';
 import { parseCourses } from './osm';
 import { pack } from './pack';
-import { findSlopes, gridOn, readReply, tiltOf } from './slopes';
+import { findSlopes, gridOn, knownTilt, readReply, tiltOf } from './slopes';
 import type { LoadHeights } from './slopes';
 
 const green = parseCourses(fakeCourse.id, 'Example', fakeCourse.elements)[0]!.holes[0]!.green!;
@@ -63,9 +63,27 @@ it('saves one item for each course, by hole number, that a backup accepts', asyn
   const asked: LatLon[][] = [];
   const saved = { ...fakeCourse, format: 1 as const, elements: fakeCourse.elements.map(pack), downloadedAt: 5 };
   const load = survey((x) => x * 0.02);
-  const [item] = await findSlopes(saved, (places) => (asked.push(places), load(places)), 9);
+  const [item] = await findSlopes(saved, undefined, (places) => (asked.push(places), load(places)), 9);
   expect(asked).toHaveLength(2); // Holes 1 and 2. Hole 3 has no green on the map.
   expect(item).toMatchObject({ id: fakeCourse.id, fetchedAt: 9, greens: { 1: { percent: expect.any(Number) } } });
   expect(Object.keys(item!.greens)).toEqual(['1', '2']);
   expect(isUsable('greenSlopes', item!.id, JSON.parse(JSON.stringify(item)))).toBe(true);
+});
+
+it('keeps the greens that worked, asks again only for the rest, and drops slopes from an older map', async () => {
+  const saved = { ...fakeCourse, format: 1 as const, elements: fakeCourse.elements.map(pack), downloadedAt: 5 };
+  const load = survey((x) => x * 0.02);
+  let calls = 0;
+  const [first] = await findSlopes(saved, undefined, (places) => (++calls === 1 ? Promise.reject(new Error('busy')) : load(places)), 9);
+  expect(Object.keys(first!.greens)).toEqual(['2']);
+  calls = 0;
+  const [second] = await findSlopes(saved, () => first, (places) => (calls++, load(places)), 10);
+  expect(calls).toBe(1);
+  expect(Object.keys(second!.greens)).toEqual(['1', '2']);
+  expect(knownTilt(second, saved, 1)).toBeTruthy();
+  expect(knownTilt(second, { ...saved, downloadedAt: 11 }, 1)).toBeUndefined();
+});
+
+it('does not trust a spacing given in degrees', () => {
+  expect(readReply({ samples: [{ locationId: 0, value: '12', resolution: 0.00009 }] }, 1)).toEqual([null]);
 });

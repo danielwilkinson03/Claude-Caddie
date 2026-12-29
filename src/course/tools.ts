@@ -2,12 +2,22 @@
 
 import type { ClubDistance } from '../clubs/clubs';
 import type { LatLon } from '../types';
-import { densify, dist, nearestOnLine, progress, projectionAt, YARDS_PER_METRE } from './geo';
+import { densify, dist, distanceYards, nearestOnLine, progress, projectionAt, YARDS_PER_METRE } from './geo';
 
 /** Degrees clockwise from north, looking from one place to another. */
 export function bearingTo(from: LatLon, to: LatLon): number {
   const { x, y } = projectionAt(from).toXY(to);
   return round360((Math.atan2(x, y) * 180) / Math.PI);
+}
+
+/** Nearer than this, a few steps would swing the view round, so the way the hole plays is used. */
+const BESIDE_YD = 45;
+
+/** The way he looks at a green, which decides what counts as its front, back, left and right. */
+export function facingGreen(me: LatLon | null, middle: LatLon, line: LatLon[] | null): number {
+  if (me && distanceYards(me, middle) > BESIDE_YD) return bearingTo(me, middle);
+  const before = [...(line ?? [])].reverse().find((p) => distanceYards(p, middle) > BESIDE_YD);
+  return before ? bearingTo(before, middle) : 0;
 }
 
 const round360 = (deg: number) => ((deg % 360) + 360) % 360;
@@ -34,6 +44,7 @@ export function clubLines(me: LatLon, line: LatLon[], green: LatLon | null, club
   const here = { x: 0, y: 0 };
   const hole = line.map(flat.toXY);
   const along = progress(here, hole);
+  const { away } = nearestOnLine(here, hole);
   const end = green ? flat.toXY(green) : hole[hole.length - 1]!;
   const ahead = [...densify(hole, 2).filter((p) => nearestOnLine(p, hole).along > along), end];
   return clubs
@@ -41,7 +52,8 @@ export function clubLines(me: LatLon, line: LatLon[], green: LatLon | null, club
     .sort((a, b) => b.yards - a.yards)
     .map(({ club, yards }) => {
       const metres = yards / YARDS_PER_METRE;
-      const toward = ahead.find((p) => dist(here, p) >= metres) ?? end;
+      // Well off to the side, a short club can't get back to the way the hole plays, so it goes toward the green.
+      const toward = (away <= metres / 2 && ahead.find((p) => dist(here, p) >= metres)) || end;
       const middle = Math.atan2(toward.x, toward.y);
       const half = Math.min((LINE_HALF_DEG * Math.PI) / 180, LINE_HALF_YD / yards);
       const points = Array.from({ length: 13 }, (_, i) => {

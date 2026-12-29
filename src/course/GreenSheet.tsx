@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
-import { store, useDoc } from '../storage/store';
+import { store } from '../storage/store';
 import type { LatLon, Round } from '../types';
 import { Sheet } from '../ui/Sheet';
 import { centroid, distanceYards, pointInRing, projectionAt } from './geo';
@@ -9,13 +9,12 @@ import { mainRing } from './osm';
 import type { Course, CourseHole, Feature } from './osm';
 import { Credit, FlagMark, Ground, useSize } from './picture';
 import { useBackdrop } from './photos';
-import { bearingTo, describeTilt } from './tools';
+import { useTilt } from './slopes';
+import { describeTilt, facingGreen } from './tools';
 import { fitGreen } from './view';
 
 /** A finger that moves less than this is a tap. */
 const TAP_PX = 10;
-/** Nearer than this, a few steps would swing the picture round, so the way the hole plays is used. */
-const BESIDE_YD = 45;
 
 /** Always changes the latest saved round, because a shot can be saved while the green is open. */
 function setFlag(roundId: string, hole: number, spot: LatLon | null) {
@@ -42,18 +41,14 @@ export function GreenSheet({ roundId, course, hole, green, number, me, roughYard
   const [box, size] = useSize();
   const [moving, setMoving] = useState<LatLon | null>(null);
   const touch = useRef<{ start: XY; flag: XY | null; moved: boolean } | null>(null);
-  const slopes = useDoc('greenSlopes', course.id);
+  const tilt = useTilt(course.id, number);
   const { ring, middle, inside } = useMemo(() => {
     const flat = projectionAt(green.rings[0]![0]!);
     const xy = mainRing(green, flat.toXY)!;
     return { ring: xy.map(flat.toLatLon), middle: flat.toLatLon(centroid(xy)), inside: (p: LatLon) => pointInRing(flat.toXY(p), xy) };
   }, [green]);
   // Settled when it opens, so the green doesn't turn under his finger as he walks.
-  const [facing] = useState(() => {
-    if (me && distanceYards(me, middle) > BESIDE_YD) return bearingTo(me, middle);
-    const before = [...(hole.line ?? [])].reverse().find((p) => distanceYards(p, middle) > BESIDE_YD);
-    return before ? bearingTo(before, middle) : 0;
-  });
+  const [facing] = useState(() => facingGreen(me, middle, hole.line));
   const view = useMemo(() => fitGreen(ring, facing, size.w, size.h), [ring, facing, size.w, size.h]);
   const backdrop = useBackdrop(view, size.w, size.h);
 
@@ -90,7 +85,6 @@ export function GreenSheet({ roundId, course, hole, green, number, me, roughYard
   };
 
   const shown = moving ?? flag;
-  const tilt = slopes?.greens[number];
   const downhill = tilt && tilt.percent >= 1 ? ((tilt.downhillDeg - facing) * Math.PI) / 180 : null;
   const center = view.toScreen(middle);
   const yards = me && shown && !inside(me) ? Math.round(distanceYards(me, shown)) : null;

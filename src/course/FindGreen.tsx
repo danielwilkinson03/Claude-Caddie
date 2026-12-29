@@ -4,7 +4,7 @@ import { useHeading } from './compass';
 import { distanceYards } from './geo';
 import { bearingTo, turnTo } from './tools';
 
-/** Closer than this, GPS drift alone could turn the arrow a long way. */
+/** Closer than this, or than three times what GPS could be off by, that error alone could turn the arrow a long way. */
 const TOO_CLOSE_YD = 30;
 /** Within this of straight ahead is as good as a phone's compass gets. */
 const AHEAD_DEG = 10;
@@ -22,7 +22,7 @@ export function FindGreen({ me, target, toFlag, roughYards, onClose }: Props) {
   // Any place on the course will do for the difference between true and magnetic north.
   const heading = useHeading(target);
   const yards = me && Math.round(distanceYards(me, target));
-  const close = yards !== null && yards < TOO_CLOSE_YD;
+  const close = yards !== null && yards < Math.max(TOO_CLOSE_YD, 3 * (roughYards ?? 0));
   const turn = me && !close && heading && heading !== 'none' ? turnTo(bearingTo(me, target), heading.deg) : null;
   const unsure = turn !== null && heading !== 'none' && !!heading?.unsure;
   const ahead = turn !== null && !unsure && Math.abs(turn) <= AHEAD_DEG;
@@ -30,7 +30,9 @@ export function FindGreen({ me, target, toFlag, roughYards, onClose }: Props) {
   const say = !me
     ? "GPS isn't good enough to point from here, or you're not near this hole."
     : close
-      ? "You're too close for an arrow to help."
+      ? roughYards === null
+        ? "You're too close for an arrow to help."
+        : `GPS could be ${roughYards} yd off, which is too much to point from this close.`
       : heading === 'none'
         ? "This phone's compass isn't working."
         : heading === null

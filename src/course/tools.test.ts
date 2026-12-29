@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { ClubDistance } from '../clubs/clubs';
 import { fakeSpot } from './fakeCourse';
 import { distanceYards } from './geo';
-import { bearingTo, clubLines, describeTilt, sideOf, spaced, turnTo } from './tools';
+import { bearingTo, clubLines, describeTilt, facingGreen, sideOf, spaced, turnTo } from './tools';
 
 const club = (name: string, yards: number): ClubDistance => ({ club: { id: name, name, carryYards: yards, order: 0 }, yards, shots: null });
 const HOLE = [fakeSpot(0), fakeSpot(400)];
@@ -42,4 +42,15 @@ it('describes a slope from where he looks at the green', () => {
   expect(sideOf(10, 100)).toBe('left');
   expect(describeTilt({ downhillDeg: 225, percent: 2.4 }, 0)).toBe('High at the back right, low at the front left. It falls about 2%.');
   expect(describeTilt({ downhillDeg: 225, percent: 0.4 }, 0)).toBe('Close to level overall.');
+});
+
+it('points short clubs toward the green when he is well off the hole', () => {
+  const me = fakeSpot(250, 75);
+  for (const l of clubLines(me, HOLE, fakeSpot(400), [club('A', 70), club('B', 100), club('C', 160)]))
+    expect(Math.abs(turnTo(bearingTo(me, l.points[6]!), bearingTo(me, fakeSpot(400))))).toBeLessThan(6);
+});
+
+it('keeps front and back the same way round when he is beside or behind the green', () => {
+  expect(turnTo(facingGreen(fakeSpot(420), fakeSpot(400), HOLE), 0)).toBeCloseTo(0, 0);
+  expect(facingGreen(fakeSpot(400, -100), fakeSpot(400), HOLE)).toBeCloseTo(90, 0);
 });

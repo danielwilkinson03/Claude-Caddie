@@ -1,11 +1,11 @@
-import { store } from '../storage/store';
 import type { GpsFix, LatLon } from '../types';
 import { judgeGps, markedGreen, measureHole } from './distances';
 import { distanceYards } from './geo';
 import type { GreenDistances, Hazard, HoleDistances } from './distances';
 import { getNotes, markOf } from './notes';
 import { getCourse } from './saved';
-import { describeTilt, bearingTo } from './tools';
+import { getTilt } from './slopes';
+import { describeTilt, facingGreen } from './tools';
 import { greenMiddle } from './plan';
 
 export interface HoleDistancesForClaude {
@@ -53,17 +53,18 @@ export async function holeDistances(
   if (m.green?.onGreen) notes.push('He is on the green.');
   if (m.green && mark && !info?.green)
     notes.push('The center is a spot he marked himself while standing on the green. The front and back are not known.');
-  if (flag && m.green) notes.push('The flag spot was placed by eye, so the real flag may be a few yards away.');
+  const approaching = !!m.green && !m.green.onGreen;
+  if (flag && approaching) notes.push('The flag spot was placed by eye, so the real flag may be a few yards away.');
   const middle = mapped ? greenMiddle(info, mark) : mark;
-  const tilt = store.get('greenSlopes', courseId)?.greens[hole];
-  if (tilt && middle && m.green && !m.green.onGreen) notes.push('The green slope is an estimate of the overall tilt, not how a putt breaks.');
+  const tilt = approaching && middle && getTilt(courseId, hole);
+  if (tilt) notes.push('The green slope is an estimate of the overall tilt, not how a putt breaks.');
   notes.push(mapped ? 'Only hazards drawn on the map are listed. There may be others.' : 'This hole has no map, so its hazards are not known.');
   return {
     frontYards: m.green?.front ?? null,
     centerYards: m.green?.center ?? null,
     backYards: m.green?.back ?? null,
-    ...(flag && m.green && { flagSpotYards: Math.round(distanceYards(position, flag)) }),
-    ...(tilt && middle && m.green && !m.green.onGreen && { greenSlope: describeTilt(tilt, bearingTo(position, middle)) }),
+    ...(flag && approaching && { flagSpotYards: Math.round(distanceYards(position, flag)) }),
+    ...(tilt && { greenSlope: describeTilt(tilt, facingGreen(position, middle!, info?.line ?? null)) }),
     hazards: m.hazards.map((h) => ({ name: hazardName(h), reachYards: h.reach, clearYards: h.carry })),
     note: notes.join(' '),
   };

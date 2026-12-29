@@ -2,18 +2,19 @@
 // Only laser-surveyed ground is detailed enough: the 10 metre map has a handful of heights on a whole green.
 
 import { useEffect } from 'react';
-import { store } from '../storage/store';
+import { store, useDoc } from '../storage/store';
 import type { GreenSlopes, LatLon } from '../types';
 import type { SavedCourse } from './download';
 import { dist, nearestOnLine, pointInRing, projectionAt } from './geo';
 import type { XY } from './geo';
 import { mainRing } from './osm';
 import type { Feature } from './osm';
-import { coursesIn } from './saved';
+import { coursesIn, propertyId } from './saved';
 
 const SERVICE = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples';
 const TIMEOUT_MS = 30_000;
 const RETRY_MS = 2 * 60_000;
+const SLOWEST_RETRY_MS = 60 * 60_000;
 
 /** Heights this close together show the shape of a green. */
 const SPACING_M = 2;
@@ -21,6 +22,8 @@ const SPACING_M = 2;
 const EDGE_M = 1.5;
 /** Ground surveyed more coarsely than this can't show a green's tilt. */
 const COARSE_M = 3;
+/** No survey is finer than this, so a smaller number is in degrees instead of metres. */
+const FINEST_M = 0.1;
 const FEWEST_HEIGHTS = 20;
 /** A tilt has to explain at least this share of the ups and downs. Less, and the green falls more than one way. */
 const SHARE_EXPLAINED = 0.5;
@@ -90,7 +93,7 @@ export function readReply(reply: Reply, count: number): (Height | null)[] {
   const out: (Height | null)[] = Array.from({ length: count }, () => null);
   for (const { locationId, value, resolution } of reply.samples) {
     const metres = value === '' ? NaN : Number(value);
-    if (locationId in out && metres > -450 && metres < 9000 && resolution > 0) out[locationId] = { metres, spacingM: resolution };
+    if (locationId in out && metres > -450 && metres < 9000 && resolution >= FINEST_M) out[locationId] = { metres, spacingM: resolution };
   }
   return out;
 }
@@ -108,39 +111,76 @@ const loadHeights: LoadHeights = async (places) => {
   return readReply((await reply.json()) as Reply, places.length);
 };
 
-/** The tilt of every mapped green on a property, one item for each of its courses. */
-export async function findSlopes(saved: SavedCourse, load: LoadHeights = loadHeights, now = Date.now()): Promise<GreenSlopes[]> {
+/** The service is down or doesn't cover this place, so there is no point asking about the other greens now. */
+const GIVE_UP_AFTER = 3;
+
+/**
+ * The tilt of every mapped green on a property, one item for each of its courses. A green that couldn't be asked about
+ * is left out, and `have` gives the ones already known, so a later try only asks about what is missing.
+ */
+export async function findSlopes(
+  saved: SavedCourse, have: (courseId: string) => GreenSlopes | undefined = () => undefined, load: LoadHeights = loadHeights, now = Date.now(),
+): Promise<GreenSlopes[]> {
   const tilts = new Map<string, Tilt>();
   const courses = coursesIn(saved);
+  for (const c of courses)
+    for (const h of c.holes) {
+      const known = h.green && knownTilt(have(c.id), saved, h.number);
+      if (known !== undefined && h.green) tilts.set(h.green.id, known);
+    }
+  let failed = 0;
+  const tried = new Set<string>();
   // One at a time, to go easy on a free public service.
   for (const { green } of courses.flatMap((c) => c.holes)) {
-    if (!green || tilts.has(green.id)) continue;
+    if (!green || tilts.has(green.id) || tried.has(green.id) || failed >= GIVE_UP_AFTER) continue;
+    tried.add(green.id);
     const { flat, places } = gridOn(green);
-    tilts.set(green.id, places.length < FEWEST_HEIGHTS ? null : tiltOf(flat, await load(places)));
+    try {
+      tilts.set(green.id, places.length < FEWEST_HEIGHTS ? null : tiltOf(flat, await load(places)));
+      failed = 0;
+    } catch {
+      failed++;
+    }
   }
   return courses.map((c) => ({
     id: c.id,
     format: 1,
     fetchedAt: now,
-    greens: Object.fromEntries(c.holes.flatMap((h) => (h.green ? [[h.number, tilts.get(h.green.id) ?? null]] : []))),
+    greens: Object.fromEntries(c.holes.flatMap((h) => (h.green && tilts.has(h.green.id) ? [[h.number, tilts.get(h.green.id)!]] : []))),
   }));
 }
 
-/** When each course was last asked about, so that saving something else in the app doesn't ask again. */
-const asked = new Map<string, number>();
+/** Undefined when it hasn't been found. A newer map can number the holes differently, so older slopes no longer count. */
+export function knownTilt(slopes: GreenSlopes | undefined, saved: SavedCourse | undefined, hole: number): Tilt | undefined {
+  return slopes && saved && slopes.fetchedAt >= saved.downloadedAt ? slopes.greens[hole] : undefined;
+}
+
+const savedCourse = (courseId: string) => store.get<string, SavedCourse>('courses', propertyId(courseId));
+
+export const getTilt = (courseId: string, hole: number) => knownTilt(store.get('greenSlopes', courseId), savedCourse(courseId), hole);
+
+export function useTilt(courseId: string, hole: number) {
+  return knownTilt(useDoc('greenSlopes', courseId), useDoc<string, SavedCourse>('courses', propertyId(courseId)), hole);
+}
+
+/** When to ask again about each course, and how many times it has failed. Saving something else in the app doesn't ask sooner. */
+const waits = new Map<string, { until: number; fails: number }>();
+
+const isDone = (saved: SavedCourse) =>
+  coursesIn(saved).every((c) => c.holes.every((h) => !h.green || knownTilt(store.get('greenSlopes', c.id), saved, h.number) !== undefined));
 
 async function fill(saved: SavedCourse) {
-  const done = coursesIn(saved).every((c) => (store.get('greenSlopes', c.id)?.fetchedAt ?? 0) >= saved.downloadedAt);
-  if (done || Date.now() - (asked.get(saved.id) ?? 0) < RETRY_MS - 1000) return;
-  // Counted from now, and again from the end, because a slow service can take longer than the wait.
-  asked.set(saved.id, Infinity);
+  const { until, fails } = waits.get(saved.id) ?? { until: 0, fails: 0 };
+  if (Date.now() < until || isDone(saved)) return;
+  waits.set(saved.id, { until: Infinity, fails });
   try {
-    const found = await findSlopes(saved);
-    await store.putAll(found.map((value) => ({ collection: 'greenSlopes', id: value.id, value })));
-  } catch {
-    // Tried again shortly. Until then the app says the slope isn't known.
+    const found = await findSlopes(saved, (id) => store.get('greenSlopes', id));
+    // He may have removed or updated the course while this was running.
+    if (savedCourse(saved.id)?.downloadedAt === saved.downloadedAt && found.some((s) => Object.keys(s.greens).length))
+      await store.putAll(found.map((value) => ({ collection: 'greenSlopes', id: value.id, value })));
   } finally {
-    asked.set(saved.id, Date.now());
+    // A course the service can't answer for is asked about less and less.
+    waits.set(saved.id, { until: Date.now() + Math.min(RETRY_MS * 2 ** fails, SLOWEST_RETRY_MS) - 1000, fails: fails + 1 });
   }
 }
 
@@ -148,7 +188,7 @@ async function fill(saved: SavedCourse) {
 export function useSlopeDownloads(courses: SavedCourse[]) {
   useEffect(() => {
     const go = () => {
-      if (navigator.onLine) for (const course of courses) void fill(course);
+      if (navigator.onLine) for (const course of courses) void fill(course).catch(() => undefined);
     };
     go();
     const timer = setInterval(go, RETRY_MS);
