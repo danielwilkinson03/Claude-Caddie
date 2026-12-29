@@ -15,6 +15,9 @@ export const migrations: Migration[] = [
   (docs) => docs,
   // Version 3 adds hole plans from the course preview. Nothing saved before changes.
   (docs) => docs,
+  // Version 4 adds first putts, spots tapped on the map, flags, round notes, groups, a goal, Claude's advice, green
+  // slopes and settings. Nothing saved before changes.
+  (docs) => docs,
 ];
 
 export const META = { collection: 'meta', id: 'schema' } as const;

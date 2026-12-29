@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bagOf, clubDistance, lengthsByClub, moveClub, suggestClub } from '../clubs/clubs';
 import { distanceYards } from '../course/geo';
-import { describe as describeGps, FRESH_MS } from '../gps/gps';
+import { describe as describeGps, FRESH_MS, isAccurate } from '../gps/gps';
 import type { Club, GpsFix, Round } from '../types';
 import {
   activeRound, addShot, changeShot, countedScore, insertShot, neighbour, newRound, placeShot, removeShot, setPar, setScore, shotLength, toPar, totals,
@@ -81,6 +81,13 @@ describe('shots', () => {
     expect(shotLength(weak.shots[0]!)).toEqual({ yards: null, why: 'weak-gps' });
     const none = addShot(addShot(start(), 'a', 1, null, 0), 'b', 1, at(200), 0);
     expect(shotLength(none.shots[0]!)).toEqual({ yards: null, why: 'no-gps' });
+  });
+
+  it('gives no distance to or from a spot he tapped on the map', () => {
+    const spot = { ...at(150), accuracyM: 0, tapped: true };
+    const round = addShot(addShot(addShot(start(), 'a', 1, at(0), 0), 'b', 1, spot, 0), 'c', 1, at(300), 0);
+    expect(round.shots.slice(0, 2).map(shotLength)).toEqual([{ yards: null, why: 'tapped' }, { yards: null, why: 'tapped' }]);
+    expect(isAccurate(spot)).toBe(false);
   });
 
   it('fills in a late position for the shot and the end of the one before, once', () => {

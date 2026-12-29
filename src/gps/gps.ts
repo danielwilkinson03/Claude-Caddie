@@ -39,7 +39,7 @@ function notify() {
 }
 
 export function isAccurate(f: GpsFix | null): f is GpsFix {
-  return f !== null && f.accuracyM <= GOOD_ACCURACY_M;
+  return f !== null && !f.tapped && f.accuracyM <= GOOD_ACCURACY_M;
 }
 
 export function describe(

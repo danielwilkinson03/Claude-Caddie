@@ -1,7 +1,7 @@
 # Product principles
 
 ## Who it's for
-One golfer, Daniel, on a Pixel 9 Pro. It replaces 18Birdies and adds Claude at the center. It is not built for other users, so skip accounts, social features and onboarding flows.
+One golfer, Daniel, on a Pixel 9 Pro. It replaces 18Birdies and adds Claude at the center. It is not built for other users, so skip accounts, social features and onboarding flows. He can keep his group's scores for side games, on his own phone only.
 
 ## What it does
 - Course maps with distances to greens, hazards and other targets
@@ -24,6 +24,15 @@ When two ideas conflict, the higher one wins.
 ## How Claude connects
 - **Free, and the default:** the Claude app reads a copy of the golf summaries from a private service in Daniel's own free Cloudflare account (`server/`). **Ask Claude** sends the latest shots and opens the Claude app with the question typed in. Setup: `docs/CONNECT_CLAUDE.md`.
 - **Paid, and off until Daniel adds a key in Settings:** chat inside this app, using Claude API credit, with a monthly limit he sets.
+
+## Chosen next
+Daniel picked these on 2026-12-28. Anything he adds to a round stays hidden until he turns it on or taps for it, or saves him taps.
+- Game: strokes gained, first putt length, causes of big numbers, miss patterns, hole history, a scoring goal, club advice that avoids trouble
+- Claude: a game plan before a round, three questions after one, and saving Claude's advice once he approves it
+- Easier to use: the volume button marks a shot (off until he turns it on), moving to the next hole by itself, filling in forgotten shots
+- On the course: flag position, club distances on the map, pointing to a hidden green, green tilt, rain and sunset, group scores and side games
+- Later: entering scores by voice, a watch, replaying a round. He also wants tracking, club suggestions and tips through earbuds one day.
+- Not wanted: a practice log, swing video, scheduled check-ins, paid voice chat in the app, automatic shot tracking
 
 ## Not now
 - Tournament mode

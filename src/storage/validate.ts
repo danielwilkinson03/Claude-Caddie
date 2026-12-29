@@ -5,16 +5,35 @@ const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 const orNull = (test: (v: unknown) => boolean) => (v: unknown) => v === null || test(v);
 const isText = (v: unknown) => typeof v === 'string';
 
-const isFix = orNull((v) => isObject(v) && [v.lat, v.lon, v.accuracyM, v.at].every(isNumber));
+const isYesNo = (v: unknown) => typeof v === 'boolean';
+const isOneOf = (...options: string[]) => (v: unknown) => isText(v) && options.includes(v as string);
+/** An object whose every value passes, such as scores by hole number. */
+const isEach = (test: (v: unknown) => boolean) => (v: unknown) => isObject(v) && Object.values(v).every(test);
+
+const isFix = orNull(
+  (v) => isObject(v) && [v.lat, v.lon, v.accuracyM, v.at].every(isNumber) && (v.tapped === undefined || isYesNo(v.tapped)),
+);
+const isSpot = (v: unknown) => isObject(v) && isNumber(v.lat) && isNumber(v.lon);
 const isHole = (v: unknown) => isObject(v) && isNumber(v.number) && isNumber(v.par);
 const optional = (test: (v: unknown) => boolean) => (v: unknown) => v === undefined || v === null || test(v);
+const isFirstPutt = isOneOf('under5', '5to10', '10to20', '20to40', 'over40');
+const isDebrief = (v: unknown) => isObject(v) && [v.feltGood, v.costMe, v.howIWas].every(isText);
+const isPlayer = (v: unknown) => isObject(v) && isText(v.id) && isText(v.name) && isNumber(v.strokesGiven);
+const isGroup = (v: unknown) =>
+  isObject(v) &&
+  Array.isArray(v.players) &&
+  v.players.every(isPlayer) &&
+  isEach(isEach(isNumber))(v.scores) &&
+  isNumber(v.myStrokesGiven) &&
+  Array.isArray(v.games) &&
+  v.games.every(isOneOf('skins', 'match', 'nassau'));
 const isTee = (v: unknown) => isObject(v) && isNumber(v.rating) && isNumber(v.slope);
 const isWeather = (v: unknown) =>
   isObject(v) && [v.at, v.tempF, v.windMph, v.windFromDeg].every(isNumber) && orNull(isNumber)(v.gustMph);
 const isFairway = (v: unknown) => v === 'hit' || v === 'left' || v === 'right';
 const isScore = (v: unknown) =>
   isObject(v) && orNull(isNumber)(v.strokes) && orNull(isNumber)(v.putts) && isNumber(v.penalties) &&
-  optional(isFairway)(v.fairway);
+  optional(isFairway)(v.fairway) && optional(isFirstPutt)(v.firstPutt);
 const isShot = (v: unknown) =>
   isObject(v) && isText(v.id) && isNumber(v.hole) && orNull(isText)(v.club) && isFix(v.start) && isFix(v.end) && isNumber(v.at);
 
@@ -32,7 +51,10 @@ const isRound = (v: Fields) =>
   Array.isArray(v.shots) &&
   v.shots.every(isShot) &&
   optional(isTee)(v.tee) &&
-  optional(isWeather)(v.weather);
+  optional(isWeather)(v.weather) &&
+  optional(isDebrief)(v.debrief) &&
+  (v.flags === undefined || isEach(isSpot)(v.flags)) &&
+  optional(isGroup)(v.group);
 const isNotes = (v: Fields) =>
   isText(v.name) &&
   Array.isArray(v.holes) &&
@@ -41,7 +63,22 @@ const isNotes = (v: Fields) =>
   Object.values(v.greens).every((g) => g !== null && isFix(g)) &&
   orNull(isTee)(v.tee);
 
-const isSpot = (v: unknown) => isObject(v) && isNumber(v.lat) && isNumber(v.lon);
+const isGoal = (v: Fields) =>
+  isOneOf('handicap', 'score')(v.kind) &&
+  isNumber(v.target) &&
+  orNull(isOneOf('driving', 'approach', 'shortGame', 'putting'))(v.focus) &&
+  isNumber(v.setAt);
+const isAdvice = (v: Fields) =>
+  isOneOf('hole', 'focus', 'practice')(v.kind) &&
+  isText(v.text) &&
+  orNull(isText)(v.courseId) &&
+  orNull(isNumber)(v.hole) &&
+  isNumber(v.savedAt);
+const isTilt = orNull((v) => isObject(v) && isNumber(v.downhillDeg) && isNumber(v.percent));
+const isSlopes = (v: Fields) => v.format === 1 && isNumber(v.fetchedAt) && isEach(isTilt)(v.greens);
+/** Any switch may be missing, because settings fill in what isn't saved. */
+const isSettings = isEach(isYesNo);
+
 const isPlan = (v: Fields) => orNull(isSpot)(v.tee) && Array.isArray(v.spots) && v.spots.every(isSpot);
 
 const isLine = (v: unknown) =>
@@ -76,6 +113,10 @@ export function isUsable(collection: string, id: string, value: unknown): boolea
   if (collection === 'courses') return value.id === id && isCourse(value);
   if (collection === 'courseNotes') return value.id === id && isNotes(value);
   if (collection === 'holePlans') return value.id === id && isPlan(value);
+  if (collection === 'goals') return value.id === id && isGoal(value);
+  if (collection === 'advice') return value.id === id && isAdvice(value);
+  if (collection === 'greenSlopes') return value.id === id && isSlopes(value);
+  if (collection === 'settings') return isSettings(value);
   if (collection === 'elevation') return value.id === id && isHeights(value);
   return true;
 }

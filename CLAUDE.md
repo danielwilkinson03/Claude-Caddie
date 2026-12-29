@@ -17,6 +17,7 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 - `src/types.ts`: shapes shared by every part, including everything that is saved
 - `src/ui/`: the pieces every screen shares. `Tabs.tsx` is the main menu, `TabScreen` a page in it, `Screen` a page opened from one, and `Sheet` a panel within thumb reach. Colours are the variables in `src/styles.css`. Menus are soft blue tiles. The round screen (`.live`) is a full-screen map with floating controls, and orange means playing. Scorecards look like paper ones (`PaperCard`).
 - `src/home/`: the home screen
+- `src/settings.ts`: switches Daniel can turn on or off. Read them with `useSettings()`, and show each in `SettingsScreen.tsx` with `Switch`. Add a switch there only once it does something.
 - `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it. `screenOn.ts` keeps the screen on and over the lock screen (`RoundScreenPlugin` on the phone).
 - `src/clubs/`: the bag, club distances and the club suggestion
 - `src/course/`: course maps, course downloads and distance calculation. `geo.ts` is the maths, `osm.ts` reads OpenStreetMap data, `distances.ts` decides what can honestly be shown. Saved courses are raw map data (`pack.ts`), so better reading needs no migration. `PreviewScreen.tsx` is for looking at a course before playing it: it never uses GPS, `plan.ts` is its maths, and plans are saved as `holePlans` by the map's own hole id. `picture.tsx` has the drawing it shares with the in-round map. `photos.ts` saves aerial photos of each course as files on the phone, outside `src/storage/` and backups, and places them under the map; the drawn map shows where there is no photo. Photos are only a picture: distances always come from the map data. `notes.ts` holds what Daniel adds himself (pars, marked greens, ratings, courses without a map), kept apart from the map so a new download never replaces it.
@@ -48,6 +49,7 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 ### Saved data
 - Never lose saved clubs, rounds or shots in an update. Any change to how data is stored needs a migration in `src/storage/migrations.ts` and a test that upgrades data from the previous version (`test/fixtures/`).
 - Save every shot and score to the phone as soon as it is entered.
+- A position Daniel taps on a map has `tapped: true`. It is never a measurement: `measure()` gives no distance for it, and it stays out of club distances.
 
 ### Public repo
 - Anyone can read this repo, its build logs and its downloads. Never commit or log secrets, API keys, passwords, or Daniel's personal details, real rounds, locations or club yardages. Use made-up data in tests, examples and screenshots.

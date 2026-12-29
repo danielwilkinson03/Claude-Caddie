@@ -10,6 +10,8 @@ export interface GpsFix extends LatLon {
   accuracyM: number;
   /** Epoch milliseconds. */
   at: number;
+  /** He showed this spot on the map himself, so nothing measured to or from it counts as a distance. */
+  tapped?: boolean;
 }
 
 export interface HoleInfo {
@@ -51,12 +53,16 @@ export interface Shot {
 
 export type Fairway = 'hit' | 'left' | 'right';
 
+/** How long the first putt looked, in feet. Judged by eye, because GPS is too rough on a green. */
+export type FirstPutt = 'under5' | '5to10' | '10to20' | '20to40' | 'over40';
+
 export interface HoleScore {
   strokes: number | null;
   putts: number | null;
   penalties: number;
   /** Where the tee shot finished on a par 4 or 5. Missing when he didn't say. */
   fairway?: Fairway | null;
+  firstPutt?: FirstPutt | null;
 }
 
 /** The numbers printed on a scorecard for the tees he plays. Needed for a handicap. */
@@ -101,6 +107,33 @@ export interface Weather {
   windFromDeg: number;
 }
 
+/** His own words about a round, asked once it is finished. An empty answer was skipped. */
+export interface Debrief {
+  feltGood: string;
+  costMe: string;
+  /** How he was playing, such as tired or a sore back. */
+  howIWas: string;
+}
+
+export interface Player {
+  id: string;
+  name: string;
+  /** Strokes he or she gets over the round in the side games. */
+  strokesGiven: number;
+}
+
+export type GameKind = 'skins' | 'match' | 'nassau';
+
+/** The others in the group. Daniel's own scores stay in `Round.scores`. */
+export interface Group {
+  players: Player[];
+  /** Strokes by player id, then by hole number. */
+  scores: Record<string, Record<number, number>>;
+  /** Strokes Daniel gets over the round in the side games. */
+  myStrokesGiven: number;
+  games: GameKind[];
+}
+
 export interface Round {
   id: string;
   courseId: string | null;
@@ -115,4 +148,47 @@ export interface Round {
   /** Copied from the course notes at the start. */
   tee?: TeeRating | null;
   weather?: Weather | null;
+  debrief?: Debrief | null;
+  /** Where he put the flag, by hole number. Placed by eye, so never call it the measured flag. */
+  flags?: Record<number, LatLon>;
+  group?: Group | null;
+}
+
+export type GamePart = 'driving' | 'approach' | 'shortGame' | 'putting';
+
+/** What he is aiming for. There is only one, saved under the id 'current'. */
+export interface Goal {
+  id: string;
+  kind: 'handicap' | 'score';
+  target: number;
+  /** The one part of his game he is working on. */
+  focus: GamePart | null;
+  setAt: number;
+}
+
+/** Something Claude suggested and Daniel chose to keep. Nothing is saved here before he approves it. */
+export interface Advice {
+  id: string;
+  kind: 'hole' | 'focus' | 'practice';
+  text: string;
+  /** The course a hole plan is for. */
+  courseId: string | null;
+  hole: number | null;
+  savedAt: number;
+}
+
+/** Which way each green tilts overall, from public height data. An estimate, and never how a putt breaks. */
+export interface GreenSlopes {
+  /** The course id. */
+  id: string;
+  format: 1;
+  fetchedAt: number;
+  /** By hole number. Null when the data can't show a tilt for that green. */
+  greens: Record<number, { downhillDeg: number; percent: number } | null>;
+}
+
+/** Switches in Settings. Saved under the id 'app'. */
+export interface Settings {
+  volumeButtonMarksShot: boolean;
+  nextHoleByItself: boolean;
 }

@@ -137,11 +137,12 @@ export function removeShot(round: Round, id: string): Round {
   };
 }
 
-export type Measured = { yards: number } | { yards: null; why: 'open' | 'no-gps' | 'weak-gps' };
+export type Measured = { yards: number } | { yards: null; why: 'open' | 'no-gps' | 'weak-gps' | 'tapped' };
 
 /** A length only when both ends were accurate. Otherwise the reason there isn't one. */
 export function measure(start: GpsFix | null, end: GpsFix | null): Measured {
   if (!start || !end) return { yards: null, why: 'no-gps' };
+  if (start.tapped || end.tapped) return { yards: null, why: 'tapped' };
   if (!isAccurate(start) || !isAccurate(end)) return { yards: null, why: 'weak-gps' };
   return { yards: Math.round(distanceYards(start, end)) };
 }
