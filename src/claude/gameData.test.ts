@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import type { Club, GpsFix, Round, Shot } from '../types';
 import { fakeRound } from '../stats/fakeRounds';

@@ -95,6 +95,8 @@ export interface HolePlan {
   tee: LatLon | null;
   /** Where he wants each shot to finish, in order. */
   spots: LatLon[];
+  /** When he last changed the spots. A plan says where he was aiming only in rounds started after this. */
+  savedAt?: number;
 }
 
 /** Live weather when it was last fetched. */

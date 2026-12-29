@@ -7,11 +7,15 @@ import { TabScreen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { Tile } from '../ui/Tile';
 import { bagOf, biggestGap, clubDistance, describeSource, isPutter, lengthsByClub, moveClub, starterBag } from './clubs';
+import { missPatterns } from './misses';
+import type { MissPattern } from './misses';
+import { MissChart } from './MissChart';
 
 export function ClubsScreen() {
   const clubs = useList('clubs');
   const rounds = useList('rounds');
   const lengths = useMemo(() => lengthsByClub(rounds), [rounds]);
+  const misses = useMemo(() => missPatterns(clubs, rounds), [clubs, rounds]);
   const [editing, setEditing] = useState<Club | null>(null);
   const bag = bagOf(clubs);
   const known = new Map(bag.filter((c) => !isPutter(c)).map((c) => [c.id, clubDistance(c, lengths)]));
@@ -60,7 +64,7 @@ export function ClubsScreen() {
                 <span className="grow">
                   {club.name}
                   {!isPutter(club) && (
-                    <small className="muted">{distance ? describeSource(distance) : 'Tap to add a distance'}</small>
+                    <small className="muted">{distance ? describeSource(distance) : 'Tap to add a distance'}{misses.get(club.id)?.usualMiss && ` · misses ${misses.get(club.id)!.usualMiss}`}</small>
                   )}
                   {distance && (
                     <span className="track">
@@ -96,12 +100,12 @@ export function ClubsScreen() {
           </ul>
         </>
       )}
-      {editing && <ClubEditor club={editing} isNew={!store.get('clubs', editing.id)} onClose={() => setEditing(null)} />}
+      {editing && <ClubEditor club={editing} isNew={!store.get('clubs', editing.id)} misses={misses.get(editing.id)} onClose={() => setEditing(null)} />}
     </TabScreen>
   );
 }
 
-function ClubEditor({ club, isNew, onClose }: { club: Club; isNew: boolean; onClose: () => void }) {
+function ClubEditor({ club, isNew, misses, onClose }: { club: Club; isNew: boolean; misses: MissPattern | undefined; onClose: () => void }) {
   const clubs = useList('clubs');
   const rounds = useList('rounds');
   const spread = clubSpreads([club], rounds)[0];
@@ -122,12 +126,13 @@ function ClubEditor({ club, isNew, onClose }: { club: Club; isNew: boolean; onCl
   return (
     <Sheet title={isNew ? 'Add a club' : 'Edit club'} onClose={onClose}>
       {spread?.enough && spread.yards && (
-        <div className="tiles">
+        <div className="tiles spread">
           <Tile label="Middle shot" value={`${spread.yards.median} yd`} />
           <Tile label="Half fall in" value={`${spread.yards.from}–${spread.yards.to}`} />
           <Tile label="Shots" value={spread.shots} />
         </div>
       )}
+      {!isNew && !isPutter(club) && <MissChart pattern={misses} name={club.name} />}
       <label>
         Name
         <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
