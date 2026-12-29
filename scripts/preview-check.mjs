@@ -184,7 +184,7 @@ try {
   await button('Back').click();
   await button(/holes · par/).waitFor();
 
-  assert.deepEqual(blocked.filter((url) => !url.includes('elevation-tiles')), [], 'the preview must not need a connection');
+  assert.deepEqual(blocked.filter((url) => !/elevation-tiles|3DEPElevation/.test(url)), [], 'the preview must not need a connection');
 
   // In a round, the plan is on the map until each spot is reached, and holes without one look as before.
   const stand = async (up, right = 0, accuracy = 4) => {

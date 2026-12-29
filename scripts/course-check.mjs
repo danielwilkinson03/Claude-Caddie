@@ -52,6 +52,14 @@ try {
     }
     const url = new URL(route.request().url());
     const headers = { 'access-control-allow-origin': '*' };
+    if (url.hostname === 'elevation.nationalmap.gov') {
+      // Hole 1's green falls 2% to the south-west. On hole 2 the survey is too coarse to tell.
+      const { points } = JSON.parse(new URLSearchParams(route.request().postData()).get('geometry'));
+      const samples = points.map(([lon, lat], locationId) => ({
+        locationId, value: String(20 + 0.02 * Math.SQRT1_2 * ((lat - 30) * 110_850 + (lon + 40) * 96_490)), resolution: lon < -39.999 ? 1 : 10,
+      }));
+      return route.fulfill({ json: { samples }, headers });
+    }
     if (url.hostname === 'imagery.nationalmap.gov')
       return route.fulfill({ body: fakePhoto(url, drawn, pointInRing), contentType: 'image/jpeg', headers });
     const tile = url.pathname.match(/terrarium\/14\/\d+\/(\d+)\.png$/);
@@ -103,7 +111,7 @@ try {
       open.onsuccess = () => {
         const db = open.result;
         const all = db.transaction([...db.objectStoreNames]).objectStore(db.objectStoreNames[0]).getAll();
-        all.onsuccess = () => { db.close(); done(JSON.stringify(all.result).includes('stepLat')); };
+        all.onsuccess = () => { db.close(); done(['stepLat', 'downhillDeg'].every((t) => JSON.stringify(all.result).includes(t))); };
       };
     }),
   );
@@ -137,7 +145,72 @@ try {
   await page.touchscreen.tap(map.x + map.width / 2, map.y + map.height / 2);
   await reads('to center');
   await shot('4-tap-to-measure');
+
+  // Map tools, all without a connection. Nothing but one button shows until he taps it.
+  const sheet = page.getByRole('dialog');
+  assert.equal(await page.locator('.hm-club, .hm-flag').count(), 0);
+  await button('Tools').click();
+  await sheet.getByText('First enter how far you hit each club').waitFor();
+  await shot('4c-tools');
+  await button('Set the flag').click();
+  await sheet.getByText('High at the back right, low at the front left. It falls about 2%.').waitFor();
+  const green = await page.locator('.gs-map svg').boundingBox();
+  const middle = [green.x + green.width / 2, green.y + green.height / 2];
+  await page.touchscreen.tap(green.x + 8, green.y + 8);
+  await sheet.getByText('Tap where you see the flag.').waitFor(); // Off the green, so nothing is saved.
+  await page.touchscreen.tap(...middle);
+  await sheet.getByText('400 yd to your flag spot').waitFor();
+  await page.mouse.move(middle[0] + 60, middle[1] + 90);
+  await page.mouse.down();
+  await page.mouse.move(middle[0] + 60, middle[1] + 20, { steps: 5 });
+  await page.mouse.up();
+  await sheet.getByText(/^40[5-9] yd to your flag spot$/).waitFor();
+  await shot('4d-set-the-flag');
+  await button('Done').click();
+  await reads('Flag spot 40', 'to flag spot');
+  assert.equal(await page.locator('.hm-flag').count(), 1);
+  await shot('4e-flag-on-the-map');
+  await page.reload(); // Closing the app doesn't lose it.
+  await stand(200);
+  await reads('Flag spot 20', 'Center 200');
+  await stand(200, 0, 18);
+  await reads('Flag spot 20', '±20 yd');
+  await stand(200);
+
+  // The arrow turns the other way as the phone turns.
+  const turnPhone = (deg) => page.evaluate((alpha) =>
+    window.dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { alpha, beta: 30, gamma: 0, absolute: true })), (360 - deg) % 360);
+  await button('Tools').click();
+  await button('Point me to the green').click();
+  await page.waitForTimeout(100);
+  await turnPhone(270);
+  await sheet.getByText('Turn right').waitFor();
+  assert.match(await page.locator('.fg-arrow path').getAttribute('transform'), /^rotate\((89|90)\./);
+  await shot('4f-point-to-green');
+  await turnPhone(2);
+  await sheet.getByText('Straight ahead').waitFor();
+  await shot('4g-straight-ahead');
+  await button('Close').click();
+  await button('Tools').click();
+  await button('Point me to the green').click();
+  await stand(200); // The browser's GPS goes quiet if he stands still.
+  await sheet.getByText("This phone's compass isn't working.").waitFor(); // Nothing is reported this time.
+  await button('Close').click();
+  await button('Tools').click();
+  await button('Move the flag').click();
+  await button('Remove flag').click();
+  await button('Done').click();
+  assert.ok(!(await page.locator('.map').innerText()).includes('Flag spot'));
+  await page.getByLabel('Next hole').click();
+  await button('Tools').click();
+  await button('Set the flag').click();
+  await sheet.getByText("Can't tell which way this green slopes.").waitFor();
+  await shot('4h-slope-unknown');
+  await button('Done').click();
+  await page.getByLabel('Previous hole').click();
+
   const conditions = page.getByLabel('Conditions', { exact: true });
+  await stand(0);
   assert.equal(await conditions.count(), 0, 'with no weather and a green out of reach there is nothing to say');
   await stand(250);
   const saysOffline = (await conditions.innerText()).replace(/\s+/g, ' ');
@@ -222,6 +295,22 @@ try {
   await changeSaved(10);
   assert.match(await page.locator('.suggestion').innerText(), /^Example Long/);
   await shot('7e-suggestion');
+  // Club lines: only when he asks, only from a good position, and they stay on for the next hole.
+  await button('Tools').click();
+  await page.getByRole('switch', { name: 'Club distances on the map' }).click();
+  assert.equal(await page.locator('.hm-club').count(), 2);
+  await reads('Example Long 170', 'Example Short 150');
+  await shot('7e2-club-lines');
+  await stand(250, 0, 18);
+  assert.equal(await page.locator('.hm-club').count(), 0);
+  await reads('Club lines need a better GPS position.');
+  await stand(0);
+  assert.equal(await page.locator('.hm-club').count(), 2);
+  await shot('7e3-club-lines-from-the-tee');
+  await stand(250);
+  await button('Tools').click();
+  await page.getByRole('switch', { name: 'Club distances on the map' }).click();
+  assert.equal(await page.locator('.hm-club').count(), 0);
   // A smaller window, such as split screen: the center number and the buttons still show.
   for (const [width, height] of [[360, 640], [412, 520], [412, 450]]) {
     await page.setViewportSize({ width, height });

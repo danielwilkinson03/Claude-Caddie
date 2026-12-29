@@ -75,6 +75,13 @@ export function fitHole(
   return { ...frame(flat, up, [start, end, ...rest(xy, along), ...(ring ?? []), ...extra], w, h, covered), greenCenter: middle && flat.toLatLon(middle) };
 }
 
+/** One green up close, with the direction `facing` (degrees from north) pointing up the screen. */
+export function fitGreen(ring: LatLon[], facing: number, w: number, h: number): CourseView {
+  const flat = projectionAt(ring[0]!);
+  const a = (facing * Math.PI) / 180;
+  return frame(flat, { x: Math.sin(a), y: Math.cos(a) }, ring.map(flat.toXY), w, h, NOTHING, 10);
+}
+
 /** The whole course with north at the top, so it matches a road map. */
 export function fitCourse(course: Course, w: number, h: number): CourseView {
   const points = course.holes.flatMap((hole) => [...(hole.line ?? []), ...(hole.green?.rings.flat() ?? [])]);
@@ -83,7 +90,7 @@ export function fitCourse(course: Course, w: number, h: number): CourseView {
 }
 
 /** Zooms so that all of `points` fit, with the direction `up` pointing up the screen. */
-function frame(flat: Projection, up: XY, points: XY[], w: number, h: number, covered = NOTHING): CourseView {
+function frame(flat: Projection, up: XY, points: XY[], w: number, h: number, covered = NOTHING, minSpan = MIN_SPAN_M): CourseView {
   const turn = (p: XY): XY => ({ x: p.x * up.y - p.y * up.x, y: -(p.x * up.x + p.y * up.y) });
   const show = points.map(turn);
   const min = { x: Math.min(...show.map((p) => p.x)), y: Math.min(...show.map((p) => p.y)) };
@@ -91,8 +98,8 @@ function frame(flat: Projection, up: XY, points: XY[], w: number, h: number, cov
   const clear = { w: w - covered.left - covered.right, h: h - covered.top - covered.bottom };
   const center = { x: covered.left + clear.w / 2, y: covered.top + clear.h / 2 };
   const scale = Math.min(
-    Math.max(1, clear.w - 2 * MARGIN_PX) / Math.max(max.x - min.x, MIN_SPAN_M / 2),
-    Math.max(1, clear.h - 2 * MARGIN_PX) / Math.max(max.y - min.y, MIN_SPAN_M),
+    Math.max(1, clear.w - 2 * MARGIN_PX) / Math.max(max.x - min.x, minSpan / 2),
+    Math.max(1, clear.h - 2 * MARGIN_PX) / Math.max(max.y - min.y, minSpan),
   );
   const mid = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 };
   const place = (p: XY): XY => {

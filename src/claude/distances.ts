@@ -5,7 +5,7 @@ import type { GpsFix, Round } from '../types';
 
 /** Measured distances, wind and hills from where the golfer stands, or a plain reason why there are no distances. */
 export async function distancesFromHere(round: Round, hole: number, fix: GpsFix | null): Promise<unknown> {
-  const measured = round.courseId && fix ? await holeDistances(round.courseId, hole, fix) : null;
+  const measured = round.courseId && fix ? await holeDistances(round.courseId, hole, fix, Date.now(), round.flags?.[hole] ?? null) : null;
   const conditions = conditionsForClaude(round, hole, fix, measured?.centerYards ?? null);
   const known = conditions && { conditions };
   if (!round.courseId) return { none: 'This course has no map in the app.', ...known };

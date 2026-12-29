@@ -125,6 +125,7 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
         <div className="map">
           <HoleMap
             key={number}
+            roundId={round.id}
             courseId={round.courseId}
             hole={number}
             position={gps.fix}

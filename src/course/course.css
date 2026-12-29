@@ -93,3 +93,33 @@
 .hm-outline .hm-green path { fill: none; stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 1px #000); }
 .photo .hm-shot path { filter: drop-shadow(0 0 1.5px #000); }
 .photo .hm-me .blur { fill: rgb(120 170 255 / 0.35); }
+
+/* The map tools. */
+/* Narrow, so it stays clear of the hole and the golfer. */
+.live .hm-over > .hm-tools { position: absolute; right: 0; bottom: 0; width: 62px; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 4px 0; border-radius: 22px; font-size: 15px; line-height: 1.2; background: var(--bg); box-shadow: 0 1px 6px rgb(0 0 0 / 0.3); }
+.hm-flag circle { fill: #fff; stroke: #0b0f0a; stroke-width: 1.5; }
+.hm-flag .pole { stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.hm-flag .cloth { fill: #d11212; stroke: #fff; stroke-width: 1.5; }
+.hm-club path { fill: none; stroke: #ffd21f; stroke-width: 3; }
+.hm-club .edge { stroke: #0b0f0a; stroke-width: 6; opacity: 0.6; }
+.hm-club text { font-size: 16px; font-weight: 800; fill: #0b0f0a; stroke: #fff; stroke-width: 4.5; paint-order: stroke; }
+.live .hm-green .hm-flag-yards small { color: #a50e0e; }
+/* A tool that can't be used here. Not faded, so that the reason can be read in the sun. */
+.hm-no-tool { padding: 14px 18px; border-radius: 26px; box-shadow: inset 0 0 0 2px var(--panel); color: var(--muted); font-weight: 700; }
+.hm-no-tool small { display: block; font-size: 17px; font-weight: 500; }
+.live .gs-map, .gs-map { position: relative; inset: auto; border-radius: 22px; flex: none; height: min(300px, 38vh); }
+.gs-map svg { touch-action: none; }
+.gs-to { min-height: 32px; font-size: 20px; font-weight: 600; }
+.gs-front { text-align: center; font-size: 16px; }
+.gs-slope path { fill: none; stroke: #ffd21f; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.gs-slope .edge { stroke: #0b0f0a; stroke-width: 10; opacity: 0.6; }
+.gs-word { font-size: 20px; font-weight: 800; text-anchor: middle; fill: #0b0f0a; stroke: #fff; stroke-width: 5; paint-order: stroke; }
+.gs-text span { display: block; font-size: 16px; }
+.fg-arrow { align-self: center; width: min(260px, 32vh); }
+.fg-arrow circle { fill: var(--panel); }
+.fg-arrow path { fill: var(--ink); }
+.fg-arrow.ahead circle { fill: var(--mint); }
+.fg-arrow.unsure path { fill: #9aa5b3; }
+.fg-say { text-align: center; font-size: 24px; font-weight: 700; }
+.fg-say.notice { font-size: 18px; text-align: left; }
+.fg-yards { text-align: center; }

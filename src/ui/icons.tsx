@@ -10,6 +10,7 @@ const PATHS = {
   back: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
   mark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0',
+  tools: 'M6 21V4l11 4-11 4M14 20a4 4 0 1 0 0-.1',
   score: 'M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3',
 } as const;
 

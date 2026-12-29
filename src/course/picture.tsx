@@ -79,8 +79,8 @@ const MapShapes = memo(function MapShapes({ course, view, layers }: { course: Co
   ));
 });
 
-/** `roughYards` is how far off weak GPS could be, or null when the position is good. */
-export function GreenNumbers({ green, roughYards = null, marked }: { green: GreenDistances | null; roughYards?: number | null; marked: boolean }) {
+/** `roughYards` is how far off weak GPS could be, or null when the position is good. `flag` is how far his own flag spot is. */
+export function GreenNumbers({ green, roughYards = null, marked, flag = null }: { green: GreenDistances | null; roughYards?: number | null; marked: boolean; flag?: number | null }) {
   const rough = roughYards !== null;
   const center = green?.onGreen ? 'On the green' : rough ? `Center, ±${roughYards} yd` : marked ? 'Center, your mark' : 'Center';
   return (
@@ -101,7 +101,24 @@ export function GreenNumbers({ green, roughYards = null, marked }: { green: Gree
           <b>{green?.back ?? '–'}</b>
         </span>
       )}
+      {flag !== null && (
+        <span className="hm-flag-yards">
+          <small>Flag spot</small>
+          <b>{flag}</b>
+        </span>
+      )}
     </div>
+  );
+}
+
+/** The flag where he put it. The foot of the pole is the spot. */
+export function FlagMark({ at, big = false }: { at: { x: number; y: number }; big?: boolean }) {
+  return (
+    <g className="hm-flag" transform={`translate(${at.x} ${at.y}) scale(${big ? 1.7 : 1})`}>
+      <circle r={3.5} />
+      <path className="pole" d="M0,0V-30" />
+      <path className="cloth" d="M0,-31L19,-24 0,-17Z" />
+    </g>
   );
 }
 
