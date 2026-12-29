@@ -34,7 +34,7 @@ h1, h2 { font-weight: 700; line-height: 1.15; }
 h1 { font-size: 28px; overflow-wrap: anywhere; }
 h2 { font-size: 22px; }
 a { color: var(--accent); }
-input, select { font: inherit; color: inherit; user-select: text; -webkit-user-select: text; border: 2px solid var(--line); border-radius: 20px; padding: 12px 16px; min-height: 56px; width: 100%; background: var(--bg); }
+input, select, textarea { font: inherit; color: inherit; user-select: text; -webkit-user-select: text; border: 2px solid var(--line); border-radius: 20px; padding: 12px 16px; min-height: 56px; width: 100%; background: var(--bg); }
 
 .btn { font: inherit; font-weight: 700; color: var(--ink); background: var(--panel); border: 0; border-radius: 22px; min-height: 56px; padding: 10px 18px; touch-action: manipulation; }
 .btn:active { filter: brightness(0.88); }
@@ -165,6 +165,10 @@ input, select { font: inherit; color: inherit; user-select: text; -webkit-user-s
 .row > .label { width: 84px; font-weight: 700; }
 .row > .stepper { flex: 1; text-align: center; font-size: 28px; }
 
+.first-putt { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.first-putt span { grid-column: 1 / -1; }
+.first-putt .btn { padding: 2px; white-space: nowrap; }
+
 .club-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .club-grid .btn { min-height: 66px; padding: 4px; line-height: 1.15; overflow-wrap: anywhere; }
 .club-grid .btn small { font-size: 15px; }
@@ -207,3 +211,5 @@ input, select { font: inherit; color: inherit; user-select: text; -webkit-user-s
 /* There is no position to measure from after the round, so the numbers are left out. */
 .review-map { flex: none; height: 380px; position: relative; display: flex; }
 .review-map .hm-over { display: none; }
+.debrief label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
+.debrief textarea { font-weight: 400; min-height: 84px; resize: none; field-sizing: content; }
