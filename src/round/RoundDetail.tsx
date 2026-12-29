@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TeeForm } from '../course';
+import { AddGroup } from '../games';
 import { scoringOf } from '../stats/stats';
 import { store, useDoc, useList } from '../storage/store';
 import type { Round } from '../types';
@@ -56,6 +57,7 @@ function Detail({ round, onBack, onAskClaude }: Props & { round: Round }) {
         ))}
       </ul>
       <h2>Change this round</h2>
+      <AddGroup round={round} />
       {(round.holes.length === 18 || round.holes.length === 9) && (
         <button className="btn item opens" aria-expanded={rating} onClick={() => setRating(!rating)}>
           <span className="grow">

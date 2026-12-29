@@ -51,5 +51,6 @@ Daniel picked these on 2026-12-28. Anything he adds to a round stays hidden unti
 - "Plays like" uses common rules of thumb: 1% longer per mph into the wind, 0.5% shorter per mph of helping wind, about 2 yards per 10°F on a 250 yard shot, and a yard for every yard up or down. It shows only from 40 to 280 yards and in winds up to 30 mph. In a stronger wind the app suggests no club. Weather over an hour old is dropped.
 
 - The course preview measures from the tee drawn on the map, or another tee box Daniel picks, never from GPS. It says so on screen, because tee markers move. It leaves out wind and hills. It opens from the Courses menu, under Look at the holes. Plans are saved per hole. During a round the hole map shows the planned spots still ahead, and nothing on a hole without a plan.
+- Side games: everyone plays off the golfer with the fewest strokes, and match play and the Nassau are Daniel against each friend. The app counts skins and holes, not money. Last time's group is filled in for the next round.
 
 ## Still to decide
