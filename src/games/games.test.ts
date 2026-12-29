@@ -5,7 +5,7 @@ import { buildDocs } from '../claude/link';
 import { holesOf } from '../stats/fakeRounds';
 import type { Group, Round } from '../types';
 import {
-  cardOf, changeGroup, describeMatch, groupLike, missingScores, readHandicaps, readStrokes, results, setFriendScore, strokesGiven, tidyGroup, totalText, withHandicaps,
+  friendsMissing, cardOf, changeGroup, describeMatch, groupLike, missingScores, readHandicaps, readStrokes, results, setFriendScore, strokesGiven, tidyGroup, totalText, withHandicaps,
 } from './games';
 
 // Made-up golfers and scores.
@@ -120,6 +120,22 @@ describe('strokes given', () => {
       expect(results({ ...round, holes })).toBeNull();
       expect(results({ ...round, holes, group: { ...round.group!, myStrokesGiven: 0 } })).not.toBeNull();
     }
+  });
+});
+
+describe('a friend without a score on the hole just left', () => {
+  const two = { players: [{ id: 'a', name: 'Ann', strokesGiven: 0 }, { id: 'b', name: 'Bob', strokesGiven: 0 }] };
+  const names = (round: Round, hole: number) => friendsMissing(round, hole).map((p) => p.name);
+  it('is asked about, unless his scores are never entered', () => {
+    expect(names(play([4], { a: [5] }, two), 1)).toEqual(['Bob']);
+    expect(names(play([4, 4], { a: [5] }, two), 2)).toEqual(['Ann']);
+  });
+  it('is asked about on whichever hole they start', () => {
+    expect(names(play([null, null, 4], {}, two), 3)).toEqual(['Ann', 'Bob']);
+    expect(names(play([null, null, 4, 4], {}, two), 4)).toEqual([]);
+  });
+  it('is nobody in a round played alone', () => {
+    expect(friendsMissing({ ...play([4], {}), group: null }, 1)).toEqual([]);
   });
 });
 

@@ -266,7 +266,8 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
                   {number}
                 </text>
                 {i === 0 && me && sure && !aim && (
-                  <text className="pv-leg" {...label(p)}>
+                  // Club names are on the right, so the number moves to the left of the spot when there is room.
+                  <text className="pv-leg" {...(lines && p.x - 60 > covered.left ? { x: p.x - 38, y: p.y + 6 } : label(p))}>
                     {Math.round(distanceYards(me, spot))}
                   </text>
                 )}

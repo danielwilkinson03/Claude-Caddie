@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { bagOf, clubDistance, isPutter, lengthsByClub } from '../clubs/clubs';
 import type { ClubDistance } from '../clubs/clubs';
+import { PRESSED } from '../round/screenOn';
 import { useList } from '../storage/store';
 import type { LatLon } from '../types';
 import { Icon } from '../ui/icons';
@@ -42,6 +43,11 @@ export function MapTools(props: Props) {
   const [open, setOpen] = useState<'menu' | 'green' | 'find' | null>(null);
   const { course, hole, middle, flag } = props;
   const close = () => setOpen(null);
+  // Marking a shot with the volume button asks for the club, which must not open on top of a tool.
+  useEffect(() => {
+    document.addEventListener(PRESSED, close);
+    return () => document.removeEventListener(PRESSED, close);
+  }, []);
   return (
     <>
       <button className="btn hm-tools" onClick={() => setOpen('menu')}>

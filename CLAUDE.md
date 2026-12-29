@@ -11,6 +11,7 @@ Needs Node 24 or newer. The Android build also needs Java 21 and the Android SDK
 - See the course preview working: `npm run check:preview` (also part of `npm run screens`, needs a build first) plans a hole with every connection blocked.
 - See the Claude connection working: `npm run check:claude` (needs a build and `npm ci --prefix server` first, and is not part of `npm run screens`) runs the real service on this computer and plays Claude's side, from game plan to saved advice.
 - See group scores and side games working: `npm run check:games` (also part of `npm run screens`, needs a build first) plays 18 holes with made-up friends and every connection blocked.
+- See every on-course feature on at once: `npm run check:together` (also part of `npm run screens`, needs a build first) looks for features that get in each other's way. Add a new round feature to it.
 - Build for Android: `npm run android:sync`, then in `android/` run `./gradlew testDebugUnitTest assembleDebug`. This makes "Caddie Test", which installs beside the real app with its own data.
 - Install to phone: each merge to `main` publishes a signed `claude-caddie.apk` on the repo's Releases page. Pull requests only get a test build. If Android refuses an update to the real app, don't suggest uninstalling it, because that erases Daniel's data.
 
