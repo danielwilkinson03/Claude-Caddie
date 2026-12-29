@@ -7,7 +7,7 @@ import { Tile } from '../ui/Tile';
 import type { Pick } from './CoursePicker';
 import { changeNotes, isOwn, playingOrder, readTee, teeFor } from './notes';
 import type { Part } from './notes';
-import { rememberPar } from './saved';
+import { canPlace, rememberPar } from './saved';
 import type { Playable } from './saved';
 
 const PARTS: [Part, string][] = [
@@ -17,10 +17,11 @@ const PARTS: [Part, string][] = [
 ];
 
 /** Everything about a course that isn't needed to simply tap Play. */
-export function CourseOptions({ item, onPick, onLook, onClose }: {
+export function CourseOptions({ item, onPick, onLook, onDraw, onClose }: {
   item: Playable;
   onPick: Pick | null;
   onLook?: (courseId: string) => void;
+  onDraw: (courseId: string) => void;
   onClose: () => void;
 }) {
   const { course, mapped, notes, parsGuessed } = item;
@@ -54,6 +55,11 @@ export function CourseOptions({ item, onPick, onLook, onClose }: {
         <button className="btn with-icon" onClick={() => onLook(course.id)}>
           <Icon name="courses" />
           Look at the holes
+        </button>
+      )}
+      {mapped && canPlace(course.id) && (
+        <button className="btn" onClick={() => onDraw(course.id)}>
+          Set up holes on the photo
         </button>
       )}
       {onPick ? (

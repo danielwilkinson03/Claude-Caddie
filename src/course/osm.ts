@@ -38,6 +38,8 @@ export interface CourseHole {
   /** Playing line from tee to green. Null when the hole isn't on the map at all. */
   line: LatLon[] | null;
   green: Feature | null;
+  /** He placed its tee or green on the aerial photo, so distances can be a few yards off. */
+  fromPhoto?: boolean;
 }
 
 export interface Course {
@@ -155,7 +157,7 @@ function wholeNumber(text: string | undefined, min: number, max: number): number
   return text && Number.isInteger(n) && n >= min && n <= max ? n : undefined;
 }
 
-function parFromLength(line: LatLon[]): number {
+export function parFromLength(line: LatLon[]): number {
   const p = projectionAt(line[0]!);
   const yards = lineLength(line.map(p.toXY)) * YARDS_PER_METRE;
   return yards < 240 ? 3 : yards < 475 ? 4 : 5;
@@ -268,10 +270,14 @@ export function gaps(holes: CourseHole[], features: Feature[], greenMarked: (hol
   return all;
 }
 
-/** Every way the saved map can be played: usually one course, more when a property has several. */
-export function parseCourses(id: string, name: string, elements: OsmElement[]): Course[] {
+/** The outline of the whole property. Empty when the map has none. */
+export function boundaryOf(id: string, elements: OsmElement[]): LatLon[][] {
   const boundary = elements.find((e) => `${e.type}/${e.id}` === id);
-  const area = boundary ? outline(boundary).rings : [];
+  return boundary ? outline(boundary).rings : [];
+}
+
+/** Greens, tees, sand and water, and which named course each hole belongs to. */
+export function readFeatures(elements: OsmElement[]): { features: Feature[]; loopNames: Map<number, string> } {
   const features: Feature[] = [];
   const loopNames = new Map<number, string>();
   const seen = new Set<string>();
@@ -288,6 +294,14 @@ export function parseCourses(id: string, name: string, elements: OsmElement[]): 
     const shape = outline(e);
     if (shape.rings.length || shape.lines.length) features.push({ id: key, kind, ...shape });
   }
+  return { features, loopNames };
+}
+
+/** Every way the saved map can be played: usually one course, more when a property has several. None when no holes are drawn. */
+export function parseCourses(id: string, name: string, elements: OsmElement[]): Course[] {
+  const boundary = elements.find((e) => `${e.type}/${e.id}` === id);
+  const area = boundaryOf(id, elements);
+  const { features, loopNames } = readFeatures(elements);
   const greens = features.filter((f) => f.kind === 'green' && f.rings.length);
 
   const raw: RawHole[] = [];

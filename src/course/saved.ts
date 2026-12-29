@@ -2,22 +2,47 @@
 
 import { useMemo } from 'react';
 import { store, useDoc, useList } from '../storage/store';
-import type { CourseNotes, CourseSummary, GpsFix } from '../types';
+import type { CourseDrawing, CourseNotes, CourseSummary, GpsFix, LatLon } from '../types';
 import type { SavedCourse } from './download';
 import { changeNotes, isOwn, warningsFor, withGreen, withNotes, withPar } from './notes';
-import { parseCourses } from './osm';
-import type { Course, CourseHole } from './osm';
+import { withDrawing } from './drawing';
+import { boundaryOf, parseCourses, readFeatures } from './osm';
+import type { Course, CourseHole, Feature } from './osm';
 import { unpack } from './pack';
 
 const COLLECTION = 'courses';
 
-const parsed = new WeakMap<SavedCourse, Course[]>();
+interface MapData {
+  /** As the map has them, without anything he placed himself. */
+  courses: Course[];
+  features: Feature[];
+  boundary: LatLon[][];
+}
 
-/** Reads a saved course once, then reuses the result until it is downloaded again. */
+const parsed = new WeakMap<SavedCourse, MapData>();
+
+/** What the downloaded map has. Read once, then reused until it is downloaded again. */
+export function mapOf(saved: SavedCourse): MapData {
+  let map = parsed.get(saved);
+  if (!map) {
+    const elements = saved.elements.map(unpack);
+    map = { courses: parseCourses(saved.id, saved.name, elements), features: readFeatures(elements).features, boundary: boundaryOf(saved.id, elements) };
+    parsed.set(saved, map);
+  }
+  return map;
+}
+
+const drawn = new WeakMap<SavedCourse, { drawing: CourseDrawing | undefined; courses: Course[] }>();
+
+/** The courses on a property, with what he placed on the photo filled in. Empty until it has any holes. */
 export function coursesIn(saved: SavedCourse): Course[] {
-  let courses = parsed.get(saved);
-  if (!courses) parsed.set(saved, (courses = parseCourses(saved.id, saved.name, saved.elements.map(unpack))));
-  return courses;
+  const drawing = store.get('courseDrawings', saved.id);
+  let known = drawn.get(saved);
+  if (!known || known.drawing !== drawing) {
+    const { courses, features } = mapOf(saved);
+    drawn.set(saved, (known = { drawing, courses: drawing ? withDrawing(saved.id, saved.name, courses, features, drawing) : courses }));
+  }
+  return known.courses;
 }
 
 /** "way/123#Blue" is one loop of the property saved as "way/123". */
@@ -31,6 +56,8 @@ export function getCourse(courseId: string): Course | null {
 }
 
 export function useCourse(courseId: string | null): Course | null {
+  // Placing a hole changes the course too.
+  useDoc('courseDrawings', courseId && propertyId(courseId));
   return pick(useDoc<string, SavedCourse>(COLLECTION, courseId && propertyId(courseId)), courseId);
 }
 
@@ -39,12 +66,43 @@ const NO_HOLES: CourseHole[] = [];
 /** Every hole on the same property, including those of its other courses. */
 export function usePropertyHoles(courseId: string): CourseHole[] {
   const saved = useDoc<string, SavedCourse>(COLLECTION, propertyId(courseId));
-  return useMemo(() => (saved ? coursesIn(saved).flatMap((c) => c.holes) : NO_HOLES), [saved]);
+  const drawing = useDoc('courseDrawings', propertyId(courseId));
+  return useMemo(() => (saved ? coursesIn(saved).flatMap((c) => c.holes) : NO_HOLES), [saved, drawing]);
 }
 
 export const useSavedCourses = () => useList<string, SavedCourse>(COLLECTION);
 
 export const saveCourse = (course: SavedCourse) => store.put(COLLECTION, course.id, course);
+
+/** Saves what he placed on the photo. A green he moved needs its slope worked out again. */
+export function changeDrawing(saved: SavedCourse, change: (drawing: CourseDrawing) => CourseDrawing): void {
+  const before = coursesIn(saved);
+  const now = store.get('courseDrawings', saved.id) ?? { id: saved.id, format: 1, count: null, holes: {}, hazards: [] };
+  const greens = new Map(before.map((c) => [c.id, new Map(c.holes.map((h) => [h.number, JSON.stringify(h.green?.rings)]))]));
+  void store.put('courseDrawings', saved.id, change(now));
+  for (const c of coursesIn(saved)) {
+    const slopes = store.get('greenSlopes', c.id);
+    if (!slopes) continue;
+    const same = c.holes.filter((h) => greens.get(c.id)?.get(h.number) === JSON.stringify(h.green?.rings)).map((h) => String(h.number));
+    const kept = Object.fromEntries(Object.entries(slopes.greens).filter(([hole]) => same.includes(hole)));
+    if (Object.keys(kept).length < Object.keys(slopes.greens).length) void store.put('greenSlopes', c.id, { ...slopes, greens: kept });
+  }
+}
+
+/** Downloaded courses that can't be played yet, because nobody has drawn their holes and he hasn't placed any. */
+export function useWithoutHoles(): SavedCourse[] {
+  const saved = useSavedCourses();
+  useList('courseDrawings');
+  return saved.filter((s) => !coursesIn(s).length);
+}
+
+/** Holes he could place on the photo, or already has. */
+export function canPlace(courseId: string): boolean {
+  const saved = store.get<string, SavedCourse>(COLLECTION, propertyId(courseId));
+  if (!saved) return false;
+  if (store.get('courseDrawings', saved.id)?.count) return true;
+  return !!getCourse(courseId)?.holes.some((h) => !h.line || !h.green || h.fromPhoto);
+}
 
 export function summarise(course: Course): CourseSummary {
   return {
@@ -105,6 +163,7 @@ export interface Playable {
 export function usePlayable(): Playable[] {
   const saved = useSavedCourses();
   const allNotes = useList('courseNotes');
+  useList('courseDrawings');
   const mapped = [...saved]
     .sort((a, b) => b.downloadedAt - a.downloadedAt)
     .flatMap(coursesIn)
@@ -115,7 +174,8 @@ export function usePlayable(): Playable[] {
         mapped: true,
         parsGuessed: c.holes.some((h) => !h.parKnown && !notes?.holes.some((n) => n.number === h.number)),
         notes,
-        warnings: warningsFor(c, notes),
+        // The nine itself, listed beside it, already says these.
+        warnings: c.id.endsWith('#twice') ? [] : warningsFor(c, notes),
       };
     });
   const own = allNotes

@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { useSyncExternalStore } from 'react';
-import type { Advice, Club, CourseNotes, Goal, GreenSlopes, HolePlan, Round, Settings } from '../types';
+import type { Advice, Club, CourseDrawing, CourseNotes, Goal, GreenSlopes, HolePlan, Round, Settings } from '../types';
 import type { Backend, Changes, Doc } from './backend';
 import { META, migrate, migrations, type Migration } from './migrations';
 import { nativeBackend } from './nativeBackend';
@@ -12,6 +12,7 @@ export interface Collections {
   rounds: Round;
   clubs: Club;
   courseNotes: CourseNotes;
+  courseDrawings: CourseDrawing;
   holePlans: HolePlan;
   goals: Goal;
   advice: Advice;

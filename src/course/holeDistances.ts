@@ -58,6 +58,7 @@ export async function holeDistances(
   const middle = mapped ? greenMiddle(info, mark) : mark;
   const tilt = approaching && middle && getTilt(courseId, hole);
   if (tilt) notes.push('The green slope is an estimate of the overall tilt, not how a putt breaks.');
+  if (info?.fromPhoto) notes.push('This hole was placed by hand on an aerial photo, so its distances can be a few yards off.');
   notes.push(mapped ? 'Only hazards drawn on the map are listed. There may be others.' : 'This hole has no map, so its hazards are not known.');
   return {
     frontYards: m.green?.front ?? null,

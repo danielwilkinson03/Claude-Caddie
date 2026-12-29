@@ -55,11 +55,11 @@ describe('downloading a course', () => {
     await expect(downloadCourse(found, 5)).resolves.toMatchObject({ id: FAKE_ID });
     expect(calls).toHaveLength(2);
   });
-  it('explains a busy server and a course with no holes', async () => {
+  it('explains a busy server and an answer without the course', async () => {
     answer = () => reply({}, false);
     await expect(downloadCourse(found, 5)).rejects.toThrow('busy');
     answer = () => reply({ elements: [] });
-    await expect(downloadCourse(found, 5)).rejects.toThrow("holes aren't drawn");
+    await expect(downloadCourse(found, 5)).rejects.toThrow("sent nothing");
     await expect(downloadCourse({ ...found, id: 'way/1);x' }, 5)).rejects.toBeInstanceOf(CourseError);
   });
   it('says there is no connection when nothing answers', async () => {

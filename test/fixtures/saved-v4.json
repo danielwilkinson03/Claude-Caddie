@@ -1,0 +1,195 @@
+{
+  "app": "claude-caddie",
+  "version": 4,
+  "exportedAt": 1767200000000,
+  "docs": [
+    {
+      "collection": "clubs",
+      "id": "c7",
+      "value": {
+        "id": "c7",
+        "name": "7 Iron",
+        "carryYards": 140,
+        "order": 6
+      }
+    },
+    {
+      "collection": "clubs",
+      "id": "c3",
+      "value": {
+        "id": "c3",
+        "name": "3 Wood",
+        "carryYards": null,
+        "order": 1,
+        "retired": true
+      }
+    },
+    {
+      "collection": "rounds",
+      "id": "r1",
+      "value": {
+        "id": "r1",
+        "courseId": "way/1",
+        "courseName": "Example Links",
+        "startedAt": 1767100000000,
+        "finishedAt": 1767110000000,
+        "holes": [
+          {
+            "number": 1,
+            "par": 4,
+            "strokeIndex": 3
+          },
+          {
+            "number": 2,
+            "par": 3
+          }
+        ],
+        "currentHole": 2,
+        "scores": {
+          "1": {
+            "strokes": 5,
+            "putts": 2,
+            "penalties": 0,
+            "fairway": "left"
+          },
+          "2": {
+            "strokes": 3,
+            "putts": null,
+            "penalties": 0
+          }
+        },
+        "shots": [
+          {
+            "id": "s1",
+            "hole": 1,
+            "club": "c7",
+            "start": {
+              "lat": 0.01,
+              "lon": 0.01,
+              "accuracyM": 4,
+              "at": 1767100100000
+            },
+            "end": {
+              "lat": 0.0112,
+              "lon": 0.01,
+              "accuracyM": 5,
+              "at": 1767100300000
+            },
+            "at": 1767100100000,
+            "mishit": true
+          },
+          {
+            "id": "s2",
+            "hole": 1,
+            "club": null,
+            "start": null,
+            "end": null,
+            "at": 1767100300000
+          }
+        ],
+        "tee": {
+          "rating": 71.4,
+          "slope": 128
+        },
+        "weather": {
+          "at": 1767100000000,
+          "tempF": 68,
+          "windMph": 9,
+          "gustMph": null,
+          "windFromDeg": 270
+        }
+      }
+    },
+    {
+      "collection": "courseNotes",
+      "id": "way/1",
+      "value": {
+        "id": "way/1",
+        "name": "Example Links",
+        "holes": [
+          {
+            "number": 1,
+            "par": 4,
+            "strokeIndex": 3
+          },
+          {
+            "number": 2,
+            "par": 3
+          }
+        ],
+        "greens": {
+          "1": {
+            "lat": 0.013,
+            "lon": 0.01,
+            "accuracyM": 4,
+            "at": 1767100400000
+          }
+        },
+        "tee": {
+          "rating": 71.4,
+          "slope": 128
+        }
+      }
+    },
+    {
+      "collection": "holePlans",
+      "id": "101",
+      "value": {
+        "id": "101",
+        "tee": null,
+        "spots": [
+          {
+            "lat": 0.0115,
+            "lon": 0.0105
+          }
+        ]
+      }
+    },
+    {
+      "collection": "goals",
+      "id": "current",
+      "value": {
+        "id": "current",
+        "kind": "score",
+        "target": 89,
+        "focus": "approach",
+        "setAt": 1767200000000
+      }
+    },
+    {
+      "collection": "advice",
+      "id": "a1",
+      "value": {
+        "id": "a1",
+        "kind": "hole",
+        "text": "Lay up.",
+        "courseId": "way/1",
+        "hole": 1,
+        "savedAt": 1767200000000
+      }
+    },
+    {
+      "collection": "greenSlopes",
+      "id": "way/1",
+      "value": {
+        "id": "way/1",
+        "format": 1,
+        "fetchedAt": 1767200000000,
+        "greens": {
+          "1": {
+            "downhillDeg": 180,
+            "percent": 2
+          },
+          "2": null
+        }
+      }
+    },
+    {
+      "collection": "settings",
+      "id": "app",
+      "value": {
+        "volumeButtonMarksShot": true
+      }
+    }
+  ]
+}

@@ -87,6 +87,34 @@ export interface CourseNotes {
   tee: TeeRating | null;
 }
 
+/** One hole he placed himself on the aerial photo. */
+export interface PlacedHole {
+  /** Null when the map already has the hole and only its green was missing. */
+  tee: LatLon | null;
+  /** Corners between the tee and the green, in order. */
+  bends: LatLon[];
+  /** The edge of the green, in order, without repeating the first point. */
+  green: LatLon[];
+}
+
+export interface PlacedHazard {
+  id: number;
+  kind: 'bunker' | 'water';
+  edge: LatLon[];
+}
+
+/** What he placed on the aerial photo because the downloaded map doesn't have it. A new download never replaces it. */
+export interface CourseDrawing {
+  /** The property's id, such as "way/123". */
+  id: string;
+  format: 1;
+  /** How many holes the property has. Null when the map has its holes and only some are missing. */
+  count: 9 | 18 | 27 | 36 | null;
+  /** By hole number, or "loop/number" for one loop of a property with several (`placeKey` in drawing.ts). */
+  holes: Record<string, PlacedHole>;
+  hazards: PlacedHazard[];
+}
+
 /** How Daniel means to play a hole, made in the course preview. */
 export interface HolePlan {
   /** The map's own id for the hole, which is the same in every version of the course. */

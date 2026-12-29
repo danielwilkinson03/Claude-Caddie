@@ -9,7 +9,7 @@ import { Screen } from '../ui/Screen';
 import { Switch } from '../ui/Switch';
 import { startRound } from './start';
 
-export function StartScreen({ onBack, onStart }: { onBack: () => void; onStart: (roundId: string) => void }) {
+export function StartScreen({ onBack, onStart, onDraw }: { onBack: () => void; onStart: (roundId: string) => void; onDraw: (courseId: string) => void }) {
   const [name, setName] = useState('');
   const [group, setGroup] = useState<Group | null>(null);
 
@@ -39,7 +39,7 @@ export function StartScreen({ onBack, onStart }: { onBack: () => void; onStart: 
           <GroupForm group={group} onChange={setGroup} />
         </section>
       )}
-      <CoursePicker onPick={start} />
+      <CoursePicker onPick={start} onDraw={onDraw} />
       <h2>Play without a map</h2>
       <p className="muted">Holes start as par 4, and you can change them as you play. Type a name to keep the course and any greens you mark.</p>
       <input placeholder="Course name (optional)" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />

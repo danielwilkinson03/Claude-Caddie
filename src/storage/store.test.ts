@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import saved from '../../test/fixtures/saved-v1.json';
 import savedV2 from '../../test/fixtures/saved-v2.json';
 import savedV3 from '../../test/fixtures/saved-v3.json';
+import savedV4 from '../../test/fixtures/saved-v4.json';
 import { shotLength, totals } from '../round/round';
 import type { Backend, Doc } from './backend';
 import { migrate, NewerDataError, type Migration } from './migrations';
@@ -102,18 +103,19 @@ describe('updates', () => {
   it('changes nothing in version 1 data when moving to the latest version', async () => {
     const backend = fakeBackend(v1Docs());
     await new Store(backend).open();
-    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":4}' });
+    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":5}' });
     for (const doc of v1Docs().slice(1)) expect(backend.docs).toContainEqual(doc);
   });
 
   it.each([
     [2, savedV2],
     [3, savedV3],
+    [4, savedV4],
   ])('changes nothing in version %i data when moving to the latest version', async (version, file) => {
     const before = file.docs.map(({ collection, id, value }) => ({ collection, id, json: JSON.stringify(value) }));
     const backend = fakeBackend([{ collection: 'meta', id: 'schema', json: JSON.stringify({ version }) }, ...before]);
     await new Store(backend).open();
-    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":4}' });
+    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":5}' });
     expect(backend.docs).toHaveLength(before.length + 1);
     for (const doc of before) expect(backend.docs).toContainEqual(doc);
   });
@@ -200,6 +202,18 @@ describe('backups', () => {
     await store.open();
     await store.importAll(v4(collection, id, value));
     expect(store.get(collection, id)).toEqual(value);
+  });
+
+  const [a, b, c] = [{ lat: 0, lon: 0 }, { lat: 0, lon: 0.001 }, { lat: 0.001, lon: 0 }];
+  const drawing = { id: 'way/1', format: 1, count: 9, holes: { 1: { tee: a, bends: [b], green: [a, b, c] } }, hazards: [{ id: 1, kind: 'water', edge: [a, b, c] }] };
+  it('restores holes placed on the photo, and refuses damaged ones', async () => {
+    const store = new Store(fakeBackend());
+    await store.open();
+    const file = (value: unknown) => ({ ...v4('courseDrawings', 'way/1', value), version: 5 });
+    await store.importAll(file(drawing));
+    expect(store.get('courseDrawings', 'way/1')).toEqual(drawing);
+    for (const bad of [{ ...drawing, count: 10 }, { ...drawing, holes: { 1: { tee: a, bends: [], green: [a, b] } } }, { ...drawing, hazards: [{ id: 1, kind: 'tree', edge: [a, b, c] }] }])
+      await expect(store.importAll(file(bad))).rejects.toThrow('damaged');
   });
 
   it.each([
