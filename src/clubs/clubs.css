@@ -1,0 +1,11 @@
+.suggestion .advice-note { flex-basis: 100%; color: var(--ink); font-weight: 600; }
+.misses { display: flex; flex-direction: column; gap: 10px; }
+.misses svg { display: block; width: 100%; height: auto; background: var(--page); border-radius: 22px; }
+.misses .axis { stroke: var(--line); stroke-width: 1; }
+.misses .zone { fill: var(--sky); }
+.misses .ball { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+.misses text { fill: var(--muted); font-size: 15px; font-weight: 600; }
+.misses .muted { font-size: 16px; }
+.sheet h3 { margin: 4px 0 -4px; font-size: 19px; line-height: 1.2; }
+.spread .tile { padding-inline: 10px; }
+.spread .tile b { font-size: 22px; }
