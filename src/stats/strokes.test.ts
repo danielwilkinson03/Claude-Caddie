@@ -65,6 +65,11 @@ describe('where each shot was played from', () => {
   it('reads the lie from the map', () => {
     expect(lies(roundOf([drive, fairway, at(200, 60), bunker, at(392)], { putts: 1 }))).toEqual(['tee', 'fairway', 'rough', 'sand', 'fairway']);
   });
+  it("doesn't call it rough where this hole's fairway isn't drawn", () => {
+    // Hole 3 has a line but no fairway, though hole 1 has one.
+    const round = roundOf([at(0, 400), at(250, 440)], { putts: 1 });
+    expect(spotsOn(round, 1, placeOn(course, fakeSpot(520, 380), null, 3))).toMatchObject([{ lie: 'tee' }, { lie: null }]);
+  });
   it('believes what he recorded about the drive over the map', () => {
     expect(lies(roundOf([drive, at(240, 24)], { putts: 1, fairway: 'hit' }))).toEqual(['tee', 'fairway']);
     expect(lies(roundOf([drive, fairway], { putts: 1, fairway: 'left' }))).toEqual(['tee', 'rough']);
@@ -153,7 +158,7 @@ describe('strokes lost per 18 holes', () => {
   });
   it('splits off only the drive until enough first putts are recorded', () => {
     const s = strokesGained([good(17), good(3, { firstPutt: null })], firstHole);
-    expect(s).toMatchObject({ parts: null, holesCounted: 20, holesMissingFirstPutt: 3, biggest: null });
+    expect(s).toMatchObject({ parts: null, holesCounted: 20, holesWithEverything: 17, holesMissingFirstPutt: 3, biggest: null });
     expect(s.simple!.driving + s.simple!.afterTheDrive).toBeCloseTo(18 * 1.01, 0);
   });
   it('counts why holes were left out', () => {
@@ -174,6 +179,9 @@ describe('big numbers', () => {
     expect(causes(roundOf([drive, fairway, at(370), bunker], { putts: 2 }))).toEqual(['aroundGreen']);
     expect(causes(roundOf([drive, at(100), fairway, bunker], { putts: 2 }))).toEqual(['gettingThere']);
   });
+  it('blames only the penalty for a drive played again', () => {
+    expect(causes(roundOf([drive, drive, fairway], { putts: 2, penalties: 1 }))).toEqual(['penalty']);
+  });
   it('always finds a cause for a double once every shot is known', () => {
     const starts = [drive, at(100), fairway, at(300), at(370), bunker];
     for (let shots = 1; shots <= 6; shots++)
@@ -185,10 +193,12 @@ describe('big numbers', () => {
   });
   it('names the usual cause once there are enough, and counts the rest as not recorded', () => {
     const rounds = [
-      roundOf([], { strokes: 7, putts: 3 }, 4), roundOf([], { strokes: 7, putts: 2, penalties: 1 }, 1), roundOf([], { strokes: 6, putts: 2 }, 3),
-      roundOf([], { strokes: 4, putts: 2 }, 10),
+      roundOf([], { strokes: 7, putts: 3 }, 5), roundOf([], { strokes: 7, putts: 2, penalties: 1 }, 1), roundOf([], { strokes: 6, putts: 2 }, 3),
+      roundOf([], { strokes: 4, putts: 2 }, 9),
     ];
-    expect(bigNumbers(rounds, firstHole)).toMatchObject({ holesPlayed: 18, count: 8, per18Holes: 8, usual: 'threePutt', notEnoughRecorded: 3 });
+    expect(bigNumbers(rounds, firstHole)).toMatchObject({ holesPlayed: 18, count: 9, per18Holes: 9, usual: 'threePutt', notEnoughRecorded: 3 });
+    // With as many unexplained as the lead, they could all have another cause.
+    expect(bigNumbers([...rounds, roundOf([], { strokes: 6, putts: 2 }, 1)], firstHole).usual).toBeNull();
     expect(bigNumbers(rounds.slice(1), firstHole).usual).toBeNull();
     expect(bigNumbers([], firstHole)).toMatchObject({ count: 0, per18Holes: null, usual: null });
   });

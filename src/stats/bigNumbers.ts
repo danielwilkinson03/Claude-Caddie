@@ -28,8 +28,9 @@ export function causesOf(round: Round, hole: PlayedHole, findPlace: FindPlace): 
   if (typeof spots !== 'string') {
     const near = spots.filter((s) => s.yards <= NEAR_GREEN_YARDS).length;
     if (near >= 2) causes.push('aroundGreen');
-    // Par allows two putts, so this is more shots than par leaves for reaching the green.
-    if (spots.length - near > hole.par - 2) causes.push('gettingThere');
+    // A tee shot played again is the penalty's doing. Par allows two putts, so any other shot past par - 2 is an extra.
+    const replayed = Math.max(0, spots.filter((s) => s.lie === 'tee').length - 1);
+    if (spots.length - near - replayed > hole.par - 2) causes.push('gettingThere');
   }
   return causes;
 }
@@ -42,7 +43,7 @@ export interface BigNumbers {
   /** Holes with each cause, most common first. */
   causes: { cause: Cause; holes: number }[];
   notEnoughRecorded: number;
-  /** The one clear leader, once enough holes are explained. */
+  /** The one clear leader. Holes nobody can explain could belong to any other cause, so they count against it. */
   usual: Cause | null;
 }
 
@@ -55,7 +56,7 @@ export function bigNumbers(rounds: Round[], findPlace: FindPlace): BigNumbers {
   const causes = (Object.keys(CAUSES) as Cause[])
     .map((cause) => ({ cause, holes: found.filter((c) => c.includes(cause)).length }))
     .sort((a, b) => b.holes - a.holes);
-  const clear = explained >= BIG_NUMBERS_NEEDED && causes[0]!.holes > causes[1]!.holes;
+  const clear = explained >= BIG_NUMBERS_NEEDED && causes[0]!.holes > causes[1]!.holes + found.length - explained;
   return {
     holesPlayed: holes.length,
     count: found.length,

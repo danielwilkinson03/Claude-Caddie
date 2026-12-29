@@ -1,4 +1,4 @@
-import { centroid, distanceYards, lineLength, pointInRing, progress, projectionAt, YARDS_PER_METRE } from '../course/geo';
+import { centroid, densify, distanceYards, lineLength, pointInRing, progress, projectionAt, YARDS_PER_METRE, type XY } from '../course/geo';
 import { mainRing, type Course, type Feature } from '../course/osm';
 import { isAccurate } from '../gps/gps';
 import { scoreOf, shotsOn } from '../round/round';
@@ -44,7 +44,25 @@ const SAME_TEE = 15;
 /** Saves working through every shape on the course for every shot. No golf shape is this wide. */
 const nearby = (at: LatLon, ring: LatLon[]) => Math.abs(ring[0]!.lat - at.lat) < 0.01 && Math.abs(ring[0]!.lon - at.lon) < 0.015;
 
-function lieOf(at: LatLon, features: Feature[]): Lie | null {
+const crosses = (path: XY[], ring: XY[]) => path.some((p) => pointInRing(p, ring));
+const fairwayDrawn = new WeakMap<LatLon[], boolean>();
+/** Whether the map shows this hole's own fairway. Many courses are only partly drawn. */
+function hasFairway({ line, features }: Place): boolean {
+  if (!line) return false;
+  let drawn = fairwayDrawn.get(line);
+  if (drawn === undefined) {
+    const { toXY } = projectionAt(line[0]!);
+    const path = densify(line.map(toXY), 20);
+    drawn = features.some(
+      (f) => f.kind === 'fairway' && f.rings.some((r) => nearby(line[0]!, r) && crosses(path, r.map(toXY))),
+    );
+    fairwayDrawn.set(line, drawn);
+  }
+  return drawn;
+}
+
+function lieOf(at: LatLon, place: Place): Lie | null {
+  const { features } = place;
   const inside = (kind: Feature['kind']) => {
     const toXY = projectionAt(at).toXY;
     return features.some((f) => f.kind === kind && f.rings.some((r) => nearby(at, r) && pointInRing({ x: 0, y: 0 }, r.map(toXY))));
@@ -52,7 +70,7 @@ function lieOf(at: LatLon, features: Feature[]): Lie | null {
   if (inside('bunker')) return 'sand';
   // Just on the green or the fringe is as good as fairway.
   if (inside('fairway') || inside('green')) return 'fairway';
-  return features.some((f) => f.kind === 'fairway' && f.rings.length) ? 'rough' : null;
+  return hasFairway(place) ? 'rough' : null;
 }
 
 function teeYards(start: LatLon, { target, line }: Place): number {
@@ -81,7 +99,7 @@ export function spotsOn(round: Round, hole: number, place: Place | null): Spot[]
     const tee = !before || (before.lie === 'tee' && penalties > 0 && distanceYards(first, start) < SAME_TEE);
     const yards = tee ? teeYards(start, place) : distanceYards(start, place.target);
     if (yards > TOO_FAR) return 'no-position';
-    let lie: Lie | null = tee ? 'tee' : lieOf(start, place.features);
+    let lie: Lie | null = tee ? 'tee' : lieOf(start, place);
     // His own word on where the drive finished beats the map.
     if (!tee && before.lie === 'tee' && par >= 4 && fairway) lie = fairway === 'hit' ? 'fairway' : lie === 'sand' ? 'sand' : 'rough';
     spots.push({ yards, lie, tapped: !!start.tapped });

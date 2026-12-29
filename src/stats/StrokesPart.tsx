@@ -44,6 +44,9 @@ function StrokeBar({ label, lost, usual, longest }: { label: string; lost: numbe
 function WhereStrokesGo({ strokes: s }: { strokes: StrokesGained }) {
   const { parts, simple, penalties, biggest, standsOut } = s;
   const longest = Math.max(1, penalties ?? 0, ...(parts ?? []).flatMap((p) => [p.lost, p.usual]), simple?.driving ?? 0, simple?.afterTheDrive ?? 0);
+  // Penalties aren't a part of the game, but they can still be the biggest cost.
+  const worst = Math.max(0, ...(parts ?? []).map((p) => p.lost));
+  const lead = (penalties ?? 0) > worst ? 'penalties' : biggest;
   return (
     <section className="stats panel">
       <h2>Where your strokes go</h2>
@@ -56,16 +59,17 @@ function WhereStrokesGo({ strokes: s }: { strokes: StrokesGained }) {
         <>
           {parts && (
             <p>
-              {biggest ? (
+              {lead ? (
                 <>
-                  <b>{GAME_PARTS[biggest]}</b> {biggest === 'approach' ? 'cost' : 'costs'} you the most.{' '}
+                  <b>{lead === 'penalties' ? 'Penalty strokes' : GAME_PARTS[lead]}</b>{' '}
+                  {lead === 'penalties' || lead === 'approach' ? 'cost' : 'costs'} you the most.{' '}
                 </>
               ) : (
                 <>No part of your game loses strokes to a tour average. </>
               )}
               {standsOut === null
                 ? 'No part stands out from golfers with a similar total.'
-                : standsOut === biggest
+                : standsOut === lead
                   ? 'It also stands out most from golfers with a similar total.'
                   : `Next to golfers with a similar total, ${GAME_PARTS[standsOut].toLowerCase()} stands out most.`}
             </p>
@@ -82,9 +86,9 @@ function WhereStrokesGo({ strokes: s }: { strokes: StrokesGained }) {
             <StrokeBar label="Penalty strokes" lost={penalties!} longest={longest} />
           </ul>
           {simple && (
-            <p className="notice">
-              Add the length of your first putt to split up everything after the drive. {plural(s.holesMissingFirstPutt, 'hole')}{' '}
-              {s.holesMissingFirstPutt === 1 ? 'is' : 'are'} missing it.
+            <p>
+              Approach shots, short game and putting get their own lines once {HOLES_NEEDED} holes also have the length of the
+              first putt. {s.holesWithEverything} have it so far.
             </p>
           )}
           <p className="muted">
@@ -169,6 +173,8 @@ function BigNumbersCard({ big }: { big: BigNumbers }) {
               </>
             ) : explained < BIG_NUMBERS_NEEDED ? (
               `It takes ${BIG_NUMBERS_NEEDED} explained holes to call something your usual cause.`
+            ) : notEnoughRecorded > 0 ? (
+              'Too many are unexplained to say which cause is the usual one.'
             ) : (
               'No single cause leads.'
             )}

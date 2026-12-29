@@ -366,7 +366,7 @@ await see('From 54 of the');
 await see(/costs? you the most/);
 await shot('18b-strokes');
 await page.getByRole('heading', { name: 'What causes your big numbers' }).evaluate((h) => h.scrollIntoView());
-await see('Most common:');
+await see('Too many are unexplained');
 await shot('18c-big-numbers');
 
 // A goal: set it, see it on the home screen, and find it again after closing the app.

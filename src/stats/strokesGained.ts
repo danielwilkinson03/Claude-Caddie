@@ -72,6 +72,7 @@ export interface StrokesGained {
   /** Counted holes that use a spot he showed on the map. */
   holesWithTappedSpots: number;
   notCounted: Record<NotCounted, number>;
+  holesWithEverything: number;
   /** Usable holes that only lack the first putt's length. */
   holesMissingFirstPutt: number;
   /**
@@ -108,6 +109,7 @@ export function strokesGained(rounds: Round[], findPlace: FindPlace): StrokesGai
     holesCounted: used.length,
     holesWithTappedSpots: used.filter((h) => h.tapped).length,
     notCounted,
+    holesWithEverything: full.length,
     holesMissingFirstPutt: all.length - full.length + notCounted['no-first-putt'],
     parts: null,
     simple: null,

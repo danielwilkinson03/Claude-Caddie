@@ -73,7 +73,7 @@ input, select { font: inherit; color: inherit; user-select: text; -webkit-user-s
 .tabs button[aria-current] span { background: var(--sky); }
 .round-bar { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 8px 16px; font: inherit; font-weight: 700; text-align: left; color: #fff; background: var(--play); border: 0; border-radius: 24px 24px 0 0; }
 
-.choice { display: flex; background: var(--panel); border-radius: 28px; padding: 4px; }
+.choice { display: flex; flex-wrap: wrap; background: var(--panel); border-radius: 28px; padding: 4px; }
 .choice button { flex: 1; min-height: 50px; font: inherit; font-weight: 700; color: var(--ink); background: none; border: 0; border-radius: 25px; padding: 0 6px; }
 .choice button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
 
