@@ -52,4 +52,7 @@ Daniel picked these on 2026-12-28. Anything he adds to a round stays hidden unti
 
 - The course preview measures from the tee drawn on the map, or another tee box Daniel picks, never from GPS. It says so on screen, because tee markers move. It leaves out wind and hills. It opens from the Courses menu, under Look at the holes. Plans are saved per hole. During a round the hole map shows the planned spots still ahead, and nothing on a hole without a plan.
 
+- Strokes gained compares with published tour averages (Mark Broadie), and shows beside each part what golfers with a similar total usually lose, because long shots cost every amateur the most. A hole counts only when all its shots, putts and the green's place are known. Without first putt lengths it splits off only the drive. Penalties get their own line, because the app doesn't know which shot caused them.
+- The goal's progress uses simple scorecard numbers, and calls a change real only when it is bigger than ordinary luck.
+
 ## Still to decide

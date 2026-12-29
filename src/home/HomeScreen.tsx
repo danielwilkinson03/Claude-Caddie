@@ -5,6 +5,7 @@ import { usePlayable } from '../course';
 import { activeRound, toPar, totals } from '../round/round';
 import { dateOf } from '../round/RoundRow';
 import { PaperCard } from '../round/Scorecard';
+import { GoalGlance } from '../stats/GoalCard';
 import { formatIndex, handicap } from '../stats/handicap';
 import { finishedRounds, overview } from '../stats/stats';
 import { useList } from '../storage/store';
@@ -66,6 +67,8 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
         <HomeTile tab="clubs" title="Clubs" about="In the bag" value={bag} onOpen={onOpenTab} />
         <HomeTile tab="courses" title="Courses" about="Saved on this phone" value={courses} onOpen={onOpenTab} />
       </div>
+
+      <GoalGlance onOpen={() => onOpenTab('stats')} />
 
       <button className="btn item" onClick={onAskClaude}>
         <Icon name="ask" />

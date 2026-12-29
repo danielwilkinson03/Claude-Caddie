@@ -100,6 +100,8 @@ export function bestFirst(rounds: Round[]): Round[] {
   return [...comparable, ...rest];
 }
 
+export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
 /** One decimal and a sign, such as "+4.2" or "E". */
 export const signed = (n: number) => (n === 0 ? 'E' : `${n > 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}`);
 

@@ -24,7 +24,7 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 - `src/claude/`: Ask Claude, the phone's side of the Claude connection, and the optional paid chat. `gameData.ts` is everything Claude is told.
 - `server/`: the private service the Claude app reads (Cloudflare Worker, MCP). It has its own `package.json`. Install and test it with `npm ci --prefix server` and `npm test --prefix server`.
 - `src/conditions/`: weather, wind and the plays-like estimate. `playsLike.ts` is the maths, `weather.ts` asks Open-Meteo, `elevation.ts` saves ground heights with each course so hills count without signal. The number is an estimate: only ever show it with the words "plays like" beside the measured one.
-- `src/stats/`: the statistics screen and handicap
+- `src/stats/`: the statistics screen, handicap and his goal. `strokesGained.ts` and `bigNumbers.ts` say where strokes go and count a hole only when enough of it was recorded. `baseline.ts` holds the published averages they compare with. Tapped spots may be used there, because it is an estimate that never shows a distance. `insights.ts` is what Claude is told about all of it.
 - `src/gps/`: the one GPS watcher. Use `useGps()`, and `isAccurate()` before showing any distance as measured.
 - `src/storage/`: saved data. Use `store` and `useList`. Everything in it goes into backups, so keys never go here.
 - `android/app/src/main/java/`: `DocDatabase`, the SQLite file on the phone, and its bridge to the web code
