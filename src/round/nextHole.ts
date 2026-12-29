@@ -114,6 +114,6 @@ export function verdict(walk: Walk, ground: Ground, round: Round): 'stay' | 'ask
   if (walk.visit.left) return 'ask';
   if (scoreOf(round, walk.hole).strokes !== null) return 'go';
   const chipped = () =>
-    shotsOn(round, walk.hole).some((s) => s.at < teeTime(walk) && isAccurate(s.start) && lookAround(s.start, ground).toGreen <= CHIP_YD);
+    shotsOn(round, walk.hole).some((s) => isAccurate(s.start) && s.start.at < teeTime(walk) && lookAround(s.start, ground).toGreen <= CHIP_YD);
   return !walk.visit.closeToHole && (walk.reachedGreen || chipped()) ? 'go' : 'ask';
 }
