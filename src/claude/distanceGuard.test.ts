@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEFT_OUT, collectYards, holdBackUnfinishedNumber, removeUnknownDistances } from './distanceGuard';
+import { LEFT_OUT, collectHisWords, collectYards, holdBackUnfinishedNumber, removeUnknownDistances } from './distanceGuard';
 
 const known = { yards: new Set([150, 162]), typed: new Set([137, 20]) };
 const clean = (text: string) => removeUnknownDistances(text, known);
@@ -71,4 +71,16 @@ it('collects only numbers stored as yards', () => {
     yards,
   );
   expect(yards).toEqual(new Set([145, 120, 141]));
+});
+
+it('lets an answer repeat what he said about a round, and nothing else from it', () => {
+  const typed = new Set<number>();
+  collectHisWords(
+    { course: 'Links 99', inHisOwnWords: [{ question: 'What cost you strokes?', answer: 'Missing from 120' }], holes: [{ hole: 7, firstPuttJudgedByEye: '20 to 40 feet' }] },
+    typed,
+  );
+  expect([...typed].sort((a, b) => a - b)).toEqual([20, 40, 120]);
+  expect(removeUnknownDistances('Your first putt was 20 to 40 feet, from 90 yards.', { yards: new Set(), typed })).toBe(
+    `Your first putt was 20 to 40 feet, from ${LEFT_OUT}.`,
+  );
 });

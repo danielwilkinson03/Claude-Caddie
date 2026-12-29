@@ -1,6 +1,6 @@
 import { missesForClaude, missPatterns } from '../clubs/misses';
 import { holeHistory, historyForClaude } from '../course/history';
-import { shotLength } from '../round/round';
+import { answersOf, FIRST_PUTTS, shotLength } from '../round/round';
 import { formatIndex, handicap } from '../stats/handicap';
 import {
   clubSpreads, finishedRounds, greenInRegulation, playedHoles, scoring, scoringOf, trend,
@@ -111,6 +111,7 @@ function describeShots(shots: Shot[], clubs: Club[]) {
 export function roundDetail(round: Round, clubs: Club[]) {
   return {
     ...roundSummary(round),
+    ...(answersOf(round).length > 0 && { inHisOwnWords: answersOf(round) }),
     holes: round.holes.map((hole) => {
       const score = round.scores[hole.number];
       const played = score && score.strokes !== null ? { ...hole, strokes: score.strokes, score } : null;
@@ -120,6 +121,7 @@ export function roundDetail(round: Round, clubs: Club[]) {
         strokes: score?.strokes ?? null,
         putts: score?.putts ?? null,
         penalties: score?.penalties ?? 0,
+        ...(score?.firstPutt && { firstPuttJudgedByEye: FIRST_PUTTS[score.firstPutt] }),
         ...(hole.par >= 4 && { fairway: score?.fairway ?? null }),
         greenInRegulation: played ? greenInRegulation(played) : null,
         shots: describeShots(
