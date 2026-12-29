@@ -4,7 +4,7 @@ import { AdviceNote, useClubAdvice } from '../clubs/advice';
 import { bagOf, describeSource } from '../clubs/clubs';
 import { ConditionsLine, usePlaysLike } from '../conditions';
 import { HoleMap } from '../course';
-import { AddGroup } from '../games';
+import { AddGroup, friendsMissing } from '../games';
 import { currentGps, isAccurate, retryGps, useGps, WAIT_MS, waitForFix, type GpsState } from '../gps/gps';
 import { newId, store, useDoc, useList } from '../storage/store';
 import { useSettings } from '../settings';
@@ -145,7 +145,9 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
   const asking = arrival.verdict === 'ask';
   const justMoved = moved?.roundId === round.id && moved.to === number ? moved : null;
   const canUndo = justMoved && !shots.some((s) => s.at > justMoved.at);
-  const missed = justMoved && scoreOf(round, justMoved.from).strokes === null ? justMoved.from : null;
+  const noScore = !!justMoved && scoreOf(round, justMoved.from).strokes === null;
+  const friends = justMoved ? friendsMissing(round, justMoved.from) : [];
+  const missed = noScore || friends.length ? justMoved!.from : null;
   const clubPanel = panel !== null && typeof panel === 'object' && 'club' in panel ? panel : null;
   const clubShot = clubPanel && round.shots.find((s) => s.id === clubPanel.club);
   const missedHole = panel !== null && typeof panel === 'object' && 'missed' in panel ? round.holes.find((h) => h.number === panel.missed) : null;
@@ -221,7 +223,8 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
             <div className={`next-hole ${canUndo && missed !== null ? '' : 'one'}`} role="status">
               <b>
                 {canUndo && `Moved to hole ${number}. `}
-                {missed !== null && `Hole ${missed} has no score.`}
+                {missed !== null &&
+                  (noScore ? `Hole ${missed} has no score.` : `Hole ${missed} has no score for ${friends.length === 1 ? friends[0]!.name : 'some friends'}.`)}
               </b>
               <div className="row">
                 {missed !== null && (

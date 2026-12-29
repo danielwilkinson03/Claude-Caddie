@@ -45,8 +45,13 @@ function carryOf(from: LatLon, at: LatLon, yards: number, weather: Round['weathe
   return today ? yards / today.yards : 1;
 }
 
+interface HoleAdvice extends ClubAdvice {
+  /** What the distance to his planned spot plays like, when wind or hills change it. */
+  spotPlaysLike?: number | undefined;
+}
+
 /** The suggestion on the hole screen. Null when the green can't be measured well, or the wind is too strong. */
-export function useClubAdvice(round: Round, number: number, toGreen: number | null, playsLike: PlaysLike | null): ClubAdvice | null {
+export function useClubAdvice(round: Round, number: number, toGreen: number | null, playsLike: PlaysLike | null): HoleAdvice | null {
   const { fix } = useGps();
   const course = useCourse(round.courseId);
   const notes = useNotes(round.courseId);
@@ -64,7 +69,13 @@ export function useClubAdvice(round: Round, number: number, toGreen: number | nu
   const yards = playsLike?.yards ?? toGreen;
   return useMemo(() => {
     if (toGreen === null || yards === null || windy) return null;
-    const advice = fix && toGreen > 0 ? advise(fix, { spots, carryTo: (at, away) => carryOf(fix, at, away, weather, heights) }) : null;
+    const carryTo = (at: LatLon, away: number) => (fix ? carryOf(fix, at, away, weather, heights) : 1);
+    const advice = fix && toGreen > 0 ? advise(fix, { spots, carryTo }) : null;
+    if (advice?.aim?.kind === 'spot') {
+      const { at, yards } = advice.aim;
+      const like = Math.round(yards / carryTo(at, yards));
+      return { ...advice, spotPlaysLike: like === Math.round(yards) ? undefined : like };
+    }
     if (advice) return advice;
     // Without a map of the hole there is only the distance to go on.
     const plain = suggestClub(yards, clubs, lengthsByClub(rounds));
@@ -73,8 +84,10 @@ export function useClubAdvice(round: Round, number: number, toGreen: number | nu
 }
 
 /** One line under the suggested club, only when there is something to watch for. */
-export function AdviceNote({ advice }: { advice: ClubAdvice }) {
-  const toSpot = advice.aim?.kind === 'spot' && `To your spot, ${Math.round(advice.aim.yards)} yd.`;
+export function AdviceNote({ advice }: { advice: HoleAdvice }) {
+  // Without this, a club that goes further than the spot looks like a mistake.
+  const like = advice.spotPlaysLike ? `, plays like ${advice.spotPlaysLike}` : '';
+  const toSpot = advice.aim?.kind === 'spot' && `To your spot, ${Math.round(advice.aim.yards)} yd${like}.`;
   const says = [toSpot, describeAdvice(advice)].filter(Boolean).join(' ');
   return says ? <span className="advice-note">{says}</span> : null;
 }

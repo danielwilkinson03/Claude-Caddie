@@ -30,6 +30,14 @@ export function setFriendScore(round: Round, playerId: string, hole: number, str
   return { ...round, group: { ...group, scores: { ...group.scores, [playerId]: own } } };
 }
 
+/** The friends still without a score on a hole he has left. One whose scores he never enters isn't asked about again. */
+export function friendsMissing(round: Round, hole: number): Player[] {
+  const first = round.holes[0]?.number === hole;
+  return (round.group?.players ?? []).filter(
+    (p) => strokesOf(round, p.id, hole) === null && (first || Object.keys(round.group?.scores[p.id] ?? {}).length > 0),
+  );
+}
+
 /** The round as if a friend had played it, so that a friend's card adds up the same way as Daniel's. */
 export function cardOf(round: Round, playerId: string): Round {
   const scores = Object.fromEntries(
