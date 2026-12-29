@@ -32,7 +32,7 @@ export function setFriendScore(round: Round, playerId: string, hole: number, str
 
 /** The friends still without a score on a hole he has left. One whose scores he never enters isn't asked about again. */
 export function friendsMissing(round: Round, hole: number): Player[] {
-  const first = round.holes[0]?.number === hole;
+  const first = Object.entries(round.scores).every(([h, s]) => Number(h) === hole || s.strokes === null);
   return (round.group?.players ?? []).filter(
     (p) => strokesOf(round, p.id, hole) === null && (first || Object.keys(round.group?.scores[p.id] ?? {}).length > 0),
   );

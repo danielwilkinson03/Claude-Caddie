@@ -36,18 +36,17 @@ export function useAdviser(course: Course | null, hole: CourseHole | undefined, 
   );
 }
 
-/** How far a shot from one place to another goes today against usual, by the same rules as "plays like". */
-function carryOf(from: LatLon, at: LatLon, yards: number, weather: Round['weather'], heights: SavedHeights | undefined): number {
+/** What a shot from one place to another plays like today, by the same rules as for the green. */
+function todayFor(from: LatLon, at: LatLon, yards: number, weather: Round['weather'], heights: SavedHeights | undefined): PlaysLike | null {
   const way = projectionAt(from).toXY(at);
   const [here, there] = heights ? [heightAt(heights, from), heightAt(heights, at)] : [null, null];
   const rise = here === null || there === null ? null : (there - here) * YARDS_PER_METRE;
-  const today = estimate(Math.round(yards), ((Math.atan2(way.x, way.y) * 180) / Math.PI + 360) % 360, recentWeather(weather, Date.now()), rise);
-  return today ? yards / today.yards : 1;
+  return estimate(Math.round(yards), ((Math.atan2(way.x, way.y) * 180) / Math.PI + 360) % 360, recentWeather(weather, Date.now()), rise);
 }
 
 interface HoleAdvice extends ClubAdvice {
-  /** What the distance to his planned spot plays like, when wind or hills change it. */
-  spotPlaysLike?: number | undefined;
+  /** What the distance to his planned spot plays like, when wind or hills change it, and what that leaves out. */
+  spotPlaysLike?: string | undefined;
 }
 
 /** The suggestion on the hole screen. Null when the green can't be measured well, or the wind is too strong. */
@@ -69,12 +68,14 @@ export function useClubAdvice(round: Round, number: number, toGreen: number | nu
   const yards = playsLike?.yards ?? toGreen;
   return useMemo(() => {
     if (toGreen === null || yards === null || windy) return null;
-    const carryTo = (at: LatLon, away: number) => (fix ? carryOf(fix, at, away, weather, heights) : 1);
+    const today = (at: LatLon, away: number) => fix && todayFor(fix, at, away, weather, heights);
+    const carryTo = (at: LatLon, away: number) => away / (today(at, away)?.yards ?? away);
     const advice = fix && toGreen > 0 ? advise(fix, { spots, carryTo }) : null;
     if (advice?.aim?.kind === 'spot') {
-      const { at, yards } = advice.aim;
-      const like = Math.round(yards / carryTo(at, yards));
-      return { ...advice, spotPlaysLike: like === Math.round(yards) ? undefined : like };
+      const like = today(advice.aim.at, advice.aim.yards);
+      if (!like || like.yards === like.measured) return advice;
+      const unknown = [!like.windCounted && 'wind', like.riseYards === null && 'hills'].filter(Boolean).join(' and ');
+      return { ...advice, spotPlaysLike: `${like.yards}${unknown && `, ${unknown} unknown`}` };
     }
     if (advice) return advice;
     // Without a map of the hole there is only the distance to go on.

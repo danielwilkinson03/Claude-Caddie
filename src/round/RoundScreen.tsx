@@ -33,6 +33,8 @@ interface Moved {
   at: number;
   /** Shots from this time on moved with him. */
   teeTime: number;
+  /** He has seen that friends' scores are missing. One may have picked up, so it isn't asked again. */
+  askedFriends?: boolean;
 }
 
 /** He can't hit twice this quickly, so a second press of the volume button is a slip. */
@@ -146,10 +148,14 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
   const justMoved = moved?.roundId === round.id && moved.to === number ? moved : null;
   const canUndo = justMoved && !shots.some((s) => s.at > justMoved.at);
   const noScore = !!justMoved && scoreOf(round, justMoved.from).strokes === null;
-  const friends = justMoved ? friendsMissing(round, justMoved.from) : [];
+  const friends = justMoved && !justMoved.askedFriends ? friendsMissing(round, justMoved.from) : [];
   const missed = noScore || friends.length ? justMoved!.from : null;
   const clubPanel = panel !== null && typeof panel === 'object' && 'club' in panel ? panel : null;
   const clubShot = clubPanel && round.shots.find((s) => s.id === clubPanel.club);
+  const closeMissed = () => {
+    if (moved) setMoved({ ...moved, askedFriends: true });
+    setPanel(null);
+  };
   const missedHole = panel !== null && typeof panel === 'object' && 'missed' in panel ? round.holes.find((h) => h.number === panel.missed) : null;
   const lastClub = last && clubs.find((c) => c.id === last.club)?.name;
 
@@ -295,9 +301,9 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
         </Sheet>
       )}
       {missedHole && (
-        <Sheet title={`Hole ${missedHole.number} score`} onClose={() => setPanel(null)}>
+        <Sheet title={`Hole ${missedHole.number} score`} onClose={closeMissed}>
           <ScoreFields round={round} hole={missedHole} update={update} />
-          <button className="btn primary" onClick={() => setPanel(null)}>
+          <button className="btn primary" onClick={closeMissed}>
             Back to hole {number}
           </button>
         </Sheet>

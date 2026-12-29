@@ -243,11 +243,7 @@ try {
   await fits('10-moved-on');
   await button('Add score').click();
   await button('Bartholomew, 4 strokes').click();
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByText('Hole 1 has no score for Cy.').waitFor();
-  await button('Add score').click();
-  await button('Cy, 6 strokes').click();
-  await button('Back to hole 2').click();
+  await button('Back to hole 2').click(); // Cy picked up, so it doesn't keep asking.
   assert.equal(await page.getByText('has no score').count(), 0);
   await volume();
   await fits('11-next-tee', 'Shot 1 marked');
