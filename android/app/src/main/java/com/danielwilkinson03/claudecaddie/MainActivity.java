@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(DocStorePlugin.class);
         registerPlugin(RoundScreenPlugin.class);
+        registerPlugin(CompassPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

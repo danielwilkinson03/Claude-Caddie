@@ -7,18 +7,22 @@ import { judgeGps, markedGreen, measureHole, pickHazards } from './distances';
 import type { HoleDistances } from './distances';
 import { distanceYards } from './geo';
 import { GreenMark } from './GreenMark';
+import { ClubLines, MapTools } from './MapTools';
 import { markOf, useNotes } from './notes';
 import type { Course, CourseHole } from './osm';
-import { Credit, GreenNumbers, Ground, HazardBadges, HazardList, pathOf, useSize } from './picture';
+import { Credit, FlagMark, GreenNumbers, Ground, HazardBadges, HazardList, pathOf, useSize } from './picture';
 import { useBackdrop } from './photos';
-import { planId, spotsAhead } from './plan';
+import { greenMiddle, planId, spotsAhead } from './plan';
 import type { PlannedSpot } from './plan';
 import './preview.css';
 import { useCourse } from './saved';
+import { useRemembered } from '../ui/remember';
 import { fitHole } from './view';
 import type { Covered } from './view';
 
 export interface HoleMapProps {
+  /** The round being played, for saving where the flag is. Without it the map tools are left out. */
+  roundId?: string;
   courseId: string | null;
   hole: number;
   position: GpsFix | null;
@@ -61,6 +65,10 @@ export function HoleMap(props: HoleMapProps) {
   const known = here ?? lastHere;
   const planned = useMemo(() => (hole?.line && plan ? spotsAhead(hole.line, known, plan.spots) : NO_SPOTS), [hole, known, plan]);
 
+  const flag = useDoc('rounds', props.roundId ?? null)?.flags?.[props.hole] ?? null;
+  const [lines, setLines] = useRemembered('clubLines', false);
+  const showLines = lines && !!props.roundId && mapped;
+
   // Only a good position is used to suggest a club.
   const target = gps.state === 'good' && green ? green.center : null;
   useEffect(() => onTargetYards?.(target), [target, onTargetYards]);
@@ -71,6 +79,7 @@ export function HoleMap(props: HoleMapProps) {
   else if (!hole?.green && !mark) status = "This green isn't on the map, so there are no green distances.";
   else if (measured?.away) status = "You're not near this hole, so there are no distances.";
   else if (gps.state === 'useless') status = 'GPS is too weak for distances.';
+  const note = !status && showLines && gps.state !== 'good' ? 'Club lines need a better GPS position.' : null;
 
   // A course without a map is only known by its notes, so there must be some to add to.
   const canMark = !!onTargetYards && !!courseId && (!!course || !!notes) && !hole?.green;
@@ -92,10 +101,13 @@ export function HoleMap(props: HoleMapProps) {
           shots={props.shots}
           hazards={hazards}
           panel={panel}
+          flag={flag}
+          lines={showLines}
         />
       )}
       <div className="hm-over">
         {status && <p className="hm-status">{status}</p>}
+        {note && <p className="hm-status">{note}</p>}
         {canMark && (
           <GreenMark
             courseId={courseId}
@@ -106,9 +118,23 @@ export function HoleMap(props: HoleMapProps) {
           />
         )}
         <div className="hm-panel" ref={setPanel}>
-          {!status && <GreenNumbers green={green} roughYards={gps.state === 'rough' ? gps.yards : null} marked={!hole?.green} />}
+          {!status && <GreenNumbers green={green} roughYards={gps.state === 'rough' ? gps.yards : null} marked={!hole?.green} flag={flag && here && green && !green.onGreen ? Math.round(distanceYards(here, flag)) : null} />}
           <HazardList hazards={hazards} />
         </div>
+        {props.roundId && (mapped || mark) && (
+          <MapTools
+            roundId={props.roundId}
+            course={course}
+            hole={hole}
+            number={props.hole}
+            me={here}
+            roughYards={gps.state === 'rough' ? gps.yards : null}
+            flag={flag}
+            middle={(hole && greenMiddle(hole, mark)) ?? mark}
+            lines={lines}
+            onLines={setLines}
+          />
+        )}
       </div>
     </div>
   );
@@ -127,6 +153,10 @@ interface PictureProps {
   /** The position is good enough to show the distance to a planned spot. */
   sure: boolean;
   hazards: ReturnType<typeof pickHazards>;
+  /** Where he put the flag. */
+  flag: LatLon | null;
+  /** Show how far each club goes. */
+  lines: boolean;
   /** The numbers over the left of the map. */
   panel: HTMLElement | null;
 }
@@ -166,7 +196,7 @@ function useOverlay(box: RefObject<HTMLDivElement | null>, panel: HTMLElement | 
   return { covered, listed };
 }
 
-function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazards, panel }: PictureProps) {
+function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazards, panel, flag, lines }: PictureProps) {
   const [box, size] = useSize();
   const { covered, listed } = useOverlay(box, panel, hazards.length);
   const [tapped, setTapped] = useState<{ spot: LatLon; from: LatLon | null } | null>(null);
@@ -180,14 +210,15 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
     return fitHole(line, hole.green, me, size.w, size.h, [...ends, ...planned.map((s) => s.at)], mark, covered);
   }, [line, hole.green, me, shots, planned, size.w, size.h, mark, covered]);
   const backdrop = useBackdrop(view, size.w, size.h);
-  const pin = view.greenCenter;
+  const pin = flag ?? view.greenCenter;
   const at = (p: LatLon) => view.toScreen(p);
   const mine = me && at(me);
   const goal = pin && at(pin);
   const aimed = aim && at(aim);
   // Keeps labels in sight when the point is near an edge.
+  const half = flag ? 72 : 58;
   const label = (p: { x: number; y: number }) => ({
-    x: Math.min(size.w - 58, Math.max(covered.left + 58, p.x)),
+    x: Math.min(size.w - half, Math.max(covered.left + half, p.x)),
     y: p.y < covered.top + 70 ? p.y + 40 : p.y - 26,
   });
 
@@ -223,8 +254,9 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
               </g>
             );
           })}
-          {goal && <circle className="hm-pin" cx={goal.x} cy={goal.y} r={5} />}
+          {goal && (flag ? <FlagMark at={goal} /> : <circle className="hm-pin" cx={goal.x} cy={goal.y} r={5} />)}
           <HazardBadges hazards={hazards.slice(0, listed)} view={view} />
+          {lines && sure && me && <ClubLines me={me} line={line} green={view.greenCenter} view={view} width={size.w} />}
           {planned.map(({ at: spot, number }, i) => {
             const p = at(spot);
             return (
@@ -255,7 +287,7 @@ function HolePicture({ course, hole, line, mark, me, shots, planned, sure, hazar
                 {me && <tspan>{Math.round(distanceYards(me, aim))}</tspan>}
                 {pin && (
                   <tspan className="rest" x={label(aimed).x} dy={me ? 20 : 0}>
-                    {Math.round(distanceYards(aim, pin))} to center
+                    {Math.round(distanceYards(aim, pin))} to {flag ? 'flag spot' : 'center'}
                   </tspan>
                 )}
               </text>

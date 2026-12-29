@@ -1,13 +1,21 @@
-import type { GpsFix } from '../types';
+import type { GpsFix, LatLon } from '../types';
 import { judgeGps, markedGreen, measureHole } from './distances';
+import { distanceYards } from './geo';
 import type { GreenDistances, Hazard, HoleDistances } from './distances';
 import { getNotes, markOf } from './notes';
 import { getCourse } from './saved';
+import { getTilt } from './slopes';
+import { describeTilt, facingGreen } from './tools';
+import { greenMiddle } from './plan';
 
 export interface HoleDistancesForClaude {
   frontYards: number | null;
   centerYards: number | null;
   backYards: number | null;
+  /** To where he put the flag himself. Left out when he hasn't. */
+  flagSpotYards?: number;
+  /** Overall fall of the green in words, as seen from where he stands. Left out when it isn't known. */
+  greenSlope?: string;
   hazards: { name: string; reachYards: number; clearYards: number | null }[];
   /** Why something is missing or uncertain, in plain English. */
   note: string | null;
@@ -26,6 +34,7 @@ export async function holeDistances(
   hole: number,
   position: GpsFix,
   now = Date.now(),
+  flag: LatLon | null = null,
 ): Promise<HoleDistancesForClaude | null> {
   const course = getCourse(courseId);
   const info = course?.holes.find((h) => h.number === hole);
@@ -44,11 +53,18 @@ export async function holeDistances(
   if (m.green?.onGreen) notes.push('He is on the green.');
   if (m.green && mark && !info?.green)
     notes.push('The center is a spot he marked himself while standing on the green. The front and back are not known.');
+  const approaching = !!m.green && !m.green.onGreen;
+  if (flag && approaching) notes.push('The flag spot was placed by eye, so the real flag may be a few yards away.');
+  const middle = mapped ? greenMiddle(info, mark) : mark;
+  const tilt = approaching && middle && getTilt(courseId, hole);
+  if (tilt) notes.push('The green slope is an estimate of the overall tilt, not how a putt breaks.');
   notes.push(mapped ? 'Only hazards drawn on the map are listed. There may be others.' : 'This hole has no map, so its hazards are not known.');
   return {
     frontYards: m.green?.front ?? null,
     centerYards: m.green?.center ?? null,
     backYards: m.green?.back ?? null,
+    ...(flag && approaching && { flagSpotYards: Math.round(distanceYards(position, flag)) }),
+    ...(tilt && { greenSlope: describeTilt(tilt, facingGreen(position, middle!, info?.line ?? null)) }),
     hazards: m.hazards.map((h) => ({ name: hazardName(h), reachYards: h.reach, clearYards: h.carry })),
     note: notes.join(' '),
   };
