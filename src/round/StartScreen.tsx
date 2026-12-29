@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StartOutlook } from '../conditions/StartOutlook';
 import { CoursePicker, ownCourse, playingOrder, teeFor } from '../course';
 import { store } from '../storage/store';
 import type { CourseSummary, TeeRating } from '../types';
@@ -21,6 +22,7 @@ export function StartScreen({ onBack, onStart }: { onBack: () => void; onStart: 
 
   return (
     <Screen title="Start round" onBack={onBack}>
+      <StartOutlook />
       <CoursePicker onPick={start} />
       <h2>Play without a map</h2>
       <p className="muted">Holes start as par 4, and you can change them as you play. Type a name to keep the course and any greens you mark.</p>
