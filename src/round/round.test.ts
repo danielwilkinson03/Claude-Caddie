@@ -4,7 +4,7 @@ import { distanceYards } from '../course/geo';
 import { describe as describeGps, FRESH_MS, isAccurate } from '../gps/gps';
 import type { Club, GpsFix, Round } from '../types';
 import {
-  activeRound, addShot, changeShot, countedScore, insertShot, neighbour, newRound, placeShot, removeShot, setPar, setScore, shotLength, toPar, totals,
+  activeRound, addShot, answersOf, changeShot, countedScore, holesMissingShots, insertShot, insertShotAt, missingShots, showShot, neighbour, newRound, placeShot, removeShot, setPar, setScore, shotLength, toPar, totals,
 } from './round';
 
 const YARD_LAT = 0.9144 / 110_574.28; // Degrees of latitude in a yard at the equator, on the GPS (WGS-84) earth shape.
@@ -137,6 +137,53 @@ describe('fixing shots', () => {
     expect(countedScore(two(), 1)).toBeNull();
     expect(countedScore(setScore(two(), 1, { putts: 2, penalties: 1 }), 1)).toBe(5);
     expect(countedScore(setScore(start(), 1, { putts: 2 }), 1)).toBeNull();
+  });
+});
+
+describe('filling in forgotten shots', () => {
+  const spot = (yards: number) => ({ lat: yards * YARD_LAT, lon: 0 });
+  const line = [spot(0), spot(400)];
+  const played = () => addShot(addShot(start(), 'a', 1, at(0), 100), 'b', 1, at(300), 200);
+
+  it('counts what is missing only when the score and putts are known', () => {
+    expect(missingShots(setScore(played(), 1, { strokes: 6 }), 1)).toBeNull();
+    const round = setScore(setScore(played(), 1, { strokes: 6, putts: 2, penalties: 1 }), 2, { strokes: 4, putts: 2 });
+    expect([missingShots(round, 1), missingShots(round, 2), missingShots(round, 3)]).toEqual([1, 2, null]);
+    expect(holesMissingShots(round)).toEqual([{ hole: 1, missing: 1 }, { hole: 2, missing: 2 }]);
+    expect(missingShots(setScore(round, 1, { strokes: 4 }), 1)).toBe(-1);
+  });
+
+  it('puts the shot in playing order, and calls nothing that touches it measured', () => {
+    const round = insertShotAt(played(), 'x', 1, spot(180), line, 999);
+    expect(round.shots.map((s) => s.id)).toEqual(['a', 'x', 'b']);
+    expect(round.shots[1]!.start).toMatchObject({ tapped: true });
+    expect(round.shots.map(shotLength)).toEqual([{ yards: null, why: 'tapped' }, { yards: null, why: 'tapped' }, { yards: null, why: 'open' }]);
+    expect(lengthsByClub([changeShot(changeShot(round, 'a', { club: 'c' }), 'x', { club: 'c' })]).get('c') ?? []).toEqual([]);
+    expect(shotLength(removeShot(round, 'x').shots[0]!)).toEqual({ yards: 300 });
+    expect(insertShotAt(played(), 'x', 1, spot(390), line, 999).shots.map((s) => s.id)).toEqual(['a', 'b', 'x']);
+    expect(insertShotAt(played(), 'x', 1, spot(-5), line, 999).shots.map((s) => s.id)).toEqual(['x', 'a', 'b']);
+    expect(insertShotAt(start(), 'x', 1, spot(5), line, 999).shots.map((s) => s.id)).toEqual(['x']);
+  });
+
+  it('moves a spot he tapped, but never a GPS position or an end he marked', () => {
+    const round = showShot(insertShotAt(played(), 'x', 1, spot(180), line, 999), 'x', spot(200), 1000);
+    expect([round.shots[0]!.end, round.shots[1]!.start].map((p) => p!.at)).toEqual([1000, 1000]);
+    expect(showShot(round, 'b', spot(1), 1001)).toBe(round);
+    const marked = changeShot(played(), 'a', { end: at(150), endMarked: true });
+    expect(shotLength(insertShotAt(marked, 'x', 1, spot(180), line, 999).shots[0]!)).toEqual({ yards: 150 });
+  });
+});
+
+describe('after the round', () => {
+  it('forgets the first putt when there were no putts', () => {
+    const round = setScore(start(), 1, { putts: 2, firstPutt: '10to20' });
+    expect(setScore(round, 1, { putts: 3 }).scores[1]!.firstPutt).toBe('10to20');
+    expect(setScore(round, 1, { putts: 0 }).scores[1]).not.toHaveProperty('firstPutt');
+  });
+
+  it('leaves out the questions he skipped', () => {
+    expect(answersOf(start())).toEqual([]);
+    expect(answersOf({ ...start(), debrief: { feltGood: ' ', costMe: ' Rushing ', howIWas: '' } })).toEqual([{ question: 'What cost you strokes?', answer: 'Rushing' }]);
   });
 });
 

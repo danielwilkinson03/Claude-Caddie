@@ -257,6 +257,40 @@ try {
   assert.equal(await page.locator('.review-map .hm-shot path').count(), 1);
   assert.equal(await page.locator('.review-map div.hm-green').first().isVisible().catch(() => false), false);
   await shot('8-review');
+
+  // Shots he forgot: tapped in on the map, put in playing order, and never given a distance.
+  await page.getByText('230 yd').waitFor();
+  await button('6 strokes').click();
+  await button('2 putts').click();
+  await page.getByText('3 shots are missing').waitFor();
+  const tapMap = async (share) => {
+    await button('Show a missing shot on the map').click();
+    const { x, y, width, height } = await page.locator('.review-map svg').boundingBox();
+    await shot(`8b-where-was-it-${share * 100}`);
+    await page.touchscreen.tap(x + width / 2, y + height * share);
+  };
+  await tapMap(0.35);
+  await page.getByText('· No end marked').waitFor();
+  await shot('8c-placed');
+  await button('Example Short').click();
+  await button('Done').click();
+  await tapMap(0.6);
+  await page.getByText('Shown on the map, so not measured').first().waitFor();
+  await button('Example Long').click();
+  await button('Move it on the map').click();
+  await button('Cancel').click();
+  await button('Done').click();
+  await page.getByText('1 shot is missing').waitFor();
+  const listed = await page.locator('.list li').allInnerTexts();
+  assert.deepEqual(listed.map((t) => t.replace(/\s+/g, ' ').replace(/ ›$/, '')), [
+    '1. Choose club 230 yd', '2. Example Long Shown on the map, so not measured', '3. Example Short No end marked',
+  ]);
+  await shot('8d-filled-in');
+  await button('5 strokes').click();
+  assert.equal(await page.getByText('missing').count(), 0);
+  await button('4 strokes').click();
+  await page.getByText('You marked 1 more shot than').waitFor();
+  await button('5 strokes').click();
   // Looking for weather is fine, as long as the round carries on without it.
   const needed = () => blocked.filter((u) => !u.startsWith('https://api.open-meteo.com/'));
   assert.deepEqual(needed(), [], 'a round must not need a connection');
