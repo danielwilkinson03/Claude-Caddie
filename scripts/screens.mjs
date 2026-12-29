@@ -217,6 +217,12 @@ await page.waitForTimeout(3000);
 await volume();
 await see('Shot 2 marked');
 await tap('Remove this shot');
+await tap('Score', true);
+await page.waitForTimeout(3000);
+await volume(); // Squeezed while entering a score.
+await see('Hole 2 score');
+await tap('Close');
+await see('Shot 1 · Driver');
 await tap('Scorecard');
 await tap('Main menu');
 await tap('Settings');

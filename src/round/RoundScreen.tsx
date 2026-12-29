@@ -79,7 +79,9 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
     if (latest) void store.put('rounds', round.id, change(latest));
   };
   const goTo = (to: number | null) => {
-    if (to !== null && to !== number) {
+    // Going on by hand answers the question about the next tee, so his tee shot comes along.
+    if (to !== null && to === arrival.next && arrival.verdict !== 'stay') followHim();
+    else if (to !== null && to !== number) {
       arrival.choose(to);
       update((r) => ({ ...r, currentHole: to }));
     }
@@ -122,7 +124,7 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
     // A press in a pocket must be easy to take back, so the button always shows what it did.
     if (bag.length || byButton) setPanel({ club: id, byButton });
   };
-  useVolumeButton(volumeButtonMarksShot, () => markShot(true));
+  useVolumeButton(volumeButtonMarksShot && free, () => markShot(true));
 
   const ballIsHere = (shotId: string) => {
     const now = currentGps();
@@ -202,7 +204,7 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
 
         {asking ? (
           <div className="next-hole" role="status">
-            <b>Are you on the hole {arrival.next} tee?</b>
+            <b>Are you on hole {arrival.next} now?</b>
             <div className="row">
               <button className="btn" onClick={followHim}>
                 Go to hole {arrival.next}

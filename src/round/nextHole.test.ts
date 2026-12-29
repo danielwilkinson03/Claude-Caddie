@@ -3,7 +3,7 @@ import { fakeCourse, fakeSpot } from '../course/fakeCourse';
 import { parseCourses, type Course } from '../course/osm';
 import type { GpsFix, Round } from '../types';
 import { follow, groundFor, newWalk, teeTime, verdict, type Walk } from './nextHole';
-import { addShot, moveOn, newRound, setScore, shotsOn } from './round';
+import { addShot, insertShot, moveOn, newRound, setScore, shotsOn } from './round';
 
 const course = parseCourses(fakeCourse.id, fakeCourse.name, fakeCourse.elements)[0]!;
 // Hole 2's tee is 200 yards to the right of hole 1's green.
@@ -97,4 +97,41 @@ it('never gives the shot before a length from a shot that moved', () => {
   const moved = moveOn(ended, 1, 2, 1500);
   expect(shotsOn(moved, 1)[0]!.end).toBeNull();
   expect(shotsOn(moved, 2)[0]!.end).toMatchObject({ at: 3000 });
+});
+
+it('never moves on by itself when he hit from the next tee and walked back to his own hole', () => {
+  const tee = stand(stand(start, 2, 200), 5, 400, 200);
+  let round = addShot(base, 'wayward', 1, fixAt(tee.lastAt, 400, 200), tee.lastAt);
+  const walking = stand(tee, 3, 380, 100, round);
+  expect(verdict(walking, ground, round)).toBe('ask');
+  expect(verdict(walking, ground, setScore(round, 1, { strokes: 5 }))).toBe('ask');
+  round = addShot(round, 'approach', 1, fixAt(walking.lastAt, 380, 100), walking.lastAt);
+  const green = stand(walking, 1, 380, 0, round);
+  expect(verdict(green, ground, round)).toBe('stay');
+  // On the tee again to play it, his earlier shots from there stay where they were.
+  const back = stand(green, 5, 400, 200, round);
+  expect(verdict(back, ground, round)).toBe('go');
+  expect(shotsOn(moveOn(round, 1, 2, teeTime({ ...back, visit: { ...back.visit!, since: back.visit!.since + 10_000 } })), 1)).toHaveLength(2);
+});
+
+it('leaves a forgotten shot on the hole he added it to', () => {
+  const tee = stand(stand({ ...start, lastAt: 200_000 }, 5, 400), 5, 400, 200);
+  const added = insertShot(addShot(base, 'drive', 1, fixAt(1000, 0), 1000), 'chip', 1, null, tee.lastAt);
+  expect(shotsOn(moveOn(added, 1, 2, teeTime(tee)), 1)).toHaveLength(2);
+});
+
+it('starts again after the phone slept, on a tee beside the green', () => {
+  const near = { ...ground, tees: [fakeSpot(400, 40)] };
+  const chipping = stand(stand(start, 2, 200), 5, 400, 40, base, near);
+  const chipped = addShot(base, 'chip', 1, fixAt(chipping.lastAt, 400, 40), chipping.lastAt);
+  const woke = stand(follow(chipping, fixAt(chipping.lastAt + 300_000, 400, 40), near, chipped), 5, 400, 40, chipped, near);
+  expect(woke.visit!.since).toBeGreaterThan(chipping.lastAt + 1000);
+});
+
+it('says nothing on his own tee when the next one is beside it', () => {
+  const twin = { ...ground, tees: [fakeSpot(0, 15)] };
+  const teeing = stand(start, 30, 0, 0, base, twin);
+  expect(teeing.visit).toBeNull();
+  const played = stand(stand(teeing, 5, 200, 0, base, twin), 5, 400, 0, base, twin);
+  expect(verdict(stand(played, 5, 0, 15, base, twin), twin, base)).toBe('ask');
 });

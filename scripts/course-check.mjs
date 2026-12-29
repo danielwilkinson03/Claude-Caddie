@@ -451,15 +451,16 @@ try {
   assert.equal(await page.getByText('has no score').count(), 0);
   // The third tee without going near the second green: it asks, and a shot already marked there goes along.
   await stay(6, 0, 400);
-  await page.getByText('Are you on the hole 3 tee?').waitFor();
+  await page.getByText('Are you on hole 3 now?').waitFor();
   await onHole(2);
   await fits('23-asks');
   await button('Not yet').click();
   await stay(6, 0, 400);
-  assert.equal(await page.getByText('Are you on the hole 3 tee?').count(), 0);
+  assert.equal(await page.getByText('Are you on hole 3 now?').count(), 0);
   await stand(100, 300);
   await stay(6, 0, 400);
-  await page.getByText('Are you on the hole 3 tee?').waitFor();
+  await page.getByText('Are you on hole 3 now?').waitFor();
+  await stay(1, 0, 400);
   await page.getByText('Mark shot').click();
   await button('Close').click();
   await button('Go to hole 3').click();
