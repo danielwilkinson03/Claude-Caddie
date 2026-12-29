@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { bagOf, describeSource, lengthsByClub, suggestClub } from '../clubs/clubs';
 import { ConditionsLine, isTooWindy, usePlaysLike } from '../conditions';
 import { HoleMap } from '../course';
+import { AddGroup } from '../games';
 import { currentGps, isAccurate, retryGps, useGps, WAIT_MS, waitForFix, type GpsState } from '../gps/gps';
 import { newId, store, useDoc, useList } from '../storage/store';
 import type { Round } from '../types';
@@ -201,6 +202,7 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
       {panel === 'card' && (
         <Sheet title="Scorecard" onClose={() => setPanel(null)}>
           <Scorecard round={round} onHole={goTo} />
+          {!sum.holesScored && <AddGroup round={round} />}
           <FinishButton missing={round.holes.length - sum.holesScored} onFinish={finish} />
           <button className="btn quiet" onClick={onExit}>
             Main menu, keep this round going

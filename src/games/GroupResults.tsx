@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { changeNotes, isOwn } from '../course/notes';
+import { changeNotes, getNotes } from '../course/notes';
 import { getCourse } from '../course/saved';
 import { store } from '../storage/store';
-import type { Group, HoleInfo, Round } from '../types';
-import { cardOf, changeGroup, describeMatch, ME, missingScores, readHandicaps, results, totalText, type Results } from './games';
+import type { Group, Round } from '../types';
+import { cardOf, changeGroup, describeMatch, ME, missingScores, readHandicaps, results, totalText, usesStrokes, withHandicaps, type Results } from './games';
 import { GroupForm } from './GroupForm';
 import { lastGroup } from './last';
 import './games.css';
@@ -20,6 +20,7 @@ const listOf = (words: (string | number)[]) =>
 /** Totals for the group and where each side game stands. Shows nothing when he is playing alone. */
 export function GroupResults({ round }: { round: Round }) {
   const [editing, setEditing] = useState(false);
+  const [handicaps, setHandicaps] = useState(false);
   const { group } = round;
   if (!group?.players.length) return null;
   if (editing) return <GroupEditor round={round} start={group} onClose={() => setEditing(false)} />;
@@ -32,7 +33,8 @@ export function GroupResults({ round }: { round: Round }) {
       {group.players.map((p) => (
         <Line key={p.id} name={p.name} value={totalText(cardOf(round, p.id))} />
       ))}
-      {games ? <Games games={games} /> : <HandicapForm round={round} />}
+      {games && <Games games={games} />}
+      {(!games || handicaps) && <HandicapForm round={round} needed={!games} onDone={() => setHandicaps(false)} />}
       {games && missing.length > 0 && (
         <div className="notice">
           {missing.map(({ golfer, holes }) => (
@@ -46,6 +48,11 @@ export function GroupResults({ round }: { round: Round }) {
       <button className="btn" onClick={() => setEditing(true)}>
         Change group or games
       </button>
+      {games && !handicaps && usesStrokes(group) && (
+        <button className="btn" onClick={() => setHandicaps(true)}>
+          Change hole handicaps
+        </button>
+      )}
     </section>
   );
 }
@@ -144,23 +151,33 @@ export function AddGroup({ round }: { round: Round }) {
 }
 
 /** Strokes go on the hardest holes, which only the card can say when the map doesn't. */
-function HandicapForm({ round }: { round: Round }) {
+function HandicapForm({ round, needed, onDone }: { round: Round; needed: boolean; onDone: () => void }) {
   const holes = [...round.holes].sort((a, b) => a.number - b.number);
   const [typed, setTyped] = useState(() => holes.map((h) => String(h.strokeIndex ?? '')));
   const [problem, setProblem] = useState<string | null>(null);
+  const guessed = round.courseId ? holes.filter((h) => knownPar(round, h.number) === null) : [];
   const save = () => {
     const read = readHandicaps(holes, typed);
     if ('problem' in read) return setProblem(read.problem);
     const at = new Map(read.holes.map((h) => [h.number, h.strokeIndex]));
     update(round.id, (r) => ({ ...r, holes: r.holes.map((h) => ({ ...h, strokeIndex: at.get(h.number) })) }));
-    rememberHandicaps(round, read.holes);
+    if (round.courseId) changeNotes(round.courseId, round.courseName, (n) => withHandicaps(n, read.holes, (hole) => knownPar(round, hole)));
+    onDone();
   };
   return (
     <>
-      <p className="notice">
-        Side games need the handicap of each hole to know where the strokes go, and this course doesn't have them. They're on the paper
-        scorecard, from 1 to 18.
-      </p>
+      {needed && (
+        <p className="notice">
+          Side games need the handicap of each hole to know where the strokes go, and this course doesn't have them all.
+        </p>
+      )}
+      <p className="muted">They're on the paper scorecard, from 1 to 18.</p>
+      {guessed.length > 0 && (
+        <p className="muted">
+          The map doesn't give the par of {guessed.length === 1 ? 'hole' : 'holes'} {listOf(guessed.map((h) => h.number))}. Handicaps
+          there are kept for this round only, until you confirm the pars under Courses.
+        </p>
+      )}
       <div className="handicaps">
         {holes.map((h, i) => (
           <label key={h.number}>
@@ -186,15 +203,11 @@ function HandicapForm({ round }: { round: Round }) {
   );
 }
 
-/** Keeps them for next time. A hole whose par is still a guess is left out, because saving it would confirm the par. */
-function rememberHandicaps(round: Round, holes: HoleInfo[]) {
+/** The par the course is known to have, whatever it was when the round began. Null when it is a guess. */
+function knownPar(round: Round, hole: number): number | null {
   const id = round.courseId;
-  if (!id) return;
-  const mapped = getCourse(id)?.holes;
-  changeNotes(id, round.courseName, (notes) => {
-    const known = (n: number) => notes.holes.some((h) => h.number === n) || isOwn(id) || !!mapped?.find((h) => h.number === n)?.parKnown;
-    const added = holes.filter((h) => known(h.number)).map((h) => ({ ...h, ...notes.holes.find((n) => n.number === h.number), strokeIndex: h.strokeIndex }));
-    const others = notes.holes.filter((n) => !added.some((h) => h.number === n.number));
-    return { ...notes, holes: [...others, ...added].sort((a, b) => a.number - b.number) };
-  });
+  if (!id) return null;
+  const noted = getNotes(id)?.holes.find((h) => h.number === hole)?.par;
+  const mapped = getCourse(id)?.holes.find((h) => h.number === hole);
+  return noted ?? (mapped?.parKnown ? mapped.par : null);
 }

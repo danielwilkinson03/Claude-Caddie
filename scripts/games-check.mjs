@@ -72,12 +72,18 @@ try {
   await tap('Start round');
   assert.equal(await page.getByLabel('Friend 1 name').count(), 0);
   await tap('18 holes');
+  // Before the first score, the card still offers it, for a round started from Courses.
+  await tap('Scorecard');
+  await shot('00-add-friends');
+  await page.getByRole('button', { name: "Add friends' scores" }).waitFor();
+  await tap('Close');
   await tap('Score', true);
   assert.equal(await page.getByText('Friends', { exact: true }).count(), 0, 'no friends on the score panel');
   await tap('4 strokes');
   await tap('Go to hole 2');
   await tap('Scorecard');
   assert.equal(await page.getByRole('region', { name: 'Group' }).count(), 0, 'no group on the card');
+  assert.equal(await page.getByText("Add friends' scores").count(), 0, 'and no offer once he is playing alone');
   await tap('Finish round');
   await tap('Finish anyway');
   await tap('Back');
@@ -93,7 +99,9 @@ try {
   await tap('Skins');
   await tap('Match play');
   await tap('Nassau');
-  await page.getByLabel('Friend 1 strokes').fill('2');
+  await page.getByLabel('Friend 1 strokes').fill('2.4');
+  await page.getByLabel('Friend 2 name').focus();
+  assert.equal(await page.getByLabel('Friend 1 strokes').inputValue(), '2');
   await shot('02-start-games');
   await tap('18 holes');
 
@@ -117,7 +125,7 @@ try {
 
   // No hole handicaps on a course without a map, so nothing is guessed until they are typed in.
   await tap('Scorecard');
-  await reads('You 8 (E)', 'Ann 10 (+2)', `${LONG} 9 (+5)`, "this course doesn't have them");
+  await reads('You 8 (E)', 'Ann 10 (+2)', `${LONG} 9 (+5)`, "this course doesn't have them all");
   await tap('Save hole handicaps');
   await see('Hole 1 needs a handicap from 1 to 18.');
   for (let i = 1; i <= 18; i++) await page.getByLabel(`Hole ${i} handicap`).fill(String(i));
@@ -128,6 +136,18 @@ try {
   await shot('06-card');
   await showCard('Group');
   await shot('07-standings');
+
+  // A mistyped hole handicap can be put right.
+  await tap('Change hole handicaps');
+  await page.getByLabel('Hole 2 handicap').fill('3');
+  await page.getByLabel('Hole 3 handicap').fill('2');
+  await tap('Save hole handicaps');
+  await reads("You're 1 up after 2");
+  await tap('Change hole handicaps');
+  await page.getByLabel('Hole 2 handicap').fill('2');
+  await page.getByLabel('Hole 3 handicap').fill('3');
+  await tap('Save hole handicaps');
+  await reads('Level after 2');
 
   // Closing the app loses nothing.
   await page.reload();

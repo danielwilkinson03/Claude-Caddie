@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { newId } from '../storage/store';
 import type { GameKind, Group, Player } from '../types';
-import { MOST_FRIENDS } from './games';
+import { MOST_FRIENDS, readStrokes } from './games';
 import './games.css';
 
 const GAMES: { kind: GameKind; name: string; about: string }[] = [
@@ -9,25 +10,13 @@ const GAMES: { kind: GameKind; name: string; about: string }[] = [
   { kind: 'nassau', name: 'Nassau', about: 'Three matches against each friend: front 9, back 9 and all 18.' },
 ];
 
-const MOST_STROKES = 54;
-const readStrokes = (text: string) => Math.min(MOST_STROKES, Number(text.replace(/\D/g, '')));
-
 /** Who is playing and which side games. Saves nothing itself. */
 export function GroupForm({ group, onChange }: { group: Group; onChange: (group: Group) => void }) {
   const { players, games } = group;
   const change = (id: string, to: Partial<Player>) =>
     onChange({ ...group, players: players.map((p) => (p.id === id ? { ...p, ...to } : p)) });
   const strokes = (label: string, value: number, onStrokes: (n: number) => void) =>
-    games.length > 0 && (
-      <input
-        className="strokes"
-        inputMode="numeric"
-        aria-label={label}
-        placeholder="0"
-        value={value || ''}
-        onChange={(e) => onStrokes(readStrokes(e.target.value))}
-      />
-    );
+    games.length > 0 && <StrokesInput label={label} value={value} onStrokes={onStrokes} />;
   return (
     <>
       <div className="row" role="group" aria-label="Side games">
@@ -90,5 +79,25 @@ export function GroupForm({ group, onChange }: { group: Group; onChange: (group:
       )}
       <p className="muted">Names and scores stay on your phone and in your backups. Claude never sees them.</p>
     </>
+  );
+}
+
+/** Keeps what he types as it is, then shows the whole strokes it came to once he moves on. */
+function StrokesInput({ label, value, onStrokes }: { label: string; value: number; onStrokes: (n: number) => void }) {
+  const [typing, setTyping] = useState<string | null>(null);
+  return (
+    <input
+      className="strokes"
+      inputMode="decimal"
+      maxLength={5}
+      aria-label={label}
+      placeholder="0"
+      value={typing ?? (value || '')}
+      onChange={(e) => {
+        setTyping(e.target.value);
+        onStrokes(readStrokes(e.target.value));
+      }}
+      onBlur={() => setTyping(null)}
+    />
   );
 }

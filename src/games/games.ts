@@ -1,5 +1,5 @@
 import { totals, toPar } from '../round/round';
-import type { GameKind, Group, HoleInfo, Player, Round } from '../types';
+import type { CourseNotes, GameKind, Group, HoleInfo, Player, Round } from '../types';
 
 /** Scores for the group and the side games, with no screen code. Names and scores here never go to Claude. */
 
@@ -61,6 +61,10 @@ export function tidyGroup(group: Group): Group | null {
 export function changeGroup(round: Round, edited: Group): Round {
   return { ...round, group: tidyGroup({ ...edited, scores: round.group?.scores ?? {} }) };
 }
+
+/** Whether anyone gets strokes, which is when hole handicaps matter. */
+export const usesStrokes = (group: Group) =>
+  group.games.length > 0 && new Set(golfersIn(group).map((g) => g.strokesGiven)).size > 1;
 
 /** Each hole's place from hardest to easiest among the holes played. Null unless every hole has its own handicap. */
 export function hardestFirst(holes: HoleInfo[]): Map<number, number> | null {
@@ -204,6 +208,13 @@ export function missingScores(round: Round): { golfer: Golfer; holes: number[] }
     .filter((m) => m.holes.length > 0);
 }
 
+const MOST_STROKES = 54;
+/** Whole strokes from what he typed: a handicap of 12.4 is 12 strokes. Anything that can't be strokes counts as none. */
+export function readStrokes(text: string): number {
+  const typed = Number(text.trim().replace(',', '.'));
+  return typed > 0 ? Math.min(MOST_STROKES, Math.round(typed)) : 0;
+}
+
 /** Reads hole handicaps typed from a paper card, in the order of `holes`. */
 export function readHandicaps(holes: HoleInfo[], typed: string[]): { holes: HoleInfo[] } | { problem: string } {
   const numbers = typed.map((t) => Number(t.trim() || NaN));
@@ -212,4 +223,17 @@ export function readHandicaps(holes: HoleInfo[], typed: string[]): { holes: Hole
   const twice = numbers.find((n, i) => numbers.indexOf(n) !== i);
   if (twice !== undefined) return { problem: `Handicap ${twice} is on two holes. Each hole has its own.` };
   return { holes: holes.map((h, i) => ({ ...h, strokeIndex: numbers[i]! })) };
+}
+
+/**
+ * Adds hole handicaps to what is kept about a course. `parOf` gives the par the course is known to have, or null when it
+ * is only a guess: those holes are left out, because saving one would confirm its par.
+ */
+export function withHandicaps(notes: CourseNotes, holes: HoleInfo[], parOf: (hole: number) => number | null): CourseNotes {
+  const kept = new Map(notes.holes.map((h) => [h.number, h]));
+  for (const { number, strokeIndex } of holes) {
+    const par = kept.get(number)?.par ?? parOf(number);
+    if (par !== null) kept.set(number, { number, par, strokeIndex });
+  }
+  return { ...notes, holes: [...kept.values()].sort((a, b) => a.number - b.number) };
 }

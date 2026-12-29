@@ -5,7 +5,7 @@ import { buildDocs } from '../claude/link';
 import { holesOf } from '../stats/fakeRounds';
 import type { Group, Round } from '../types';
 import {
-  cardOf, changeGroup, describeMatch, groupLike, missingScores, readHandicaps, results, setFriendScore, strokesGiven, tidyGroup, totalText,
+  cardOf, changeGroup, describeMatch, groupLike, missingScores, readHandicaps, readStrokes, results, setFriendScore, strokesGiven, tidyGroup, totalText, withHandicaps,
 } from './games';
 
 // Made-up golfers and scores.
@@ -156,6 +156,20 @@ describe('hole handicaps', () => {
     expect(readHandicaps(holes, ['', ...typed.slice(1)])).toEqual({ problem: 'Hole 1 needs a handicap from 1 to 18.' });
     expect(readHandicaps(holes, ['19', ...typed.slice(1)])).toHaveProperty('problem');
     expect(readHandicaps(holes, ['3', ...typed.slice(1)])).toEqual({ problem: 'Handicap 3 is on two holes. Each hole has its own.' });
+  });
+});
+
+describe('what he types and what is kept', () => {
+  it.each([['12', 12], ['12.4', 12], ['1,5', 2], ['-2', 0], ['', 0], ['abc', 0], ['99', 54]])('%s is %i strokes', (text, strokes) =>
+    expect(readStrokes(text)).toBe(strokes),
+  );
+  it('keeps hole handicaps without changing or confirming a par', () => {
+    const notes = { id: 'way/1', name: 'Example Links', holes: [{ number: 1, par: 5, strokeIndex: 9 }], greens: {}, tee: null };
+    const holes = [1, 2, 3].map((number) => ({ number, par: 4, strokeIndex: number }));
+    expect(withHandicaps(notes, holes, (hole) => (hole === 2 ? 3 : null)).holes).toEqual([
+      { number: 1, par: 5, strokeIndex: 1 },
+      { number: 2, par: 3, strokeIndex: 2 },
+    ]);
   });
 });
 
