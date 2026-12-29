@@ -35,7 +35,7 @@ describe('buildDocs', () => {
   it('describes the current hole only while a round is being played', () => {
     const measured = { roundId: 'a', hole: 1, at: Date.now(), distances: { centerYards: 150 } };
     expect(Object.keys(buildDocs([round('a', 2)], clubs)).sort()).toEqual(['clubs', 'round:a', 'stats']);
-    expect(JSON.parse(buildDocs([round('a', null)], clubs, measured).now!)).toMatchObject({
+    expect(JSON.parse(buildDocs([round('a', null)], clubs, { measured }).now!)).toMatchObject({
       hole: 1,
       distancesFromHere: { centerYards: 150 },
     });
@@ -43,7 +43,7 @@ describe('buildDocs', () => {
   it('drops distances measured on another hole or a while ago', () => {
     const now = (change: object) => {
       const measured = { roundId: 'a', hole: 1, at: Date.now(), distances: { centerYards: 150 }, ...change };
-      return JSON.parse(buildDocs([round('a', null)], clubs, measured).now!) as { distancesFromHere: unknown };
+      return JSON.parse(buildDocs([round('a', null)], clubs, { measured }).now!) as { distancesFromHere: unknown };
     };
     for (const change of [{ hole: 2 }, { roundId: 'b' }, { at: Date.now() - 6 * 60_000 }])
       expect(now(change).distancesFromHere).toBeNull();
@@ -53,7 +53,21 @@ describe('buildDocs', () => {
     const measured = { roundId: 'a', hole: 1, at, distances: { centerYards: 150 } };
     const hit = round('a', null);
     hit.shots = [{ id: 'new', hole: 1, club: null, start: null, end: null, at: at + 1 }];
-    expect(JSON.parse(buildDocs([hit], clubs, measured).now!).distancesFromHere).toBeNull();
+    expect(JSON.parse(buildDocs([hit], clubs, { measured }).now!).distancesFromHere).toBeNull();
+  });
+  it('includes the course he picked and the advice he kept', () => {
+    const kept = { id: 'k', kind: 'hole' as const, text: 'Aim left.', courseId: 'way/1', hole: 1, savedAt: 1 };
+    const focus = { ...kept, id: 'f', kind: 'focus' as const, text: 'Tee shots', courseId: null, hole: null };
+    const docs = buildDocs([round('a', null)], clubs, { course: { courseId: 'way/1' }, advice: [kept, focus] });
+    expect(JSON.parse(docs.course!)).toEqual({ courseId: 'way/1' });
+    expect(JSON.parse(docs.now!)).toMatchObject({ courseId: 'way/1', planHeKept: 'Aim left.' });
+    expect(JSON.parse(docs.stats!).adviceHeKept).toEqual([{ kind: 'focus', text: 'Tee shots' }]);
+    expect(buildDocs([round('a', null)], clubs)).not.toHaveProperty('course');
+  });
+  it("never contains his friends' names or scores", () => {
+    const group = { players: [{ id: 'p', name: 'Made-up Friend', strokesGiven: 3 }], scores: { p: { 1: 6 } }, myStrokesGiven: 0, games: ['skins' as const] };
+    const sent = JSON.stringify(buildDocs([{ ...round('a', null), group }, { ...round('b', 2), group }], clubs));
+    expect(sent).not.toMatch(/Made-up Friend|strokesGiven|skins|group/i);
   });
   it('never contains a GPS position', () => {
     const sent = JSON.stringify(buildDocs([round('a', null), round('b', 2)], clubs));

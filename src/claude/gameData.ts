@@ -139,6 +139,7 @@ export function currentHole(round: Round, holeNumber: number, clubs: Club[], rou
   const { toPar, holesScored } = roundSummary(round);
   return {
     course: round.courseName,
+    courseId: round.courseId,
     hole: holeNumber,
     par: hole?.par ?? null,
     strokeIndex: hole?.strokeIndex ?? null,

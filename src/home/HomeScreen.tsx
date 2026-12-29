@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useLink } from '../claude';
+import { SuggestionsWaiting, useLink } from '../claude';
 import { bagOf } from '../clubs/clubs';
 import { usePlayable } from '../course';
 import { activeRound, toPar, totals } from '../round/round';
@@ -68,6 +68,7 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
         <HomeTile tab="courses" title="Courses" about="Saved on this phone" value={courses} onOpen={onOpenTab} />
       </div>
 
+      <SuggestionsWaiting onOpen={onAskClaude} />
       <GoalGlance onOpen={() => onOpenTab('stats')} />
 
       <button className="btn item" onClick={onAskClaude}>
