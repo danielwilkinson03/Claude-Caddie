@@ -31,7 +31,9 @@ const SHARE_EXPLAINED = 0.5;
 const LEVEL_PERCENT = 1;
 const SMOOTH_M = 0.08;
 /** No green is steeper than this overall, so the heights must be of something else, such as a bank or a bridge. */
-const STEEPEST_PERCENT = 12;
+const STEEPEST_PERCENT = 8;
+/** Heights this far off the tilt on average, even on a tiered green, mean a bank, a bridge or a bad reading is among them. */
+const ROUGHEST_M = 0.3;
 
 export type Tilt = GreenSlopes['greens'][number];
 
@@ -62,8 +64,9 @@ export function tiltOf(points: XY[], heights: (Height | null)[]): Tilt {
   const percent = Math.hypot(east, north) * 100;
   const all = sum((_x, _y, z) => z * z);
   const left = sum((x, y, z) => (z - east * x - north * y) ** 2);
-  const bumpy = percent >= LEVEL_PERCENT || Math.sqrt(left / found.length) > SMOOTH_M;
-  if (percent > STEEPEST_PERCENT || (bumpy && left > all * (1 - SHARE_EXPLAINED))) return null;
+  const off = Math.sqrt(left / found.length);
+  const bumpy = percent >= LEVEL_PERCENT || off > SMOOTH_M;
+  if (percent > STEEPEST_PERCENT || off > ROUGHEST_M || (bumpy && left > all * (1 - SHARE_EXPLAINED))) return null;
   const downhillDeg = ((Math.atan2(-east, -north) * 180) / Math.PI + 360) % 360;
   return { downhillDeg: Math.round(downhillDeg), percent: Math.round(percent * 10) / 10 };
 }
@@ -111,12 +114,12 @@ const loadHeights: LoadHeights = async (places) => {
   return readReply((await reply.json()) as Reply, places.length);
 };
 
-/** The service is down or doesn't cover this place, so there is no point asking about the other greens now. */
-const GIVE_UP_AFTER = 3;
+/** A few at a time, to go easy on a free public service that can take several seconds for each green. */
+const AT_ONCE = 4;
 
 /**
- * The tilt of every mapped green on a property, one item for each of its courses. A green that couldn't be asked about
- * is left out, and `have` gives the ones already known, so a later try only asks about what is missing.
+ * The tilt of the mapped greens on a property, one item for each of its courses. `have` gives the ones already known,
+ * and the next few that are missing are asked about. Any that are still not known are left out.
  */
 export async function findSlopes(
   saved: SavedCourse, have: (courseId: string) => GreenSlopes | undefined = () => undefined, load: LoadHeights = loadHeights, now = Date.now(),
@@ -128,20 +131,14 @@ export async function findSlopes(
       const known = h.green && knownTilt(have(c.id), saved, h.number);
       if (known !== undefined && h.green) tilts.set(h.green.id, known);
     }
-  let failed = 0;
-  const tried = new Set<string>();
-  // One at a time, to go easy on a free public service.
-  for (const { green } of courses.flatMap((c) => c.holes)) {
-    if (!green || tilts.has(green.id) || tried.has(green.id) || failed >= GIVE_UP_AFTER) continue;
-    tried.add(green.id);
-    const { flat, places } = gridOn(green);
-    try {
-      tilts.set(green.id, places.length < FEWEST_HEIGHTS ? null : tiltOf(flat, await load(places)));
-      failed = 0;
-    } catch {
-      failed++;
-    }
-  }
+  const missing = new Map(courses.flatMap((c) => c.holes.flatMap(({ green }) => (green && !tilts.has(green.id) ? [[green.id, green] as const] : []))));
+  await Promise.all(
+    [...missing.values()].slice(0, AT_ONCE).map(async (green) => {
+      const { flat, places } = gridOn(green);
+      const heights = places.length < FEWEST_HEIGHTS ? [] : await load(places).catch(() => undefined);
+      if (heights) tilts.set(green.id, tiltOf(flat, heights));
+    }),
+  );
   return courses.map((c) => ({
     id: c.id,
     format: 1,
@@ -174,10 +171,15 @@ async function fill(saved: SavedCourse) {
   if (Date.now() < until || isDone(saved)) return;
   waits.set(saved.id, { until: Infinity, fails });
   try {
-    const found = await findSlopes(saved, (id) => store.get('greenSlopes', id));
-    // He may have removed or updated the course while this was running.
-    if (savedCourse(saved.id)?.downloadedAt === saved.downloadedAt && found.some((s) => Object.keys(s.greens).length))
+    // Saved as it goes, because he may only have the app open for a moment.
+    for (let known = 0; !isDone(saved); ) {
+      const found = await findSlopes(saved, (id) => store.get('greenSlopes', id));
+      const now = found.reduce((n, s) => n + Object.keys(s.greens).length, 0);
+      // He may have removed or updated the course while this was running.
+      if (now <= known || savedCourse(saved.id)?.downloadedAt !== saved.downloadedAt) break;
+      known = now;
       await store.putAll(found.map((value) => ({ collection: 'greenSlopes', id: value.id, value })));
+    }
   } finally {
     // A course the service can't answer for is asked about less and less.
     waits.set(saved.id, { until: Date.now() + Math.min(RETRY_MS * 2 ** fails, SLOWEST_RETRY_MS) - 1000, fails: fails + 1 });

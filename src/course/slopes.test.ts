@@ -41,6 +41,7 @@ it('says it cannot tell from coarse, missing or scattered heights', async () => 
 it('says it cannot tell when a green falls more than one way', async () => {
   expect(await tilt(survey((x, y) => 0.01 * x - 0.008 * (x * x + y * y)))).toBeNull();
   expect(await tilt(survey((x) => x * 0.3))).toBeNull(); // Not a green.
+  expect(await tilt(survey((x, y) => 0.02 * x + (y > 9 ? 6 : 0)))).toBeNull(); // A bank inside the outline.
 });
 
 it('calls a level green level', async () => {
