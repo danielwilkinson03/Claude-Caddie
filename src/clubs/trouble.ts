@@ -2,7 +2,7 @@
 // he stands and counts how many would end in water or sand on the map. The numbers inside are only for comparing
 // clubs, so the screens show a rate ("about 1 in 5") and never a distance from here.
 
-import { dist, nearestOnLine, pointInRing, projectionAt, YARDS_PER_METRE } from '../course/geo';
+import { dist, distanceYards, nearestOnLine, pointInRing, projectionAt, YARDS_PER_METRE } from '../course/geo';
 import type { Projection, XY } from '../course/geo';
 import { hazardsAhead } from '../course/distances';
 import type { Hazard } from '../course/distances';
@@ -52,6 +52,8 @@ export interface ClubAdvice extends ClubDistance {
 
 interface Shape {
   rings: XY[][];
+  /** Square metres of each ring. */
+  areas: number[];
   box: [number, number, number, number];
 }
 
@@ -66,6 +68,12 @@ const boxOf = (points: XY[]): Shape['box'] => [
   Math.max(...points.map((p) => p.x)), Math.max(...points.map((p) => p.y)),
 ];
 
+function areaOf(ring: XY[]): number {
+  let twice = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) twice += (ring[j]!.x - ring[0]!.x) * (ring[i]!.y - ring[0]!.y) - (ring[i]!.x - ring[0]!.x) * (ring[j]!.y - ring[0]!.y);
+  return Math.abs(twice / 2);
+}
+
 /** Reads the hazards around one hole. Further away than any shot on it could go is left out. */
 export function terrainOf(course: Course, hole: CourseHole): Terrain | null {
   if (!hole.line) return null;
@@ -77,23 +85,24 @@ export function terrainOf(course: Course, hole: CourseHole): Terrain | null {
     course.features
       .filter((f) => test(f) && f[part].length)
       .map((f) => f[part].map((r) => r.map(flat.toXY)))
-      .map((rings) => ({ rings, box: boxOf(rings.flat()) }))
+      .map((rings) => ({ rings, areas: rings.map(areaOf), box: boxOf(rings.flat()) }))
       .filter((s) => near(s.box));
   const sand = shapes((f) => f.kind === 'bunker', 'rings');
   const streams = shapes((f) => f.kind === 'water', 'lines');
   const land = shapes((f) => f.kind === 'green' || f.kind === 'fairway' || f.kind === 'tee', 'rings');
   const water = shapes((f) => f.kind === 'water', 'rings');
   const by = (p: XY, s: Shape, m = 0) => p.x >= s.box[0] - m && p.y >= s.box[1] - m && p.x <= s.box[2] + m && p.y <= s.box[3] + m;
-  const inside = (p: XY, all: Shape[]) => all.some((s) => by(p, s) && s.rings.some((r) => pointInRing(p, r)));
+  /** Size of the smallest area of a kind around a point, or infinity when it is in none. */
+  const around = (p: XY, all: Shape[]) =>
+    Math.min(Infinity, ...all.filter((s) => by(p, s)).flatMap((s) => s.areas.filter((_, i) => pointInRing(p, s.rings[i]!))));
   const wet = STREAM_YD * YD;
   return {
     flat,
     at: (p) => {
-      if (inside(p, sand)) return 'sand';
+      if (around(p, sand) < Infinity) return 'sand';
       if (streams.some((s) => by(p, s, wet) && s.rings.some((l) => nearestOnLine(p, l).away <= wet))) return 'water';
-      // A pond's outline can go right round an island green.
-      if (inside(p, land)) return null;
-      return inside(p, water) ? 'water' : null;
+      // The map draws a lake right round an island green, and a fairway right round a pond, so the smaller one is on top.
+      return around(p, water) < around(p, land) ? 'water' : null;
     },
   };
 }
@@ -163,20 +172,47 @@ export interface Situation {
   course: Course;
   terrain: Terrain;
   green: LatLon | null;
-  /** Planned spots, or the one spot being asked about. */
+  /** Spots from his plan. The next one still ahead is the target. */
   spots: LatLon[];
-  /** How far shots go today against usual: less than 1 into the wind or uphill. */
-  carry?: number;
+  /** The one place being asked about, however close it is. */
+  target?: LatLon;
+  /** How far a shot at this place goes against usual: less than 1 into the wind or uphill. */
+  carryTo?: (at: LatLon, yards: number) => number;
+}
+
+/** Whether the map has water either side of the line, around where a shot of this length comes down. */
+function waterWhereItLands(s: Situation, aim: Aim, reach: number): { left: boolean; right: boolean } {
+  const me = s.terrain.flat.toXY(s.from);
+  const to = s.terrain.flat.toXY(aim.at);
+  const long = dist(me, to);
+  const [ux, uy] = [(to.x - me.x) / long, (to.y - me.y) / long];
+  const wet = (sign: 1 | -1) => {
+    for (let along = reach * 0.85; along <= reach * 1.1; along += 3)
+      for (let side = 0; side <= reach * 0.2; side += 3)
+        if (s.terrain.at({ x: me.x + (ux * along + uy * side * sign) * YD, y: me.y + (uy * along - ux * side * sign) * YD }) === 'water') return true;
+    return false;
+  };
+  return { left: wet(-1), right: wet(1) };
 }
 
 /** The club to hit from here, and what its normal misses reach. Null when no club has a known distance. */
 export function adviseClub(s: Situation, clubs: Club[], lengths: Map<string, number[]>, patterns: Map<string, MissPattern>): ClubAdvice | null {
-  const carry = s.carry ?? 1;
   const known = bagOf(clubs).filter((c) => !isPutter(c)).flatMap((c) => clubDistance(c, lengths) ?? []);
   if (!known.length) return null;
-  const aimWith = (yards: number) => aimFor(s.from, s.hole, s.green, s.spots, yards * carry);
+  const carryTo = (a: Aim) => s.carryTo?.(a.at, a.yards) ?? 1;
+  const aimWith = (yards: number): { aim: Aim; carry: number } | null => {
+    const fixed: Aim | null = s.target ? { at: s.target, yards: distanceYards(s.from, s.target), kind: 'spot' } : null;
+    const first = fixed ?? aimFor(s.from, s.hole, s.green, s.spots, yards);
+    if (!first) return null;
+    const carry = carryTo(first);
+    // Wind and hills change how far the club goes, and so what it can reach.
+    const aim = fixed || carry === 1 ? first : (aimFor(s.from, s.hole, s.green, s.spots, yards * carry) ?? first);
+    return { aim, carry };
+  };
   const longest = Math.max(...known.map((k) => k.yards));
-  const aim = aimWith(longest);
+  const far = aimWith(longest);
+  const aim = far?.aim ?? null;
+  const carry = far?.carry ?? 1;
   // With the green out of reach the usual advice is the longest club.
   const plain = suggestClub(aim && aim.kind !== 'line' ? aim.yards / carry : longest, clubs, lengths)!;
   const advice: ClubAdvice = { ...plain, aim, risk: null, insteadOf: null, tooFewShots: null, inRange: null };
@@ -186,14 +222,19 @@ export function adviseClub(s: Situation, clubs: Club[], lengths: Map<string, num
   const full = (club: Club) => (patterns.get(club.id)?.shots ?? []).filter((shot) => shot.full);
   const play = (k: ClubDistance) => {
     const shots = full(k.club);
-    const at = aim.kind === 'line' ? aimWith(k.yards) : aim;
-    return shots.length >= MIN_PATTERN && at ? { known: k, ...replay(shots, s.from, at, s.terrain, s.green, carry) } : null;
+    const at = aim.kind === 'line' ? aimWith(k.yards) : { aim, carry };
+    return shots.length >= MIN_PATTERN && at ? { known: k, aim: at.aim, ...replay(shots, s.from, at.aim, s.terrain, s.green, at.carry) } : null;
   };
   const usual = play(plain);
   if (!usual) {
     const reach = plain.yards * carry;
-    const inRange = hazardsAhead(s.from, s.hole, s.course.features)
-      .find((h) => h.kind === 'water' && h.reach <= reach * 1.1 && (h.carry ?? Infinity) >= reach * 0.85) ?? null;
+    const lands = waterWhereItLands(s, aim, reach);
+    const inRange = hazardsAhead(s.from, s.hole, s.course.features).find((h) => {
+      if (h.kind !== 'water' || h.reach > reach * 1.1) return false;
+      if (h.reach >= reach * 0.85) return true;
+      // Without a far edge on the map, only water drawn where the ball comes down counts.
+      return h.carry !== null ? h.carry >= reach * 0.85 : h.side !== 'across' && lands[h.side];
+    }) ?? null;
     return { ...advice, tooFewShots: full(plain.club).length, inRange };
   }
   if (!usual.risk) return advice;
@@ -203,7 +244,7 @@ export function adviseClub(s: Situation, clubs: Club[], lengths: Map<string, num
     .filter((p) => p.cost <= usual.cost - BETTER_BY && p.troubled < usual.troubled)
     .sort((a, b) => a.cost - b.cost)[0];
   if (!better) return { ...advice, risk: usual.risk };
-  return { ...advice, ...better.known, aim: aim.kind === 'line' ? aimWith(better.known.yards) : aim, risk: better.risk, insteadOf: { club: plain.club, risk: usual.risk } };
+  return { ...advice, ...better.known, aim: better.aim, risk: better.risk, insteadOf: { club: plain.club, risk: usual.risk } };
 }
 
 export function describeRate(rate: number): string {

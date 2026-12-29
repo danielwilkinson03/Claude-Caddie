@@ -9,6 +9,7 @@ import type { Club, HolePlan, LatLon, Round, Shot } from '../types';
 import { lengthsByClub } from './clubs';
 import { aimFor, missesForClaude, missPatterns } from './misses';
 import type { MapLookup } from './misses';
+import type { Situation } from './trouble';
 import { adviseClub, describeAdvice, describeRate, describeUnchecked, terrainOf } from './trouble';
 
 // The made-up course's hole 1 runs 400 yards straight north. Pond right at 150 to 200, bunkers left at 220 to 255,
@@ -46,6 +47,10 @@ describe('the assumed aim', () => {
   it('is his planned spot until he gets close to it', () => {
     expect(aimFor(fakeSpot(0), one, green, [fakeSpot(210, 10)], 240)).toMatchObject({ kind: 'spot' });
     expect(aimFor(fakeSpot(180), one, green, [fakeSpot(210, 10)], 150)).toMatchObject({ kind: 'line' });
+  });
+  it('moves on to the next spot once he is close to one', () => {
+    const aim = aimFor(fakeSpot(180), one, green, [fakeSpot(210), fakeSpot(330)], 240)!;
+    expect(aim.kind).toBe('spot'); near(aim.yards, 150);
   });
   it('is unknown without a green to aim at', () => {
     expect(aimFor(fakeSpot(320), one, null, [], 240)).toBeNull();
@@ -86,6 +91,9 @@ describe('miss pattern', () => {
     const kind = (savedAt?: number) =>
       missPatterns(clubs, [round([shot('D', [0, 0], [230, 30])])], maps({ ...plan, savedAt })).get('D')!.shots[0]!.aim;
     expect([kind(500), kind(1500), kind()]).toEqual(['spot', 'line', 'line']);
+    // A 7 iron from the tee wasn't aimed at a spot 230 away.
+    const short = missPatterns(clubs, [round([shot('7i', [0, 0], [150, 0])])], maps({ ...plan, savedAt: 500 })).get('7i')!;
+    expect(short.shots[0]!.aim).toBe('line');
   });
 });
 
@@ -94,8 +102,8 @@ describe('club advice around trouble', () => {
   /** Twelve shots from the tee with a club, that far on average and that far to one side. */
   const tee = (id: string, length: number, side: number) =>
     Array.from({ length: 12 }, (_, i) => shot(id, [0, 0], [length - 6 + i, side - 3 + (i % 3) * 3]));
-  const advise = (rounds: Round[], from = fakeSpot(0), spots: LatLon[] = [], carry = 1) =>
-    adviseClub({ from, course, hole: one, terrain, green, spots, carry }, clubs, lengthsByClub(rounds), missPatterns(clubs, rounds, maps()))!;
+  const advise = (rounds: Round[], from = fakeSpot(0), spots: LatLon[] = [], more: Partial<Situation> = {}) =>
+    adviseClub({ from, course, hole: one, terrain, green, spots, ...more }, clubs, lengthsByClub(rounds), missPatterns(clubs, rounds, maps()))!;
 
   it('knows water, sand, a stream and land', () => {
     const at = (up: number, right: number) => terrain.at(terrain.flat.toXY(fakeSpot(up, right)));
@@ -106,6 +114,20 @@ describe('club advice around trouble', () => {
     const t = terrainOf({ ...course, features: [...course.features, lake] }, one)!;
     expect(t.at(t.flat.toXY(fakeSpot(400)))).toBeNull();
     expect(t.at(t.flat.toXY(fakeSpot(430)))).toBe('water');
+  });
+  it('sees a pond drawn inside a fairway', () => {
+    const pond = { id: 'way/98', kind: 'water' as const, lines: [], rings: [[[210, -8], [240, -8], [240, 8], [210, 8], [210, -8]].map(([u, r]) => fakeSpot(u!, r!))] };
+    const t = terrainOf({ ...course, features: [...course.features, pond] }, one)!;
+    expect(t.at(t.flat.toXY(fakeSpot(225)))).toBe('water');
+    expect(t.at(t.flat.toXY(fakeSpot(250)))).toBeNull();
+  });
+  it('advises for the exact spot asked about, however close', () => {
+    const a = advise([], fakeSpot(0), [], { target: fakeSpot(40) });
+    expect(a).toMatchObject({ club: { name: 'PW' }, aim: { kind: 'spot' }, inRange: null });
+  });
+  it('does not call a stream he flies over in range', () => {
+    expect(advise([], fakeSpot(240)).inRange).toBeNull(); // 160 yards out, stream 60 ahead.
+    expect(advise([], fakeSpot(140), [fakeSpot(320)]).inRange).toMatchObject({ side: 'across', reach: 160 }); // He can come up short.
   });
   it('gives the usual club and says nothing when its misses are safe', () => {
     const a = advise([round(tee('Driver', 235, 0))]);
@@ -135,8 +157,8 @@ describe('club advice around trouble', () => {
   it('counts shots going shorter into the wind', () => {
     // From 125 the stream is 175 away: a 4 iron clears it easily with help, and comes down in it without.
     const rounds = [round(tee('4i', 180, 0))];
-    expect(advise(rounds, fakeSpot(125), [fakeSpot(330)], 1.15).risk).toBeNull();
-    expect(advise(rounds, fakeSpot(125), [fakeSpot(300)], 0.98).risk).toMatchObject({ kind: 'water' });
+    expect(advise(rounds, fakeSpot(125), [fakeSpot(330)], { carryTo: () => 1.15 }).risk).toBeNull();
+    expect(advise(rounds, fakeSpot(125), [fakeSpot(300)], { carryTo: () => 0.98 }).risk).toMatchObject({ kind: 'water' });
   });
   it('has nothing to say without any club distances', () => {
     expect(adviseClub({ from: fakeSpot(0), course, hole: one, terrain, green, spots: [] }, [club('X', null, 0)], new Map(), new Map())).toBeNull();

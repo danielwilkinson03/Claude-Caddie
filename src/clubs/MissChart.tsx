@@ -88,7 +88,8 @@ export function MissChart({ pattern, name }: { pattern: MissPattern | undefined;
       )}
       <p className="muted">
         Your last {count} shots. The shaded part is {step} yd either side of your aim. The app can't know your aim, so it assumes your
-        planned spot, the middle of the green, or the middle of the hole when the green is out of reach. GPS can be a few yards off.
+        planned spot, the middle of the green, or the middle of the hole when the green is out of reach. A ball you
+        dropped after a penalty counts where you dropped it. GPS can be a few yards off.
       </p>
     </div>
   );

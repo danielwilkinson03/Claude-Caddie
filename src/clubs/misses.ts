@@ -22,6 +22,8 @@ export const NEAR_YD = 50;
 export const REACH_YD = 15;
 /** To a target shorter than this share of the club's usual distance, he was swinging easy. */
 const FULL_SHARE = 0.85;
+/** A planned spot shorter than this share of a club's usual distance wasn't what he was aiming that club at. */
+const SPOT_SHARE = 0.75;
 /** After a ball is lost he plays again from the same spot, which would otherwise look like a shot of a yard or two. */
 const REPLAYED_YD = 20;
 /** Off the aim by less than this counts as on it: a share of the distance, but never finer than GPS can tell. */
@@ -38,8 +40,8 @@ export interface Aim {
 /** Where a shot from here with a club that goes `usualYards` would be aimed. Null when the map can't say. */
 export function aimFor(from: LatLon, hole: CourseHole, green: LatLon | null, spots: LatLon[], usualYards: number): Aim | null {
   if (!hole.line) return null;
-  const spot = spotsAhead(hole.line, from, spots)[0]?.at;
-  if (spot && distanceYards(from, spot) >= NEAR_YD) return { at: spot, yards: distanceYards(from, spot), kind: 'spot' };
+  const spot = spotsAhead(hole.line, from, spots).find((s) => distanceYards(from, s.at) >= NEAR_YD)?.at;
+  if (spot) return { at: spot, yards: distanceYards(from, spot), kind: 'spot' };
   if (green && distanceYards(from, green) <= usualYards + REACH_YD) return { at: green, yards: distanceYards(from, green), kind: 'green' };
   const flat = projectionAt(from);
   const me = { x: 0, y: 0 };
@@ -147,7 +149,11 @@ export function missPatterns(clubs: Club[], rounds: Round[], maps: MapLookup = S
         const usualYards = shot.club ? usual.get(shot.club) : undefined;
         const { yards } = shotLength(shot);
         if (!usualYards || yards === null || yards < REPLAYED_YD || shot.mishit) continue;
-        const aim = aimFor(shot.start!, hole, green, spots, usualYards);
+        const fits = spots.filter((s) => {
+          const away = distanceYards(shot.start!, s);
+          return away >= usualYards * SPOT_SHARE && away <= usualYards + REACH_YD;
+        });
+        const aim = aimFor(shot.start!, hole, green, fits, usualYards);
         if (!aim || aim.yards < NEAR_YD) continue;
         const flat = projectionAt(shot.start!);
         const to = flat.toXY(aim.at);

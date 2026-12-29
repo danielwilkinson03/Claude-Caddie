@@ -172,14 +172,14 @@ function Planner({ course, hole, line, onStep }: { course: Course; hole: CourseH
   const measured = useMemo(() => measureHole(from, course, hole, mark), [from, course, hole, mark]);
 
   const save = (change: Partial<HolePlan>) => {
-    const next = { id, tee: null, spots: [], ...store.get('holePlans', id), ...change, savedAt: Date.now() };
+    const next = { id, tee: null, spots: [], ...store.get('holePlans', id), ...change, ...(change.spots && { savedAt: Date.now() }) };
     void (next.tee || next.spots.length ? store.put('holePlans', id, next) : store.delete('holePlans', id));
   };
   const known = bagOf(clubs).filter((c) => !isPutter(c)).flatMap((c) => clubDistance(c, lengths)?.yards ?? []);
   const advise = useAdviser(course, hole, green);
   /** Each planned shot goes for its own spot, and the last one for the green. */
   const advice = useMemo(
-    () => legs.map((leg, i) => advise(leg.from, i < spots.length ? [leg.to] : [])),
+    () => legs.map((leg, i) => advise(leg.from, i < spots.length ? { target: leg.to } : {})),
     // The legs are worked out again on every draw, but only change with these.
     [advise, tee.at, spots, green],
   );
