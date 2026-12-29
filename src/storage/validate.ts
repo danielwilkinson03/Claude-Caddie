@@ -79,7 +79,7 @@ const isSlopes = (v: Fields) => v.format === 1 && isNumber(v.fetchedAt) && isEac
 /** Any switch may be missing, because settings fill in what isn't saved. */
 const isSettings = isEach(isYesNo);
 
-const isPlan = (v: Fields) => orNull(isSpot)(v.tee) && Array.isArray(v.spots) && v.spots.every(isSpot);
+const isPlan = (v: Fields) => orNull(isSpot)(v.tee) && Array.isArray(v.spots) && v.spots.every(isSpot) && optional(isNumber)(v.savedAt);
 
 const isLine = (v: unknown) =>
   v === undefined || (Array.isArray(v) && v.every((run) => Array.isArray(run) && run.length % 2 === 0 && run.every(isNumber)));

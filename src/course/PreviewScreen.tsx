@@ -2,7 +2,10 @@
 // Works anywhere and without signal, because everything is measured on the saved map.
 
 import { useMemo, useState } from 'react';
-import { bagOf, clubDistance, isPutter, lengthsByClub, suggestClub } from '../clubs/clubs';
+import { useAdviser } from '../clubs/advice';
+import { bagOf, clubDistance, isPutter, lengthsByClub } from '../clubs/clubs';
+import { REACH_YD } from '../clubs/misses';
+import { describeAdvice, describeUnchecked } from '../clubs/trouble';
 import { store, useDoc, useList } from '../storage/store';
 import type { HoleInfo, HolePlan, LatLon } from '../types';
 import { useBack } from '../ui/back';
@@ -11,6 +14,8 @@ import { Screen } from '../ui/Screen';
 import { measureHole } from './distances';
 import { dist, nearestOnLine } from './geo';
 import type { XY } from './geo';
+import { HoleHistoryButton, useCourseHistory } from './HoleHistory';
+import { averageOf } from './history';
 import { markOf, useNotes, withNotes } from './notes';
 import type { Course, CourseHole } from './osm';
 import { Credit, GreenNumbers, Ground, HazardList, pathOf, useSize } from './picture';
@@ -20,9 +25,6 @@ import { PlanMap } from './PlanMap';
 import './preview.css';
 import { summarise, useCourse, usePropertyHoles } from './saved';
 import { fitCourse } from './view';
-
-/** No club is named for a shot this much longer than his longest, or shorter than his shortest. */
-const CLUB_FITS_YD = 15;
 
 const NO_SPOTS: LatLon[] = [];
 
@@ -45,6 +47,7 @@ export function CoursePreview({ courseId, onBack }: { courseId: string; onBack: 
 
 function Overview({ course, holes, onHole, onBack }: { course: Course; holes: HoleInfo[]; onHole: (n: number) => void; onBack: () => void }) {
   const [box, size] = useSize();
+  const history = useCourseHistory(course.id);
   const view = useMemo(() => fitCourse(course, size.w, size.h), [course, size.w, size.h]);
   const backdrop = useBackdrop(view, size.w, size.h);
   // A nine played twice has two numbers on each hole.
@@ -99,6 +102,7 @@ function Overview({ course, holes, onHole, onBack }: { course: Course; holes: Ho
           <button key={h.number} className="card-hole" aria-label={`Hole ${h.number}, par ${h.par}`} onClick={() => onHole(h.number)}>
             <b>{h.number}</b>
             <small className="pv-par">Par {h.par}</small>
+            {history(h.number).length > 0 && <small className="pv-par">avg {averageOf(history(h.number)).toFixed(1)}</small>}
           </button>
         ))}
       </div>
@@ -137,7 +141,10 @@ function HolePreview({ course, holes, info, onHole }: { course: Course; holes: H
       {hole?.line ? (
         <Planner course={course} hole={hole} line={hole.line} onStep={step} />
       ) : (
-        <p className="hm-status">Hole {info.number} isn't on the map, so there is nothing to show for it.</p>
+        <>
+          <HoleHistoryButton courseId={course.id} hole={info.number} />
+          <p className="hm-status">Hole {info.number} isn't on the map, so there is nothing to show for it.</p>
+        </>
       )}
     </main>
   );
@@ -165,16 +172,24 @@ function Planner({ course, hole, line, onStep }: { course: Course; hole: CourseH
   const measured = useMemo(() => measureHole(from, course, hole, mark), [from, course, hole, mark]);
 
   const save = (change: Partial<HolePlan>) => {
-    const next = { id, tee: null, spots: [], ...store.get('holePlans', id), ...change };
+    const next = { id, tee: null, spots: [], ...store.get('holePlans', id), ...change, savedAt: Date.now() };
     void (next.tee || next.spots.length ? store.put('holePlans', id, next) : store.delete('holePlans', id));
   };
   const known = bagOf(clubs).filter((c) => !isPutter(c)).flatMap((c) => clubDistance(c, lengths)?.yards ?? []);
-  const clubFor = (yards: number): string => {
+  const advise = useAdviser(course, hole, green);
+  /** Each planned shot goes for its own spot, and the last one for the green. */
+  const advice = useMemo(
+    () => legs.map((leg, i) => advise(leg.from, i < spots.length ? [leg.to] : [])),
+    // The legs are worked out again on every draw, but only change with these.
+    [advise, tee.at, spots, green],
+  );
+  const clubFor = (yards: number, i: number): string => {
     if (!known.length) return 'No club yet';
-    if (yards > Math.max(...known) + CLUB_FITS_YD) return 'Too far';
-    if (yards < Math.min(...known) - CLUB_FITS_YD) return 'Part shot';
-    return suggestClub(yards, clubs, lengths)!.club.name;
+    if (yards > Math.max(...known) + REACH_YD) return 'Too far';
+    if (yards < Math.min(...known) - REACH_YD) return 'Part shot';
+    return advice[i]?.club.name ?? 'No club yet';
   };
+  const shown = advice[chosen];
 
   return (
     <>
@@ -194,10 +209,13 @@ function Planner({ course, hole, line, onStep }: { course: Course; hole: CourseH
           ))}
         </div>
       ) : null}
-      <p className="pv-from">
-        <b>{chosen ? `From spot ${chosen}` : 'From the tee'}</b>
-        {!chosen && ` · hole is ${tee.yards} yd on the map`}
-      </p>
+      <div className="row pv-from">
+        <p>
+          <b>{chosen ? `From spot ${chosen}` : 'From the tee'}</b>
+          {!chosen && ` · hole is ${tee.yards} yd on the map`}
+        </p>
+        <HoleHistoryButton courseId={course.id} hole={hole.number} />
+      </div>
       {green ? <GreenNumbers green={measured.green} marked={!hole.green} /> : <p className="hm-status">This green isn't on the map, so there are no green distances.</p>}
       <div className="hm-body">
         <PlanMap
@@ -221,10 +239,17 @@ function Planner({ course, hole, line, onStep }: { course: Course; hole: CourseH
             <button key={i} className={`btn ${i === chosen ? 'on' : ''}`} aria-pressed={i === chosen} onClick={() => setShot(i)}>
               <small>{i < spots.length ? `To spot ${i + 1}` : 'To green'}</small>
               {leg.yards}
-              <small>{clubFor(leg.yards)}</small>
+              <small>{clubFor(leg.yards, i)}</small>
             </button>
           ))}
         </div>
+      )}
+      {shown && (
+        <p className="pv-advice">
+          {/* When the green is out of reach, its button can't name a club. */}
+          {(shown.aim?.kind === 'line' || shown.insteadOf) && <b>Hit {shown.club.name}. </b>}
+          {[describeAdvice(shown), describeUnchecked(shown)].filter(Boolean).join(' ')}
+        </p>
       )}
       <div className="row pv-foot">
         <p className="muted">

@@ -211,6 +211,76 @@ try {
   await button('Next hole').click();
   assert.equal(await spots(), 0, 'nothing on a hole without a plan');
 
+  // With made-up rounds behind him: his record on the hole, his misses, and advice that keeps him out of the pond.
+  await page.waitForTimeout(300);
+  const at = (up, right) => ({ ...fakeSpot(up, right), accuracyM: 4, at: 0 });
+  const made = [0, 1, 2, 3].map((r) => ({
+    startedAt: Date.now() - (9 - r) * 86_400_000,
+    scores: { 1: { strokes: [6, 5, 4, 6][r], putts: 2, penalties: r % 3 ? 0 : 1, fairway: ['right', 'hit', 'right', 'right'][r] } },
+    shots: [0, 1, 2].flatMap((i) => [
+      ['Driver', 0, 238 + 4 * i, -24 + r], ['5 Iron', 0, 176 + 4 * i, 33 + r], ['7 Iron', 250, 393 + r * 6, 9 - i * 9 + r],
+      ['8 Iron', 0, 134 + 4 * i, 2 * r - 3],
+    ].map(([club, from, to, side]) => ({ club, start: at(from, 0), end: at(to, side) }))),
+  }));
+  await page.evaluate((made) => new Promise((done) => {
+    const open = indexedDB.open('claude-caddie');
+    open.onsuccess = () => {
+      const table = open.result.transaction('docs', 'readwrite').objectStore('docs');
+      table.getAll().onsuccess = (e) => {
+        const all = e.target.result;
+        const clubs = all.filter((d) => d.collection === 'clubs').map((d) => JSON.parse(d.json));
+        const { json } = all.find((d) => d.collection === 'rounds');
+        made.forEach((m, r) => {
+          const shots = m.shots.map((s, i) => ({ ...s, id: `m${r}-${i}`, hole: 1, at: i, club: clubs.find((c) => c.name === s.club).id }));
+          const round = { ...JSON.parse(json), ...m, id: `made-${r}`, finishedAt: m.startedAt + 1, shots };
+          table.put({ collection: 'rounds', id: round.id, json: JSON.stringify(round) });
+        });
+      };
+      table.transaction.oncomplete = () => { open.result.close(); done(); };
+    };
+  }), made);
+  await stand(0);
+  await page.reload();
+  await page.getByText('Mark shot').waitFor();
+  await button('Previous hole').click();
+  await page.locator('.suggestion').waitFor();
+  await reads('To your spot, 2', 'of your Driver shots reach sand left.');
+  await shot('12-advice-in-round');
+  await button('Scorecard').click();
+  await button('Main menu').click();
+  await button('Clubs', true).click();
+  await button('5 Iron').click();
+  await reads('You usually miss right.', '100%');
+  await shot('13-miss-pattern');
+  await button('Close').click();
+  await button('7 Iron').click();
+  await reads('No clear miss to one side', 'Pin high');
+  await shot('14-miss-pattern-greens');
+  await button('Close').click();
+  await button('Driver').click();
+  await shot('15-miss-pattern-tee-shots');
+  await button('Close').click();
+  await button('4 Hybrid').click();
+  await reads('0 of 10 shots so far');
+  await button('Close').click();
+  await look();
+  await reads('avg 5.3');
+  await shot('16-whole-course-averages');
+  await button('Hole 1, par 4').click();
+  await button('Average 5.3 · best 4').click();
+  await reads('Drive went right, 3 of 4 times', 'Penalty strokes, 2 of 4 times');
+  await shot('17-hole-history');
+  await button('Close').click();
+  await button('Tee at 400 yards').click();
+  await button('Remove spot 1').click();
+  await reads('Hit Driver. ', 'of your Driver shots reach sand left.');
+  await shot('18-advice-from-the-tee');
+  // A spot beside the pond: his 5 iron goes that far, but it leaks into the water.
+  const again = await map();
+  await page.touchscreen.tap(again.x + again.width / 2, again.y + again.height * 0.56);
+  await shot('19-advice-beside-water');
+  await reads('of your 5 Iron shots reach water right.');
+
   assert.deepEqual(crashes, []);
   console.log(`Preview check passed. Pictures are in ${out}`);
 } catch (error) {
