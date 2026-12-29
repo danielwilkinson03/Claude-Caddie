@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { activeRound } from '../round/round';
+import { insightsForClaude } from '../stats/insights';
 import { store } from '../storage/store';
 import type { Club, Round } from '../types';
 import { clubStats, currentHole, gameStats, roundDetail } from './gameData';
@@ -83,7 +84,7 @@ const DISTANCES_LAST_MS = 5 * 60_000;
 
 /** Every summary Claude can read, by name. The names are part of the service's interface (server/src/phone.ts). */
 export function buildDocs(rounds: Round[], clubs: Club[], measured: Measured | null = null): Record<string, string> {
-  const docs: Record<string, unknown> = { stats: gameStats(rounds), clubs: clubStats(clubs, rounds) };
+  const docs: Record<string, unknown> = { stats: { ...gameStats(rounds), ...insightsForClaude(rounds) }, clubs: clubStats(clubs, rounds) };
   for (const round of rounds) docs[`round:${round.id}`] = roundDetail(round, clubs);
   const playing = activeRound(rounds);
   if (playing) {

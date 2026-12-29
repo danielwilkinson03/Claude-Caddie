@@ -55,4 +55,7 @@ Daniel picked these on 2026-12-28. Anything he adds to a round stays hidden unti
 - A club's miss pattern needs 10 tracked shots of 50 yards or more on a downloaded course. The app can't know his aim, so it assumes his planned spot (if the plan was made before that round), the middle of the green when the club can reach it, or the middle of the hole. It says so on screen.
 - The club suggestion changes only when a normal miss with the usual club finds water or sand and another club with 10 full shots does clearly better. It gives a rate, such as "about 1 in 5", from his own shots, and always says which club it replaced and why. With too few shots it only names water in range. A planned spot still ahead is the target instead of the green. A ball he lost counts where he dropped the next one, so trouble can be a little more common than the rate says. Trees, out of bounds, the far side of a coastline, and hazards missing from the map can't be counted.
 
+- Strokes gained compares with published tour averages (Mark Broadie), and shows beside each part what golfers with a similar total usually lose, because long shots cost every amateur the most. A hole counts only when all its shots, putts and the green's place are known. Without first putt lengths it splits off only the drive. Penalties get their own line, because the app doesn't know which shot caused them.
+- The goal's progress uses simple scorecard numbers, and calls a change real only when it is bigger than ordinary luck.
+
 ## Still to decide
