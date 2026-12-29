@@ -70,6 +70,46 @@ const shot = async (name) => {
   await page.screenshot({ path: `screens/${name}.png` });
 };
 
+/** Three rounds with every shot marked, on a course without a map: a flag he placed says where each green is. */
+function fullyMarkedRounds() {
+  const pars = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4];
+  const lengths = { 3: 160, 4: 390, 5: 510 };
+  // Where each shot is hit from, in yards from the tee. A 7 on a par 4, for example, has one chip too many.
+  const shots = { 3: [0, 145], 4: [0, 215, 360], 5: [0, 215, 385, 490] };
+  const rounds = [0, 1, 2].map((r) => ({
+    id: `marked-${r}`,
+    courseId: null,
+    courseName: 'Marked Links',
+    startedAt: Date.now() - (3 - r) * 3_600_000,
+    finishedAt: Date.now() - (3 - r) * 3_600_000 + 1,
+    holes: pars.map((par, i) => ({ number: i + 1, par })),
+    currentHole: 18,
+    scores: Object.fromEntries(
+      pars.map((par, i) => {
+        const putts = i % 6 === r ? 3 : 2;
+        const penalties = i % 9 === 4 ? 1 : 0;
+        return [i + 1, { strokes: shots[par].length + putts + penalties, putts, penalties, firstPutt: putts === 3 ? '20to40' : '5to10' }];
+      }),
+    ),
+    shots: pars.flatMap((par, i) =>
+      shots[par].map((yards, s) => ({
+        id: `marked-${r}-${i}-${s}`, hole: i + 1, club: null, start: { lat: yards * YARD, lon: 0, accuracyM: 4, at: s }, end: null, at: i * 10 + s,
+      })),
+    ),
+    flags: Object.fromEntries(pars.map((par, i) => [i + 1, { lat: lengths[par] * YARD, lon: 0 }])),
+  }));
+  const docs = rounds.map((value) => ({ collection: 'rounds', id: value.id, value }));
+  return { app: 'claude-caddie', version: 4, exportedAt: Date.now(), docs };
+}
+
+async function restore(file) {
+  await tap('Settings');
+  await page.locator('input[type=file]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+  await tap('Restore', true);
+  await see('Backup restored.');
+  await tap('Back');
+}
+
 /** 24 rounds with a rating of 72 and slope of 113, so each differential is simply the strokes over 72. */
 function madeUpRounds() {
   const DAY = 86_400_000;
@@ -176,6 +216,7 @@ await tap('Close');
 await tap('Score', true);
 await tap('Fairway left');
 await tap('2 putts');
+await tap('First putt 20 to 40 feet');
 await shot('08c-counted-score');
 await tap('Score 4?');
 await see('You marked 2 shots');
@@ -222,15 +263,26 @@ await shot('11-scorecard');
 await tap('Finish round');
 await tap('17 holes have no score');
 await see('Ask Claude about this round'); // Finishing opens the round itself.
-await tap('Back');
+await see('Three quick questions');
+await shot('11b-questions');
+await page.getByLabel('What felt good?').fill('Putting, and I stayed patient after a bad start.');
+// Leaving halfway keeps what he typed, and he can carry on later.
+await page.reload();
 await tap('Rounds', true);
 await tap('Example Links');
+await see('Putting, and I stayed patient');
+await tap('Change your answers');
+await page.getByLabel('How were you playing?').fill('Tired');
+await tap('Done', true);
 await shot('12-finished-round');
 await tap('Hole 1, par 4');
 await see('Add a shot I forgot');
 await tap('6 strokes');
+await see('2 shots are missing');
 await shot('13-fix-finished-hole');
 await tap('5 strokes');
+await tap('Back');
+await tap('Fill in shots you forgot');
 await tap('Next ›');
 await see('Hole 2');
 await tap('Back');
@@ -306,6 +358,49 @@ await tap('7 Iron');
 await page.getByRole('button', { name: 'Close' }).tap();
 await tap('Home', true);
 await see('Start round');
+
+// Where strokes go: honest while too few shots are marked, then split once they are.
+await tap('Stats', true);
+await tap('Strokes', true);
+await see('0 of the 18 holes it needs');
+await see("don't add up to your score");
+await see('What causes your big numbers');
+await shot('18-strokes-too-few');
+await tap('Overview', true);
+await tap('Set a goal');
+await see('The app suggests one once 18 holes');
+await tap('Close');
+await tap('Home', true);
+await restore(fullyMarkedRounds());
+await tap('Stats', true);
+await tap('Strokes', true);
+await see('From 54 of the');
+await see(/costs? you the most/);
+await shot('18b-strokes');
+await page.getByRole('heading', { name: 'What causes your big numbers' }).evaluate((h) => h.scrollIntoView());
+await see('Too many are unexplained');
+await shot('18c-big-numbers');
+
+// A goal: set it, see it on the home screen, and find it again after closing the app.
+await tap('Overview', true);
+await tap('Set a goal');
+await page.getByRole('button', { name: 'Lower' }).tap();
+await tap('Handicap');
+await see('Handicap of');
+await tap('Score', true);
+await see('Suggested');
+await tap('Putting');
+await shot('19-set-goal');
+await tap('Save goal');
+await see('Working on putting');
+await page.getByRole('heading', { name: 'Your goal' }).evaluate((h) => h.scrollIntoView());
+await shot('19b-goal');
+await page.reload();
+await see('Goal: break');
+await shot('19c-home-goal');
+await tap('Goal: break');
+await see('Change goal');
+await tap('Home', true);
 
 await browser.close();
 assert.deepEqual(outside, [], 'nothing should need a connection');

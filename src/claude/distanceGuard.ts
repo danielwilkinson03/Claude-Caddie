@@ -91,6 +91,15 @@ export function collectYards(value: unknown, into: Set<number>, underYards = fal
   }
 }
 
+/** Collects the numbers in what he said about a round: his own answers, and how long a first putt looked to him. */
+export function collectHisWords(value: unknown, into: Set<number>, his = false): void {
+  if (typeof value === 'string') {
+    if (his) collectTyped(value, into);
+  } else if (value !== null && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) collectHisWords(item, into, his || key === 'inHisOwnWords' || key === 'firstPuttJudgedByEye');
+  }
+}
+
 export function collectTyped(text: string, into: Set<number>): void {
   numbersIn(text).forEach((n) => into.add(n));
 }

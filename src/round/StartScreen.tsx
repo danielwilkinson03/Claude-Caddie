@@ -1,14 +1,20 @@
 import { useState } from 'react';
+import { StartOutlook } from '../conditions/StartOutlook';
 import { CoursePicker, ownCourse, playingOrder, teeFor } from '../course';
+import { GroupForm, lastGroup } from '../games';
+import { tidyGroup } from '../games/games';
 import { store } from '../storage/store';
-import type { CourseSummary, TeeRating } from '../types';
+import type { CourseSummary, Group, TeeRating } from '../types';
 import { Screen } from '../ui/Screen';
+import { Switch } from '../ui/Switch';
 import { startRound } from './start';
 
 export function StartScreen({ onBack, onStart }: { onBack: () => void; onStart: (roundId: string) => void }) {
   const [name, setName] = useState('');
+  const [group, setGroup] = useState<Group | null>(null);
 
-  const start = (course: CourseSummary, tee: TeeRating | null, known = true) => onStart(startRound(course, tee, known));
+  const start = (course: CourseSummary, tee: TeeRating | null, known = true) =>
+    onStart(startRound(course, tee, known, group && tidyGroup(group)));
 
   const withoutMap = (count: 9 | 18) => {
     const own = ownCourse(store.list('courseNotes'), name, count);
@@ -21,6 +27,18 @@ export function StartScreen({ onBack, onStart }: { onBack: () => void; onStart: 
 
   return (
     <Screen title="Start round" onBack={onBack}>
+      <StartOutlook />
+      <Switch
+        label="Playing with others"
+        about="Keep their scores and play side games"
+        on={group !== null}
+        onChange={(on) => setGroup(on ? lastGroup() : null)}
+      />
+      {group && (
+        <section className="panel">
+          <GroupForm group={group} onChange={setGroup} />
+        </section>
+      )}
       <CoursePicker onPick={start} />
       <h2>Play without a map</h2>
       <p className="muted">Holes start as par 4, and you can change them as you play. Type a name to keep the course and any greens you mark.</p>

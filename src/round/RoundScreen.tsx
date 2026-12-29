@@ -1,8 +1,10 @@
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { useMemo, useState } from 'react';
-import { bagOf, describeSource, lengthsByClub, suggestClub } from '../clubs/clubs';
-import { ConditionsLine, isTooWindy, usePlaysLike } from '../conditions';
+import { useState } from 'react';
+import { AdviceNote, useClubAdvice } from '../clubs/advice';
+import { bagOf, describeSource } from '../clubs/clubs';
+import { ConditionsLine, usePlaysLike } from '../conditions';
 import { HoleMap } from '../course';
+import { AddGroup } from '../games';
 import { currentGps, isAccurate, retryGps, useGps, WAIT_MS, waitForFix, type GpsState } from '../gps/gps';
 import { newId, store, useDoc, useList } from '../storage/store';
 import type { Round } from '../types';
@@ -34,7 +36,6 @@ export function RoundScreen(props: Props) {
 function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: Round }) {
   const gps = useGps();
   const clubs = useList('clubs');
-  const rounds = useList('rounds');
   const [panel, setPanel] = useState<Panel>(null);
   const [target, setTarget] = useState<{ hole: number; yards: number | null }>({ hole: 0, yards: null });
   useBack(onExit);
@@ -47,10 +48,9 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
   const last = shots.at(-1);
   const sum = totals(round);
   const bag = bagOf(clubs);
-  const lengths = useMemo(() => lengthsByClub(rounds), [rounds]);
   const toGreen = target.hole === number ? target.yards : null;
   const playsLike = usePlaysLike(round, number, toGreen);
-  const suggested = toGreen === null || isTooWindy(round) ? null : suggestClub(playsLike?.yards ?? toGreen, clubs, lengths);
+  const suggested = useClubAdvice(round, number, toGreen, playsLike);
 
   // Always change the latest saved round: a GPS reading can arrive after other taps.
   const update = (change: (latest: Round) => Round) => {
@@ -142,6 +142,7 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
             <span>
               {suggested.yards} yd, {describeSource(suggested)}
             </span>
+            <AdviceNote advice={suggested} />
           </p>
         )}
 
@@ -202,6 +203,7 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
       {panel === 'card' && (
         <Sheet title="Scorecard" onClose={() => setPanel(null)}>
           <Scorecard round={round} onHole={goTo} />
+          {!sum.holesScored && <AddGroup round={round} />}
           <FinishButton missing={round.holes.length - sum.holesScored} onFinish={finish} />
           <button className="btn quiet" onClick={onExit}>
             Main menu, keep this round going

@@ -7,6 +7,8 @@ import { clubStats, gameStats, roundDetail } from './gameData';
 export interface GameData {
   rounds: Round[];
   clubs: Club[];
+  /** What the Stats screen says about strokes lost, big numbers and his goal. */
+  insights?: () => object;
 }
 
 const noInput = { type: 'object' as const, properties: {}, additionalProperties: false };
@@ -42,7 +44,7 @@ export function runTool(name: string, input: unknown, data: GameData): { content
   const fail = (message: string) => ({ content: message, isError: true });
   switch (name) {
     case 'get_game_stats':
-      return ok(gameStats(data.rounds));
+      return ok({ ...gameStats(data.rounds), ...data.insights?.() });
     case 'get_club_stats':
       return ok(clubStats(data.clubs, data.rounds));
     case 'get_round': {

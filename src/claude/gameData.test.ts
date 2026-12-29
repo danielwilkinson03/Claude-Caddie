@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import type { Club, GpsFix, Round, Shot } from '../types';
 import { fakeRound } from '../stats/fakeRounds';
@@ -120,4 +121,21 @@ describe('handicap, fairways and trend', () => {
 it('never includes GPS coordinates in anything sent to Claude', () => {
   const sent = JSON.stringify([roundDetail(round, clubs), currentHole(round, 1, clubs, [round]), gameStats([round])]);
   expect(sent).not.toMatch(/"(lat|lon|start|end|accuracyM)"/);
+});
+
+describe('what he adds himself', () => {
+  it('passes on his answers and first putts, and nothing for those he skipped', () => {
+    expect(roundDetail(round, clubs)).not.toHaveProperty('inHisOwnWords');
+    const told = roundDetail(
+      {
+        ...round,
+        scores: { ...round.scores, 1: { ...round.scores[1]!, firstPutt: '20to40' } },
+        debrief: { feltGood: '', costMe: 'Rushing', howIWas: '' },
+      },
+      clubs,
+    );
+    expect(told).toMatchObject({ inHisOwnWords: [{ question: 'What cost you strokes?', answer: 'Rushing' }] });
+    expect(told.holes[0]).toMatchObject({ firstPuttJudgedByEye: '20 to 40 feet' });
+    expect(told.holes[1]).not.toHaveProperty('firstPuttJudgedByEye');
+  });
 });

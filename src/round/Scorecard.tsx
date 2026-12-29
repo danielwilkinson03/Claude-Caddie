@@ -1,4 +1,6 @@
-import type { HoleInfo, Round } from '../types';
+import { GroupResults } from '../games';
+import { cardOf, totalText } from '../games/games';
+import type { HoleInfo, Player, Round } from '../types';
 import { scoreOf, toPar, totals } from './round';
 
 /** The marks used on paper cards: circles under par, squares over it, doubled from two away. */
@@ -24,13 +26,17 @@ export function Scorecard({ round, onHole }: { round: Round; onHole: (hole: numb
           {sum.holesScored} of {round.holes.length} holes scored
         </span>
       </div>
-      <PaperCard round={round} onHole={onHole} />
+      <PaperCard round={round} onHole={onHole} friends={round.group?.players} />
+      <GroupResults round={round} />
     </>
   );
 }
 
-/** Laid out like a paper card: hole, par and score, nine holes to a row. Holes can be tapped when there is an `onHole`. */
-export function PaperCard({ round, onHole }: { round: Round; onHole?: (hole: number) => void }) {
+/**
+ * Laid out like a paper card: hole, par and score, nine holes to a row. Holes can be tapped when there is an `onHole`,
+ * and `friends` get a row each.
+ */
+export function PaperCard({ round, onHole, friends = [] }: { round: Round; onHole?: (hole: number) => void; friends?: Player[] }) {
   const rows = nines(round);
   return (
     <span className={`paper ${onHole ? 'taps' : ''}`}>
@@ -49,6 +55,9 @@ export function PaperCard({ round, onHole }: { round: Round; onHole?: (hole: num
               </span>
             )}
             <Nine round={round} holes={holes} onHole={onHole} />
+            {friends.map((friend) => (
+              <FriendNine key={friend.id} name={friend.name} card={{ ...cardOf(round, friend.id), holes }} />
+            ))}
           </span>
         );
       })}
@@ -90,5 +99,27 @@ function Nine({ round, holes, onHole }: { round: Round; holes: HoleInfo[]; onHol
         );
       })}
     </span>
+  );
+}
+
+/** A friend's scores, lined up under the holes above. */
+function FriendNine({ name, card }: { name: string; card: Round }) {
+  return (
+    <>
+      <span className="nine-head friend">
+        <span>{name}</span>
+        <b>{totalText(card)}</b>
+      </span>
+      <span className="nine friend">
+        {card.holes.map((hole) => {
+          const { strokes } = scoreOf(card, hole.number);
+          return (
+            <span key={hole.number} className="nine-hole">
+              <b className={strokes === null ? '' : markOf(strokes - hole.par)}>{strokes}</b>
+            </span>
+          );
+        })}
+      </span>
+    </>
   );
 }
