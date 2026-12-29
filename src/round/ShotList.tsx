@@ -18,14 +18,18 @@ export function describeLength(shot: Shot): string {
 
 /** The shots on a hole, each of which can be changed, removed, or have a forgotten shot added before it. */
 export function ShotsPanel({
-  round, hole, clubs, update,
+  round, hole, clubs, update, first = null, onShow,
 }: {
   round: Round;
   hole: number;
   clubs: Club[];
   update: (change: (latest: Round) => Round) => void;
+  /** The shot to open with. */
+  first?: string | null;
+  /** Lets him show on the map where a shot without a GPS position was hit from. */
+  onShow?: (shot: Shot) => void;
 }) {
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState(first);
   const [removing, setRemoving] = useState(false);
   const shots = shotsOn(round, hole);
   const index = shots.findIndex((s) => s.id === editing);
@@ -85,6 +89,11 @@ export function ShotsPanel({
         {shot.mishit ? 'Mishit ✓' : 'Mishit'}
         <small>Leaves it out of your club distances</small>
       </button>
+      {onShow && (!shot.start || shot.start.tapped) && (
+        <button className="btn" onClick={() => onShow(shot)}>
+          {shot.start ? 'Move it on the map' : 'Show where you hit it from'}
+        </button>
+      )}
       <button className="btn" onClick={() => add(shot.id)}>
         Add a forgotten shot before this one
       </button>

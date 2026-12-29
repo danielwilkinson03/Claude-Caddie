@@ -4,7 +4,7 @@ This lets you ask Claude about your golf in the Claude app, on your phone or com
 
 **How it works.** Claude can't reach into another app on your phone, so Claude Caddie sends a copy of your golf summaries to a small private service in your own Cloudflare account. Claude reads them there. Claude can look, and can suggest advice, but nothing is saved until you keep it in the app.
 
-**What is sent:** course names, dates, scores, putts, penalties, shot lengths, club distances, your distances to the green when you ask a question on the course, and the hole lengths, hazards and planned shots of a course you ask a game plan for. Advice you kept is sent too, so Claude can follow up. Your GPS positions are never sent.
+**What is sent:** course names, dates, scores, putts, penalties, your answers to the questions after a round, shot lengths, club distances, your distances to the green when you ask a question on the course, and the hole lengths, hazards and planned shots of a course you ask a game plan for. Advice you kept is sent too, so Claude can follow up. Your GPS positions are never sent.
 
 You need the Claude Caddie app on your phone and a computer with a web browser. You do this once.
 
