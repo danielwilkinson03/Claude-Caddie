@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { insightsForClaude } from '../stats/insights';
 import { store } from '../storage/store';
 import { ask, ClaudeProblem, createClient, toProblem, type ProblemKind } from './api';
 import { knownDistances, questionMessage, titleFor, type Chat } from './chat';
@@ -105,7 +106,7 @@ export async function send(question: string, hole: number | null) {
     const messages = await ask({
       client: createClient(key),
       messages: [...(chat?.messages ?? []), questionMessage(question, appData)],
-      data: { rounds, clubs },
+      data: { rounds, clubs, insights: () => insightsForClaude(rounds) },
       quick: hole !== null,
       signal: mine.signal,
       canSpend: () => !overLimit(readSpending()),

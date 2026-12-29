@@ -1,0 +1,31 @@
+/* Friends' scores and side games. */
+.btn.game { padding: 10px 2px; white-space: nowrap; }
+input.strokes { width: 72px; flex: none; text-align: center; padding: 12px 4px; }
+.row > .remove, .row > .btn.remove { flex: none; width: 48px; padding: 0; }
+.results h3, .friends-head { margin: 8px 0 0; font-size: 19px; line-height: 1.2; }
+.results h3 small, .friends-head small { margin-left: 8px; font-size: 16px; font-weight: 500; color: var(--muted); }
+.result { justify-content: space-between; font-variant-numeric: tabular-nums; }
+.result b { text-align: right; }
+
+.friend-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 52px); gap: 6px; align-items: center; }
+.friend-row.all { grid-template-columns: repeat(5, 1fr); }
+.friend-row.all .friend-name { grid-column: 1 / -1; }
+.friend-row .btn { padding: 0; font-size: 24px; }
+.friend-row .par:not(.on) { box-shadow: inset 0 0 0 3px var(--accent); }
+.live .friend-row .on { background: var(--play); }
+.friend-name { line-height: 1.15; }
+.friend-name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.friend-name small { font-size: 16px; color: var(--muted); }
+
+/* With friends the panel is taller than the screen, so the way to the next hole stays in reach. */
+.sheet:has(> .friends) > .primary { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 8px var(--bg), 0 30px 0 8px var(--bg); }
+
+.nine-head.friend { padding-top: 8px; }
+.taps .nine-head.friend { padding: 8px 18px 4px; }
+.nine-head.friend span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nine-head.friend b { flex: none; margin-left: 10px; }
+.taps .nine.friend .nine-hole b { margin: 4px 0 7px; }
+.taps .nine.friend :is(.eagle, .double) { margin: 6px 0 9px; }
+
+.handicaps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.handicaps input { text-align: center; }

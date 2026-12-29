@@ -7,21 +7,22 @@ import { Icon } from '../ui/icons';
 import { useRemembered } from '../ui/remember';
 import { TabScreen } from '../ui/Screen';
 import { Tile } from '../ui/Tile';
+import { GoalCard, STATS_PART } from './GoalCard';
 import { formatIndex, handicap, type Handicap, type LeftOut } from './handicap';
 import { ScoreChart } from './ScoreChart';
-import { clubSpreads, comparableRounds, finishedRounds, percent, scoringOf, signed, trend, type ClubSpread } from './stats';
+import { clubSpreads, comparableRounds, finishedRounds, percent, plural, scoringOf, signed, trend, type ClubSpread } from './stats';
+import { StrokesPart } from './StrokesPart';
 import './stats.css';
 
 const RECENT = 20;
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-const PARTS = [['overview', 'Overview'], ['scoring', 'Scoring'], ['clubs', 'Clubs']] as const;
+const PARTS = [['overview', 'Overview'], ['strokes', 'Strokes'], ['scoring', 'Scoring'], ['clubs', 'Clubs']] as const;
 const SPANS = [[5, 'Last 5'], [RECENT, `Last ${RECENT}`], [Infinity, 'All']] as const;
 
 export function StatsScreen({ onAskClaude }: { onAskClaude: () => void }) {
   const rounds = useList('rounds');
   const clubs = useList('clubs');
-  const [part, setPart] = useRemembered<(typeof PARTS)[number][0]>('stats part', 'overview');
+  const [part, setPart] = useRemembered<(typeof PARTS)[number][0]>(STATS_PART, 'overview');
   const [span, setSpan] = useRemembered<number>('stats span', RECENT);
   const finished = useMemo(() => finishedRounds(rounds), [rounds]);
   const comparable = useMemo(() => comparableRounds(rounds).slice(0, RECENT), [rounds]);
@@ -38,6 +39,7 @@ export function StatsScreen({ onAskClaude }: { onAskClaude: () => void }) {
         ) : (
           <>
             <HandicapCard estimate={estimate} />
+            <GoalCard rounds={rounds} />
             <button className="btn primary with-icon" onClick={onAskClaude}>
               <Icon name="ask" />
               Ask Claude about your game
@@ -52,6 +54,7 @@ export function StatsScreen({ onAskClaude }: { onAskClaude: () => void }) {
             <Trend trend={trend(rounds)} />
           </>
         ))}
+      {part === 'strokes' && (finished.length === 0 ? empty : <StrokesPart rounds={finished.slice(0, RECENT)} />)}
       {part === 'scoring' &&
         (finished.length === 0 ? (
           empty
