@@ -102,9 +102,11 @@ try {
   await page.getByText('Satellite photos saved').waitFor({ timeout: 60_000 });
   // Rain and sunset show before a round, for a rounded position only.
   const outlook = page.locator('.outlook');
-  await outlook.getByText(/^Rain possible from \d+ [AP]M, likely from \d+ [AP]M$/).waitFor();
-  assert.match(await outlook.innerText(), /Up to 80% chance in the next 4½ hours\s+(Sunset|The sun set at) \d+(:\d\d)? [AP]M/);
+  await outlook.getByText(/^Rain likely from \d+ [AP]M$/).waitFor();
+  assert.match(await outlook.innerText(), /Up to 80% chance in the next 4½ hours, possible from \d+ [AP]M\s+(Sunset|The sun set at) \d+(:\d\d)? [AP]M/);
   assert.ok(forecastsAsked.every((u) => /latitude=-?\d+\.\d\d&longitude=-?\d+\.\d\d&/.test(u)), 'only a rounded position is sent');
+  const panelHeight = async () => (await outlook.boundingBox()).height;
+  const withRain = await panelHeight();
   await shot('2-downloaded');
   await button('Back').click(); // Heights still arrive after he leaves.
 
@@ -126,6 +128,7 @@ try {
   await page.reload();
   await page.getByText('Start round').click();
   await outlook.getByText("Couldn't get the forecast").waitFor();
+  assert.equal(await panelHeight(), withRain, 'a rain warning must not move the courses');
   const playAt = await page.getByText('Play', { exact: true }).boundingBox();
   await context.setOffline(true);
   await outlook.getByText('No connection to check the forecast').waitFor();

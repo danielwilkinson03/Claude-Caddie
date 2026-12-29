@@ -9,7 +9,7 @@ const near = (actual: number, expected: number, minutes = 3) => expect(Math.abs(
 describe('sunset', () => {
   it('matches published times', () => {
     // Open-Meteo's own answer for this spot and day.
-    near(sunTimes({ lat: 30.108, lon: -98 }, utc(2026, 12, 29, 20, 0))!.set, 1798587659_000);
+    near(sunTimes({ lat: 30, lon: -40 }, utc(2026, 12, 29, 15, 0))!.set, 1798573742_000);
     // Greenwich on the 2026 solstice: 03:43 and 20:21 UTC.
     const june = sunTimes({ lat: 51.48, lon: 0 }, utc(2026, 6, 21, 12, 0))!;
     near(june.rise, utc(2026, 6, 21, 3, 43));
@@ -61,8 +61,8 @@ describe('rain', () => {
 
   it('says when it goes from possible to likely', () => {
     expect(line([0, 0, 30, 45, 80, 0, 0, 0])).toEqual({
-      text: `Rain possible from ${clock(START + HOUR)}, likely from ${clock(START + 3 * HOUR)}`,
-      detail: 'Up to 80% chance in the next 4½ hours',
+      text: `Rain likely from ${clock(START + 3 * HOUR)}`,
+      detail: `Up to 80% chance in the next 4½ hours, possible from ${clock(START + HOUR)}`,
       warn: true,
     });
   });

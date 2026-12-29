@@ -91,8 +91,7 @@ export function rainLine(forecast: Forecast, now: number): Line | null {
   const likely = ahead.find((h) => h.chance >= LIKELY);
   if (!possible) return { text: 'Rain unlikely', detail, warn: false };
   if (!likely) return { text: `Rain possible ${when(possible)}`, detail, warn: true };
-  const before = possible === likely ? '' : `possible ${when(possible)}, `;
-  return { text: `Rain ${before}likely ${when(likely)}`, detail, warn: true };
+  return { text: `Rain likely ${when(likely)}`, detail: possible === likely ? detail : `${detail}, possible ${when(possible)}`, warn: true };
 }
 
 /** Whether a round started now would finish before sunset. Null where the sun doesn't set today. */

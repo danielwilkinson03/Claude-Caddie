@@ -8,11 +8,12 @@
 .cl-why small { font-size: 14px; color: var(--muted); text-align: right; }
 .cl-why a { color: inherit; }
 
-/* Before a round. Every state has the same number of lines, so the courses below don't move under his thumb. */
+/* Before a round. The rain words keep room for their longest wording, so the courses below don't move under his thumb when a forecast arrives. */
 .panel.outlook { gap: 10px; }
-.outlook p { display: flex; flex-direction: column; line-height: 1.25; }
+.outlook p { display: flex; flex-direction: column; line-height: 1.25; margin: 0 -8px; padding: 8px; border-radius: 16px; }
+.outlook .ol-rain { min-height: 84px; }
 .outlook b { font-size: 20px; }
 .outlook p span { font-size: 17px; }
-.outlook .ol-warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 16px; margin: 0 -8px; padding: 8px; }
+.outlook .ol-warn { background: var(--warn-bg); color: var(--warn-ink); }
 .outlook small { font-size: 14px; color: var(--muted); }
 .outlook small a { color: inherit; }

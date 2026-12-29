@@ -74,24 +74,29 @@ function Area({ place }: { place: Place }) {
         ? unknown("Couldn't get the forecast")
         : { text: 'Checking for rain…', detail: 'Asking for the forecast', warn: false });
   const age = known ? Math.max(0, Math.round((now - forecast.at) / 60_000)) : 0;
-  const lines = [rain, sunsetLine(place.at, now)].filter((line) => line !== null);
+  const sunset = sunsetLine(place.at, now);
   return (
     <section className="panel outlook" aria-label={`Rain and sunset at ${place.name}`}>
       <h2>{place.name}</h2>
-      {lines.map((line, i) => (
-        <p key={i} className={line.warn ? 'ol-warn' : ''}>
-          <b>{line.text}</b>
-          <span>{line.detail}</span>
-        </p>
-      ))}
+      <Words line={rain} className="ol-rain" />
+      {sunset && <Words line={sunset} />}
       <small>
-        Rain chances from{' '}
+        Times are in your phone's time zone. Rain chances from{' '}
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
           Open-Meteo
         </a>
         {age ? `, ${age} min ago` : ''}. They can't warn you about lightning.
       </small>
     </section>
+  );
+}
+
+function Words({ line, className = '' }: { line: Line; className?: string }) {
+  return (
+    <p className={`${className} ${line.warn ? 'ol-warn' : ''}`}>
+      <b>{line.text}</b>
+      <span>{line.detail}</span>
+    </p>
   );
 }
 
