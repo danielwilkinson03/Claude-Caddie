@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { holdScreen, OVER_LOCK_MS, STAY_ON_MS } from './screenOn';
+import { holdScreen, OVER_LOCK_MS, PRESSED, STAY_ON_MS } from './screenOn';
 
 const page = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
 const set = vi.fn();
@@ -23,6 +23,12 @@ it('stays on for two minutes after a touch, then lets the phone sleep but still 
   expect(set).toHaveBeenLastCalledWith(true, true);
   vi.advanceTimersByTime(1);
   expect(set).toHaveBeenLastCalledWith(true, false);
+});
+
+it('counts a press of the volume button as a touch', () => {
+  vi.advanceTimersByTime(STAY_ON_MS);
+  page.dispatchEvent(new Event(PRESSED));
+  expect(set).toHaveBeenLastCalledWith(true, true);
 });
 
 it('gives the lock screen back when nobody has touched the app for a while', () => {

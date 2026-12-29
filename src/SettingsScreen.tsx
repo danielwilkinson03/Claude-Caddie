@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react';
 import { ClaudeSettings } from './claude';
+import { changeSettings, useSettings } from './settings';
 import { saveBackup } from './storage/backup';
 import { store, type ExportFile } from './storage/store';
 import { Screen } from './ui/Screen';
+import { Switch } from './ui/Switch';
 
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
+  const settings = useSettings();
   const picker = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<ExportFile | null>(null);
@@ -22,6 +25,21 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <Screen title="Settings" onBack={onBack}>
+      <section className="panel">
+        <h2>During a round</h2>
+        <Switch
+          label="Mark shots with the volume button"
+          about="A quick press of either volume button marks a shot, and the phone buzzes. It works while the hole is on screen. The buttons don't change the volume there."
+          on={settings.volumeButtonMarksShot}
+          onChange={(on) => void changeSettings({ volumeButtonMarksShot: on })}
+        />
+        <Switch
+          label="Move to the next hole by itself"
+          about="Changes holes when you reach the next tee, and reminds you if a score is missing. When it isn't sure, it asks. Needs a course with a map."
+          on={settings.nextHoleByItself}
+          onChange={(on) => void changeSettings({ nextHoleByItself: on })}
+        />
+      </section>
       <section className="panel">
         <ClaudeSettings />
       </section>
