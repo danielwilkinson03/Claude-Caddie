@@ -8,19 +8,20 @@ import type { LatLon, Round, Weather } from '../types';
 const REFRESH_MS = 15 * 60_000;
 const RETRY_MS = 3 * 60_000;
 const CHECK_MS = 20_000;
-const TIMEOUT_MS = 12_000;
+export const TIMEOUT_MS = 12_000;
 
-export function weatherUrl(at: LatLon): string {
-  const params = new URLSearchParams({
-    latitude: at.lat.toFixed(2),
-    longitude: at.lon.toFixed(2),
+/** Every request goes through here, so none can send an exact position. */
+export function weatherAddress(at: LatLon, ask: Record<string, string>): string {
+  const params = new URLSearchParams({ latitude: at.lat.toFixed(2), longitude: at.lon.toFixed(2), timeformat: 'unixtime', ...ask });
+  return `https://api.open-meteo.com/v1/forecast?${params}`;
+}
+
+export const weatherUrl = (at: LatLon) =>
+  weatherAddress(at, {
     current: 'temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
     temperature_unit: 'fahrenheit',
     wind_speed_unit: 'mph',
-    timeformat: 'unixtime',
   });
-  return `https://api.open-meteo.com/v1/forecast?${params}`;
-}
 
 /** Null when anything needed is missing, so a gap is never read as "no wind". */
 export function readWeather(json: unknown): Weather | null {
@@ -37,7 +38,7 @@ export function readWeather(json: unknown): Weather | null {
   return { at: time * 1000, tempF, windMph, gustMph: number('wind_gusts_10m'), windFromDeg };
 }
 
-export function isDue(weather: Weather | null | undefined, lastTry: number, now: number): boolean {
+export function isDue(weather: { at: number } | null | undefined, lastTry: number, now: number): boolean {
   return now - (weather?.at ?? 0) >= REFRESH_MS && now - lastTry >= RETRY_MS;
 }
 
