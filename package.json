@@ -12,7 +12,8 @@
     "check:course": "node scripts/course-check.mjs",
     "check:preview": "node scripts/preview-check.mjs",
     "check:claude": "node scripts/claude-check.mjs",
-    "screens": "npm run build && node scripts/screens.mjs && npm run check:course && npm run check:preview"
+    "check:games": "node scripts/games-check.mjs",
+    "screens": "npm run build && node scripts/screens.mjs && npm run check:course && npm run check:preview && npm run check:games"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
