@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { activeRound } from '../round/round';
+import { insightsForClaude } from '../stats/insights';
 import { store } from '../storage/store';
 import type { Advice, Club, Round } from '../types';
 import { adviceFor, ideasFrom } from './advice';
@@ -95,7 +96,7 @@ export interface Extras {
 /** Every summary Claude can read, by name. The names are part of the service's interface (server/src/phone.ts). */
 export function buildDocs(rounds: Round[], clubs: Club[], { measured = null, course = null, advice = [] }: Extras = {}): Record<string, string> {
   const docs: Record<string, unknown> = {
-    stats: { ...gameStats(rounds), adviceHeKept: ideasFrom(advice).map(({ kind, text }) => ({ kind, text })) },
+    stats: { ...gameStats(rounds), ...insightsForClaude(rounds), adviceHeKept: ideasFrom(advice).map(({ kind, text }) => ({ kind, text })) },
     clubs: clubStats(clubs, rounds),
   };
   if (course) docs.course = course;

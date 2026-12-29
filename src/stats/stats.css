@@ -5,10 +5,10 @@
 .stats th:first-child, .stats td:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
 
 .handicap .hero { font-size: 76px; font-weight: 700; line-height: 0.95; letter-spacing: -2px; color: var(--accent); }
-.handicap summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; color: var(--accent); }
-.handicap summary::after { content: '›'; margin-left: 8px; font-size: 24px; }
-.handicap details[open] summary::after { transform: rotate(90deg); }
-.handicap details p { margin-bottom: 8px; }
+.stats summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; color: var(--accent); }
+.stats summary::after { content: '›'; margin-left: 8px; font-size: 24px; }
+.stats details[open] summary::after { transform: rotate(90deg); }
+.stats details p { margin-bottom: 8px; }
 .handicap .counts { font-weight: 700; }
 .handicap td small { display: block; color: var(--accent); font-size: 15px; }
 
@@ -29,3 +29,11 @@
 .club { display: grid; grid-template-columns: 1fr 96px; gap: 4px 12px; align-items: center; }
 .club .big, .club > small { text-align: right; }
 .bars .track { height: 14px; margin: 0; }
+
+.track .usual { right: auto; inset-block: -4px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
+
+.goal-name { font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -1px; color: var(--accent); }
+.goal-step { display: flex; align-items: center; gap: 12px; }
+.goal-step .btn { width: 64px; font-size: 28px; line-height: 1; }
+.goal-step b { flex: 1; font-size: 28px; line-height: 1.1; text-align: center; }
+.goal-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
