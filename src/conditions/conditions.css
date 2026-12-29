@@ -7,3 +7,12 @@
 .cl-row svg { width: 22px; height: 22px; fill: var(--ink); }
 .cl-why small { font-size: 14px; color: var(--muted); text-align: right; }
 .cl-why a { color: inherit; }
+
+/* Before a round. Every state has the same number of lines, so the courses below don't move under his thumb. */
+.panel.outlook { gap: 10px; }
+.outlook p { display: flex; flex-direction: column; line-height: 1.25; }
+.outlook b { font-size: 20px; }
+.outlook p span { font-size: 17px; }
+.outlook .ol-warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 16px; margin: 0 -8px; padding: 8px; }
+.outlook small { font-size: 14px; color: var(--muted); }
+.outlook small a { color: inherit; }
