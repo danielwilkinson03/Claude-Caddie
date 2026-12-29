@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { rememberPar } from '../course';
+import { FriendScores } from '../games';
 import type { Fairway, FirstPutt, HoleInfo, HoleScore, Round } from '../types';
 import { countedScore, FIRST_PUTTS, scoreOf, setPar, setScore, shotsOn, toPar } from './round';
 
@@ -70,6 +71,7 @@ export function ScoreFields({
           </button>
         )}
       </div>
+      <FriendScores round={round} hole={hole} update={update} />
       <div className="row" role="group" aria-label="Putts">
         <span className="label">Putts</span>
         {[0, 1, 2, 3, 4].map((n) => (
