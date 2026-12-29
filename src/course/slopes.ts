@@ -173,10 +173,11 @@ async function fill(saved: SavedCourse) {
   try {
     // Saved as it goes, because he may only have the app open for a moment.
     for (let known = 0; !isDone(saved); ) {
+      const drawing = store.get('courseDrawings', saved.id);
       const found = await findSlopes(saved, (id) => store.get('greenSlopes', id));
       const now = found.reduce((n, s) => n + Object.keys(s.greens).length, 0);
-      // He may have removed or updated the course while this was running.
-      if (now <= known || savedCourse(saved.id)?.downloadedAt !== saved.downloadedAt) break;
+      // He may have removed or updated the course, or moved a green, while this was running.
+      if (now <= known || store.get('courseDrawings', saved.id) !== drawing || savedCourse(saved.id)?.downloadedAt !== saved.downloadedAt) break;
       known = now;
       await store.putAll(found.map((value) => ({ collection: 'greenSlopes', id: value.id, value })));
     }

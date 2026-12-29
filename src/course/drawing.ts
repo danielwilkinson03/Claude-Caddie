@@ -2,7 +2,7 @@
 // everything else in the app works on them without knowing. Anything the map does have comes first.
 
 import type { CourseDrawing, LatLon, PlacedHole } from '../types';
-import { centroid, projectionAt } from './geo';
+import { centroid, distanceMetres, projectionAt } from './geo';
 import { parFromLength } from './osm';
 import type { Course, CourseHole, Feature } from './osm';
 
@@ -18,6 +18,13 @@ export function middleOf(edge: LatLon[]): LatLon {
 /** From the tee, round each corner, to the middle of the green. */
 export const lineOf = (tee: LatLon, hole: Pick<PlacedHole, 'bends' | 'green'>): LatLon[] => [tee, ...hole.bends, middleOf(hole.green)];
 
+/** The map's own line for a hole, finishing on the green he placed. Some are drawn from the green back to the tee. */
+export function finishOn(line: LatLon[], green: LatLon[]): LatLon[] {
+  const middle = middleOf(green);
+  const backwards = distanceMetres(line[0]!, middle) < distanceMetres(line.at(-1)!, middle);
+  return [...(backwards ? [...line].reverse() : line).slice(0, -1), middle];
+}
+
 /**
  * What a hole of one of the map's courses is placed under. A nine and its "all 18 holes" are the same ground, so they
  * share. Each other loop keeps its own.
@@ -31,8 +38,8 @@ export function placeKey(courseId: string, hole: number): string {
 function idOf(propertyId: string, key: string): number {
   const [type, id] = propertyId.split('/');
   // A hole on a named loop gets a number from its whole name, so that placing others never changes it.
-  const number = /^\d+$/.test(key) ? Number(key) : 100 + ([...key].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7) % 400);
-  return -(Number(id) * 1000 + (type === 'relation' ? 500 : 0) + number);
+  const number = /^\d+$/.test(key) ? Number(key) : 100 + [...key].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 499_801, 7);
+  return -(Number(id) * 1_000_000 + (type === 'relation' ? 500_000 : 0) + number);
 }
 
 const greenFeature = (key: string, placed: PlacedHole): Feature => ({ id: `placed/green/${key}`, kind: 'green', rings: [closed(placed.green)], lines: [] });
@@ -61,7 +68,7 @@ export function withDrawing(id: string, name: string, courses: Course[], feature
     if (!placed || (hole.line && hole.green)) return hole;
     const green = greenFeature(key, placed);
     // The map's own line stays, but has to finish on the green he placed.
-    if (hole.line) return { ...hole, line: [...hole.line.slice(0, -1), middleOf(placed.green)], green, fromPhoto: true };
+    if (hole.line) return { ...hole, line: finishOn(hole.line, placed.green), green, fromPhoto: true };
     if (!placed.tee) return hole;
     const line = lineOf(placed.tee, placed);
     return { ...hole, wayId: idOf(id, key), line, green, par: parFromLength(line), parKnown: false, fromPhoto: true };

@@ -117,7 +117,7 @@ export function squaresFor(course: SavedCourse): Square[] {
     const { courses, boundary } = mapOf(course);
     const holes = courses.flatMap((c) => c.holes.map((h) => [...(h.line ?? []), ...(h.green?.rings.flat() ?? [])]));
     // Holes that aren't on the map could be anywhere on the property, and he needs photos of them to place them.
-    const missing = !courses.some((c) => c.holes.every((h) => h.line));
+    const missing = !courses.length || courses.some((c) => c.holes.some((h) => !h.line));
     const grounds = missing ? boundary : [];
     const points = [...holes.flat(), ...grounds.flat()];
     const all = [

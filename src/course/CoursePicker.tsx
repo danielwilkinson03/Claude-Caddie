@@ -10,7 +10,7 @@ import type { FoundCourse, SavedCourse } from './download';
 import { isBusy, setJob, useJob } from './job';
 import { teeFor } from './notes';
 import { usePhotoProgress } from './photos';
-import { propertyId, coursesIn, saveCourse, usePlayable, useSavedCourses, useWithoutHoles } from './saved';
+import { propertyId, coursesIn, mapOf, saveCourse, usePlayable, useSavedCourses, useWithoutHoles } from './saved';
 import type { Playable } from './saved';
 
 /** Starts a round. The course's holes are the ones to play, in playing order. */
@@ -69,6 +69,9 @@ export function CoursePicker({ onPick, onLook, onDraw }: { onPick: Pick | null; 
       if (rounds.some((r) => r.finishedAt === null && r.courseId && propertyId(r.courseId) === course.id))
         throw new CourseError('You have a round going on this course. Finish it first, then update the map.');
       const got = await downloadCourse(course, Date.now());
+      const before = saved.find((s) => s.id === got.id);
+      if (before && mapOf(before).courses.length && !mapOf(got).courses.length)
+        throw new CourseError(`The newest map of ${course.name} has lost its holes, so the one on your phone was kept.`);
       await saveCourse(got);
       setJob({ found: null });
       setText('');

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { StartOutlook } from '../conditions/StartOutlook';
 import { CoursePicker, ownCourse, playingOrder, teeFor } from '../course';
 import { GroupForm, lastGroup } from '../games';
@@ -9,9 +8,16 @@ import { Screen } from '../ui/Screen';
 import { Switch } from '../ui/Switch';
 import { startRound } from './start';
 
-export function StartScreen({ onBack, onStart, onDraw }: { onBack: () => void; onStart: (roundId: string) => void; onDraw: (courseId: string) => void }) {
-  const [name, setName] = useState('');
-  const [group, setGroup] = useState<Group | null>(null);
+/** What he has filled in, kept while he sets up a course and comes back. */
+export interface StartDraft {
+  name: string;
+  group: Group | null;
+}
+export const EMPTY_START: StartDraft = { name: '', group: null };
+
+export function StartScreen({ draft: { name, group }, onDraft, onBack, onStart, onDraw }: { draft: StartDraft; onDraft: (draft: StartDraft) => void; onBack: () => void; onStart: (roundId: string) => void; onDraw: (courseId: string) => void }) {
+  const setName = (to: string) => onDraft({ name: to, group });
+  const setGroup = (to: Group | null) => onDraft({ name, group: to });
 
   const start = (course: CourseSummary, tee: TeeRating | null, known = true) =>
     onStart(startRound(course, tee, known, group && tidyGroup(group)));

@@ -11,7 +11,7 @@ import { Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import type { SavedCourse } from './download';
 import './draw.css';
-import { lineOf, middleOf, placeKey } from './drawing';
+import { finishOn, lineOf, middleOf, placeKey } from './drawing';
 import { distanceYards, lineLength, nearestOnLine, pointInRing, projectionAt, YARDS_PER_METRE } from './geo';
 import type { XY } from './geo';
 import { crossesItself, findOutline } from './outline';
@@ -64,7 +64,7 @@ function slotsOf(saved: SavedCourse, courseId: string, drawing: CourseDrawing | 
 
 /** The hole as it will be played: his own line, or the map's one finishing on the green he placed. */
 const wholeLine = (slot: Slot, hole: PlacedHole): LatLon[] | null =>
-  hole.tee ? lineOf(hole.tee, hole) : slot.line && [...slot.line.slice(0, -1), middleOf(hole.green)];
+  hole.tee ? lineOf(hole.tee, hole) : slot.line && finishOn(slot.line, hole.green);
 
 const yardsAlong = (line: LatLon[]) => Math.round(lineLength(line.map(projectionAt(line[0]!).toXY)) * YARDS_PER_METRE);
 
@@ -74,7 +74,8 @@ export function DrawScreen({ courseId, onBack }: { courseId: string; onBack: () 
   const drawing = useDoc('courseDrawings', id);
   if (!saved) return <Screen title="Set up holes" onBack={onBack}><p className="notice">This course isn't on the phone any more.</p></Screen>;
   if (!drawing?.count && !mapOf(saved).courses.length) return <HowMany saved={saved} drawing={drawing} onBack={onBack} />;
-  return <Placer saved={saved} courseId={courseId} drawing={drawing} onBack={onBack} />;
+  // A new number of holes starts again from the first one still to place.
+  return <Placer key={drawing?.count} saved={saved} courseId={courseId} drawing={drawing} onBack={onBack} />;
 }
 
 function HowMany({ saved, drawing, onBack }: { saved: SavedCourse; drawing: CourseDrawing | undefined; onBack: () => void }) {
@@ -251,6 +252,8 @@ function Placer({ saved, courseId, drawing, onBack }: { saved: SavedCourse; cour
   const onTap = (at: LatLon, screen: XY, toScreen: (p: LatLon) => XY) => {
     if (step.name === 'hazards' && look && look.scale >= EXACT) {
       const flat = projectionAt(at);
+      const onMap = mapOf(saved).features.some((f) => f.kind === kind && f.rings.some((r) => pointInRing({ x: 0, y: 0 }, r.map(flat.toXY))));
+      if (onMap) return setHint(`That ${kind === 'bunker' ? 'bunker' : 'water'} is already on the map.`);
       const hit = drawing?.hazards.find((h) => pointInRing({ x: 0, y: 0 }, h.edge.map(flat.toXY)));
       if (hit) changeDrawing(saved, (d) => ({ ...d, hazards: d.hazards.filter((h) => h.id !== hit.id) }));
       else void find(at, kind, null);
@@ -549,6 +552,11 @@ function PhotoMap({ saved, box, size, look, onLook, onTap, slots, drawing, curre
           onPointerCancel={(e) => fingers.current.delete(e.pointerId)}
         >
           <Ground course={ground} view={view} backdrop={backdrop} />
+          {map.features.map((f) =>
+            (f.kind === 'bunker' || f.kind === 'water') && f.rings.length > 0 && view.shows(f) ? (
+              <path key={f.id} className={`dr-hazard known ${f.kind}`} d={f.rings.map((r) => pathOf(view, r, true)).join('')} />
+            ) : null,
+          )}
           {drawing?.hazards.map((h) => <path key={h.id} className={`dr-hazard ${h.kind}`} d={pathOf(view, h.edge, true)} />)}
           {slots.map((s) => {
             const hole = drawing?.holes[s.key];

@@ -8,7 +8,7 @@ import { HomeScreen } from './home/HomeScreen';
 import { HistoryScreen } from './round/HistoryScreen';
 import { RoundDetail } from './round/RoundDetail';
 import { RoundScreen } from './round/RoundScreen';
-import { StartScreen } from './round/StartScreen';
+import { EMPTY_START, StartScreen } from './round/StartScreen';
 import { activeRound, toPar, totals } from './round/round';
 import { startRound } from './round/start';
 import { StatsScreen } from './stats';
@@ -30,6 +30,7 @@ export function App() {
   const active = activeRound(useList('rounds'));
   // Reopening the app mid-round goes straight back to the hole.
   const [view, setView] = useState<View>(active ? { name: 'round', id: active.id } : { name: 'home' });
+  const [startDraft, setStartDraft] = useState(EMPTY_START);
   const saveError = useSaveError();
   const courses = useSavedCourses();
   const playing = view.name === 'round' ? active : null;
@@ -53,7 +54,10 @@ export function App() {
       {view.name !== 'round' && <CourseHeights />}
       {view.name === 'home' && (
         <HomeScreen
-          onStart={() => setView({ name: 'start' })}
+          onStart={() => {
+            setStartDraft(EMPTY_START);
+            setView({ name: 'start' });
+          }}
           onResume={play}
           onOpenRound={openRound}
           onOpenTab={(tab) => setView({ name: tab })}
@@ -75,7 +79,7 @@ export function App() {
         <CoursePreview courseId={view.courseId} onBack={() => setView({ name: 'courses' })} />
       )}
       {view.name === 'draw' && <DrawScreen courseId={view.courseId} onBack={() => setView(view.back)} />}
-      {view.name === 'start' && <StartScreen onBack={home} onStart={play} onDraw={draw} />}
+      {view.name === 'start' && <StartScreen draft={startDraft} onDraft={setStartDraft} onBack={home} onStart={play} onDraw={draw} />}
       {view.name === 'round' && (
         <RoundScreen
           roundId={view.id}

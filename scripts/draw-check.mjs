@@ -103,6 +103,15 @@ try {
   await says('Tap the tee of hole 1.');
   await page.getByText(/Getting satellite photos/).waitFor({ state: 'detached', timeout: 60_000 });
   await shot('2-whole-property');
+  // Changing the number of holes while on one that goes away.
+  await button(/^Hole 1.*All holes/).click();
+  await button('18 holes').click();
+  await button(/^Hole 1.*All holes/).click();
+  await button('Hole 12, not placed').click();
+  await says('Tap the tee of hole 12.');
+  await button(/^Hole 12.*All holes/).click();
+  await button('9 holes', true).click();
+  await says('Tap the tee of hole 1.');
 
   // Airplane mode from here: the photos are on the phone, so placing holes needs no signal either.
   online = false;
@@ -175,18 +184,23 @@ try {
   await says('Is the white line the edge of the bunker?');
   await shot('8-bunker');
   await button('Yes', true).click();
-  assert.equal(await page.locator('.dr-hazard').count(), 1);
+  assert.equal(await page.locator('.dr-hazard:not(.known)').count(), 1);
   await tap(fakeSpot(230, -24));
-  assert.equal(await page.locator('.dr-hazard').count(), 0, 'tapping it again takes it off');
+  assert.equal(await page.locator('.dr-hazard:not(.known)').count(), 0, 'tapping it again takes it off');
   await tap(fakeSpot(230, -24));
   await button('Yes', true).click();
+
+  // The map's own pond can't be added twice.
+  await button('Water', true).click();
+  await tap(fakeSpot(175, 35));
+  await says('That water is already on the map.');
 
   // Dragging and pinching move the photo and place nothing.
   const box = await page.locator('.dr-map svg').boundingBox();
   const cdp = await context.newCDPSession(page);
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([px, py], id) => ({ x: px, y: py, id })) });
-  const wide = async () => (await page.locator('.dr-hazard').boundingBox()).width;
+  const wide = async () => (await page.locator('.dr-hazard:not(.known)').boundingBox()).width;
   const before = await wide();
   await touch('touchStart', [x - 40, y], [x + 40, y]);
   for (const d of [50, 60, 70, 80]) await touch('touchMove', [x - d, y], [x + d, y]);
@@ -194,7 +208,7 @@ try {
   await page.waitForTimeout(100);
   const after = await wide();
   assert.ok(after / before > 1.7 && after / before < 2.3, `spreading two fingers to twice as wide doubles the photo, got ${after / before}`);
-  assert.equal(await page.locator('.dr-hazard').count(), 1);
+  assert.equal(await page.locator('.dr-hazard:not(.known)').count(), 1);
   await button('Finish').click();
   assert.ok(await button(/9 holes · par/).isVisible());
   await shot('9-courses');

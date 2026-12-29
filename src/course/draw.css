@@ -13,6 +13,7 @@
 .dr-bend { fill: #ffd21f; stroke: #0b0f0a; stroke-width: 2; }
 .dr-other { opacity: 0.75; }
 .dr-hazard { fill: rgb(255 210 31 / 0.3); stroke: #ffd21f; stroke-width: 2; }
+.dr-hazard.known { stroke-dasharray: 5 4; }
 .dr-hazard.water { fill: rgb(70 170 255 / 0.35); stroke: #8fd0ff; }
 .dr-par .btn { min-height: 48px; padding: 4px; }
 .row.dr-par > .label { width: 48px; }

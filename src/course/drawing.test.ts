@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { store } from '../storage/store';
 import type { CourseDrawing, LatLon, PlacedHole } from '../types';
 import { measureHole } from './distances';
-import { placeKey, withDrawing } from './drawing';
+import { finishOn, placeKey, withDrawing } from './drawing';
 import { downloadCourse } from './download';
 import type { SavedCourse } from './download';
 import { FAKE_ID, fakeCourse, fakeSpot } from './fakeCourse';
+import { distanceYards } from './geo';
 import { rememberPar, canPlace, changeDrawing, coursesIn, getCourse, saveCourse, sameHole } from './saved';
 import { parseCourses, readFeatures } from './osm';
 import { pack } from './pack';
@@ -78,6 +79,14 @@ describe('a course placed on the photo', () => {
     expect(course!.holes[3]).toMatchObject({ fromPhoto: true, par: 4 });
   });
 
+  it('turns round a hole the map drew from green to tee', () => {
+    const line = [fakeSpot(400), fakeSpot(200, 10), fakeSpot(0)];
+    const turned = finishOn(line, edge(400, 0));
+    expect(turned[0]).toEqual(fakeSpot(0));
+    expect(distanceYards(turned.at(-1)!, fakeSpot(400))).toBeLessThan(1);
+    expect(finishOn([...line].reverse(), edge(400, 0))).toEqual(turned);
+  });
+
   it('shares a hole between a nine and its eighteen, and not between other loops', () => {
     expect([placeKey('way/1', 3), placeKey('way/1#18', 3), placeKey('way/1#Blue', 3)]).toEqual(['3', '3', 'Blue/3']);
   });
@@ -94,6 +103,12 @@ describe('on the phone', () => {
     expect(squaresFor(bare)).toBe(squares); // Placing holes never starts the photos again.
     expect(getCourse(FAKE_ID)!.holes[0]!.fromPhoto).toBe(true);
     expect(canPlace(FAKE_ID)).toBe(true);
+  });
+
+  it('gets photos of the whole property when only some of its holes are on the map', () => {
+    const outlineOnly = squaresFor({ ...bare }).map((s) => s.key);
+    const partly = squaresFor({ ...bare, elements: fakeCourse.elements.map(pack) }).map((s) => s.key);
+    expect(outlineOnly.filter((key) => key.startsWith('17-') && !partly.includes(key))).toEqual([]);
   });
 
   it('keeps his par on both times round a nine', async () => {
