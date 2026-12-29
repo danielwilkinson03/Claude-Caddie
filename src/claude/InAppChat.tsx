@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useList } from '../storage/store';
 import { Screen } from '../ui/Screen';
+import { AdviceHere } from './AdviceHere';
 import { AnswerText } from './AnswerText';
 import { chatLines, knownDistances, type Chat } from './chat';
 import type { ClaudeScreenProps } from './ClaudeScreen';
@@ -48,6 +49,7 @@ export function InAppChat({ roundId, hole, onClose }: ClaudeScreenProps) {
           New chat
         </button>
       )}
+      {(place === 'playing' || fresh) && <AdviceHere roundId={roundId} hole={hole} />}
       <div className="claude-talk">
         {chatLines(messages).map((line, i) =>
           line.from === 'golfer' ? (

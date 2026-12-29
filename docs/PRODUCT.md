@@ -22,7 +22,7 @@ When two ideas conflict, the higher one wins.
 7. **Advice comes from Daniel's own game.** Base club suggestions and analysis on his recorded shots. When there are too few, say so.
 
 ## How Claude connects
-- **Free, and the default:** the Claude app reads a copy of the golf summaries from a private service in Daniel's own free Cloudflare account (`server/`). **Ask Claude** sends the latest shots and opens the Claude app with the question typed in. Setup: `docs/CONNECT_CLAUDE.md`.
+- **Free, and the default:** the Claude app reads a copy of the golf summaries from a private service in Daniel's own free Cloudflare account (`server/`). **Ask Claude** sends the latest shots and opens the Claude app with the question typed in. Setup: `docs/CONNECT_CLAUDE.md`. Claude can send hole plans, a focus and practice ideas back, and Daniel keeps or refuses each one in the app. A kept hole plan shows in the course preview, and under **Ask Claude** on that hole, but never on the hole screen itself.
 - **Paid, and off until Daniel adds a key in Settings:** chat inside this app, using Claude API credit, with a monthly limit he sets.
 
 ## Chosen next

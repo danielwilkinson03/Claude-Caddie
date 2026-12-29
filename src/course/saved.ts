@@ -58,7 +58,7 @@ export function summarise(course: Course): CourseSummary {
  * Everywhere the same hole on the ground appears. One property can be listed as several courses, such as
  * "Red + White" and "White + Red", and what he learns about a hole should follow it.
  */
-function sameHole(courseId: string, name: string, hole: number): { id: string; name: string; hole: number }[] {
+export function sameHole(courseId: string, name: string, hole: number): { id: string; name: string; hole: number }[] {
   const here = [{ id: courseId, name, hole }];
   const saved = store.get<string, SavedCourse>(COLLECTION, propertyId(courseId));
   const courses = saved ? coursesIn(saved) : [];

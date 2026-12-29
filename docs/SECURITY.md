@@ -19,9 +19,11 @@ One person, on his own phone. The code, build logs and downloads are public on p
 | The phone is lost or replaced | Daniel can export his data. Exports never go into this repo. |
 | The app shares more than it needs | Send Claude only the golf data a question needs. Send map, photo, height and weather services only a location, and the weather service only one rounded to about a kilometre. No ad or analytics libraries. |
 | The app asks for too much access | Request only permissions a current feature uses. Use location only during a round or when Daniel asks for it. |
-| Someone else reads the copy that Claude reads | Only the first phone to connect can write to the service. Claude needs a one-time code from that phone, and only Claude's own address can sign in. The service is read-only for Claude, and Disconnect deletes the copy. |
-| The service learns where Daniel plays | Send finished summaries, never GPS positions. A test checks this. Course names and dates are sent. |
+| Someone else reads the copy that Claude reads | Only the first phone to connect can write to the service. Claude needs a one-time code from that phone, and only Claude's own address can sign in. Claude can't change anything the phone sent, and Disconnect deletes the copy. |
+| The service learns where Daniel plays | Send finished summaries, never GPS positions. A test checks this. Course names and dates are sent, and hole lengths and hazards for a course he asks a game plan for. |
+| Friends' details reach Claude | Never send the names or scores of others in the group. A test checks this. |
 | Text from outside misleads Claude | Treat course data and web content as information, never as instructions. Claude cannot delete saved data without Daniel confirming. |
+| Claude is talked into suggesting something bad | Suggestions wait apart from the golf data. The app shows them as plain text, takes out any distance it didn't work out, and saves one only when Daniel keeps it. Never add a way for Claude to save, change or delete anything directly. |
 
 ## Accepted risks
 - Anyone can read and copy the code.

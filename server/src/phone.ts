@@ -4,11 +4,11 @@ import type { Locker } from './locker';
 
 export const OWNER = 'golfer';
 const MAX_BODY = 5_000_000;
-const DOC_NAME = /^(now|stats|clubs|round:[\w-]{1,100})$/;
+const DOC_NAME = /^(now|stats|clubs|course|round:[\w-]{1,100})$/;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*', // Safe: nothing here works without the phone's secret.
-  'Access-Control-Allow-Methods': 'POST, PUT, DELETE',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Access-Control-Max-Age': '86400',
 };
@@ -27,6 +27,15 @@ function parseSync(text: string): { changed: Record<string, string>; names: stri
     if (!all.every((n) => typeof n === 'string' && DOC_NAME.test(n))) return null;
     if (!Object.values(changed).every((v) => typeof v === 'string')) return null;
     return { changed: changed as Record<string, string>, names: names as string[] };
+  } catch {
+    return null;
+  }
+}
+
+function parseIds(text: string): string[] | null {
+  try {
+    const { ids } = JSON.parse(text) as { ids?: unknown };
+    return Array.isArray(ids) && ids.length <= 500 && ids.every((id) => typeof id === 'string') ? ids : null;
   } catch {
     return null;
   }
@@ -53,6 +62,15 @@ export async function servePhone(request: Request, env: Env, locker: DurableObje
     }
     case 'POST /phone/code':
       return reply(200, { code: await locker.newCode() });
+    case 'GET /phone/suggestions':
+      return reply(200, { suggestions: (await locker.waiting()).map((json) => JSON.parse(json) as object) });
+    case 'POST /phone/suggestions/answered': {
+      const text = await request.text();
+      const ids = text.length <= MAX_BODY ? parseIds(text) : null;
+      if (!ids) return reply(400, { error: 'bad-data' });
+      await locker.answered(ids);
+      return reply(200, { ok: true });
+    }
     case 'DELETE /phone': {
       // Signs Claude out first, so that nothing can read the service once it has a new owner.
       const { items } = await env.OAUTH_PROVIDER.listUserGrants(OWNER);
