@@ -3,7 +3,7 @@
 
 import { distanceMetres } from './geo';
 import type { LatLon } from './geo';
-import { parseCourses } from './osm';
+import { boundaryOf, parseCourses } from './osm';
 import type { OsmElement } from './osm';
 import { pack } from './pack';
 import type { PackedElement } from './pack';
@@ -150,7 +150,8 @@ ${type}(${id});out geom;
 export async function downloadCourse(found: FoundCourse, now: number): Promise<SavedCourse> {
   if (!/^(way|relation)\/\d+$/.test(found.id)) throw new CourseError('That course could not be read.');
   const elements = await overpass(courseQuery(found));
-  if (!parseCourses(found.id, found.name, elements).length)
-    throw new CourseError(`${found.name} is on the map, but its holes aren't drawn yet, so there are no distances for it.`);
+  // Holes nobody has drawn are fine, because he can place them on the photo. An answer without the course itself isn't.
+  if (!parseCourses(found.id, found.name, elements).length && !boundaryOf(found.id, elements).length)
+    throw new CourseError(`The map service sent nothing for ${found.name}. Try again later.`);
   return { format: 1, id: found.id, name: found.name, downloadedAt: now, elements: elements.map(pack) };
 }

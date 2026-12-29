@@ -8,8 +8,11 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { LatLon } from '../types';
 import type { SavedCourse } from './download';
+import { densify, pointInRing } from './geo';
 import type { XY } from './geo';
-import { coursesIn } from './saved';
+import { mapOf } from './saved';
+import { PATCH_M } from './outline';
+import type { Patch, Traceable } from './outline';
 import type { CourseView } from './view';
 
 const SERVICE = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage';
@@ -93,14 +96,30 @@ function pictureBox(points: LatLon[]): LatLon[] {
   return [-half, half].map((d) => ({ lat: middle.lat + d, lon: middle.lon + d / perLon }));
 }
 
+/** Every square with some of an area in it, so a long, bent property doesn't bring in everything beside it. */
+function squaresOver(ring: LatLon[]): Square[] {
+  const corners = ring.map((p) => squarePosition(p, NEAR));
+  return squaresAround(ring, NEAR).filter((s) => {
+    const probes = [0.5, 0, 1].flatMap((dx) => [0.5, 0, 1].map((dy) => ({ x: s.x + dx, y: s.y + dy })));
+    return (
+      probes.some((p) => pointInRing(p, corners)) ||
+      densify(corners, 0.2).some((p) => Math.floor(p.x) === s.x && Math.floor(p.y) === s.y)
+    );
+  });
+}
+
 const wanted = new WeakMap<SavedCourse, Square[]>();
 
 /** What a course needs, the wide view first so there is soon something to show. */
 export function squaresFor(course: SavedCourse): Square[] {
   let list = wanted.get(course);
   if (!list) {
-    const holes = coursesIn(course).flatMap((c) => c.holes.map((h) => [...(h.line ?? []), ...(h.green?.rings.flat() ?? [])]));
-    const points = holes.flat();
+    const { courses, boundary } = mapOf(course);
+    const holes = courses.flatMap((c) => c.holes.map((h) => [...(h.line ?? []), ...(h.green?.rings.flat() ?? [])]));
+    // Holes that aren't on the map could be anywhere on the property, and he needs photos of them to place them.
+    const missing = !courses.length || courses.some((c) => c.holes.some((h) => !h.line));
+    const grounds = missing ? boundary : [];
+    const points = [...holes.flat(), ...grounds.flat()];
     const all = [
       ...(points.length ? squaresAround(pictureBox(points), FAR, FAR_PAD_M) : []),
       // Along each hole in short steps, so a long diagonal hole doesn't bring in everything beside it.
@@ -111,6 +130,7 @@ export function squaresFor(course: SavedCourse): Square[] {
             .flatMap((p) => squaresAround([p], NEAR, NEAR_PAD_M));
         }),
       ),
+      ...grounds.flatMap(squaresOver),
     ];
     list = [...new Map(all.map((s) => [s.key, s])).values()].slice(0, MAX_SQUARES);
     wanted.set(course, list);
@@ -404,4 +424,42 @@ export function hidePhoto(key: string) {
   if (hidden.has(key)) return;
   hidden.add(key);
   getMissing?.();
+}
+
+/** How sharp a cut-out needs to be. Finer only makes the search slower. */
+const PATCH_PX: Record<Traceable, number> = { green: 200, bunker: 200, water: 260 };
+
+/**
+ * The photo around a spot, for finding the edge of what is there, and a way back from its pixels to the map. Null when
+ * the phone doesn't have all of it.
+ */
+export async function cutPatch(at: LatLon, kind: Traceable): Promise<{ patch: Patch; toMap: (p: XY) => LatLon } | null> {
+  const size = PATCH_PX[kind];
+  const squareM = ((2 * HALF_WORLD) / 2 ** NEAR) * Math.cos((at.lat * Math.PI) / 180);
+  const across = PATCH_M[kind] / squareM;
+  const middle = squarePosition(at, NEAR);
+  const [left, top] = [middle.x - across / 2, middle.y - across / 2];
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const draw = canvas.getContext('2d', { willReadFrequently: true })!;
+  try {
+    for (let x = Math.floor(left); x <= Math.floor(left + across); x++)
+      for (let y = Math.floor(top); y <= Math.floor(top + across); y++) {
+        const url = saved.get(square(NEAR, x, y).key)?.url;
+        if (!url) return null;
+        const picture = new Image();
+        picture.src = url;
+        await picture.decode();
+        const side = size / across;
+        // A touch over size, so no seam between two photos looks like an edge.
+        draw.drawImage(picture, (x - left) * side, (y - top) * side, side + 0.5, side + 0.5);
+      }
+    const { data } = draw.getImageData(0, 0, size, size);
+    return {
+      patch: { size, rgba: data, metresPerPx: PATCH_M[kind] / size },
+      toMap: (p) => cornerAt(NEAR, left + ((p.x + 0.5) / size) * across, top + ((p.y + 0.5) / size) * across),
+    };
+  } catch {
+    return null; // A photo that won't open. He can still tap round the edge himself.
+  }
 }

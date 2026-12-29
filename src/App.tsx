@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { ClaudeScreen } from './claude';
 import { ClubsScreen } from './clubs/ClubsScreen';
-import { CourseHeights, CoursePreview, CoursesScreen } from './course';
+import { CourseHeights, CoursePreview, CoursesScreen, DrawScreen } from './course';
 import { usePhotoDownloads } from './course/photos';
 import { propertyId, useSavedCourses } from './course/saved';
 import { HomeScreen } from './home/HomeScreen';
 import { HistoryScreen } from './round/HistoryScreen';
 import { RoundDetail } from './round/RoundDetail';
 import { RoundScreen } from './round/RoundScreen';
-import { StartScreen } from './round/StartScreen';
+import { EMPTY_START, StartScreen } from './round/StartScreen';
 import { activeRound, toPar, totals } from './round/round';
 import { startRound } from './round/start';
 import { StatsScreen } from './stats';
@@ -22,6 +22,7 @@ type View =
   | { name: Tab | 'start' | 'settings' }
   | { name: 'round'; id: string }
   | { name: 'preview'; courseId: string }
+  | { name: 'draw'; courseId: string; back: View }
   | { name: 'finished'; id: string; back: View }
   | { name: 'claude'; roundId: string | null; hole: number | null; back: View };
 
@@ -29,6 +30,7 @@ export function App() {
   const active = activeRound(useList('rounds'));
   // Reopening the app mid-round goes straight back to the hole.
   const [view, setView] = useState<View>(active ? { name: 'round', id: active.id } : { name: 'home' });
+  const [startDraft, setStartDraft] = useState(EMPTY_START);
   const saveError = useSaveError();
   const courses = useSavedCourses();
   const playing = view.name === 'round' ? active : null;
@@ -36,6 +38,7 @@ export function App() {
   const home = () => setView({ name: 'home' });
   const play = (id: string) => setView({ name: 'round', id });
   const openRound = (id: string) => setView({ name: 'finished', id, back: view });
+  const draw = (courseId: string) => setView({ name: 'draw', courseId, back: view });
   const askClaude = (roundId: string | null, hole: number | null) => setView({ name: 'claude', roundId, hole, back: view });
 
   return (
@@ -51,7 +54,10 @@ export function App() {
       {view.name !== 'round' && <CourseHeights />}
       {view.name === 'home' && (
         <HomeScreen
-          onStart={() => setView({ name: 'start' })}
+          onStart={() => {
+            setStartDraft(EMPTY_START);
+            setView({ name: 'start' });
+          }}
           onResume={play}
           onOpenRound={openRound}
           onOpenTab={(tab) => setView({ name: tab })}
@@ -66,12 +72,14 @@ export function App() {
         <CoursesScreen
           onPick={active ? null : (course, tee) => play(startRound(course, tee))}
           onLook={(courseId) => setView({ name: 'preview', courseId })}
+          onDraw={draw}
         />
       )}
       {view.name === 'preview' && (
         <CoursePreview courseId={view.courseId} onBack={() => setView({ name: 'courses' })} />
       )}
-      {view.name === 'start' && <StartScreen onBack={home} onStart={play} />}
+      {view.name === 'draw' && <DrawScreen courseId={view.courseId} onBack={() => setView(view.back)} />}
+      {view.name === 'start' && <StartScreen draft={startDraft} onDraft={setStartDraft} onBack={home} onStart={play} onDraw={draw} />}
       {view.name === 'round' && (
         <RoundScreen
           roundId={view.id}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGps } from '../gps/gps';
 import { useList } from '../storage/store';
 import type { CourseSummary, TeeRating } from '../types';
@@ -10,7 +10,7 @@ import type { FoundCourse, SavedCourse } from './download';
 import { isBusy, setJob, useJob } from './job';
 import { teeFor } from './notes';
 import { usePhotoProgress } from './photos';
-import { propertyId, saveCourse, usePlayable, useSavedCourses } from './saved';
+import { propertyId, coursesIn, mapOf, saveCourse, usePlayable, useSavedCourses, useWithoutHoles } from './saved';
 import type { Playable } from './saved';
 
 /** Starts a round. The course's holes are the ones to play, in playing order. */
@@ -18,9 +18,10 @@ export type Pick = (course: CourseSummary, tee: TeeRating | null) => void;
 
 /**
  * Every saved course, and a way to download more. Tapping a course plays it or, when there is an `onLook` to open its
- * map with, shows its details. `onPick` is null when a round can't be started.
+ * map with, shows its details. `onPick` is null when a round can't be started. `onDraw` opens the screen for placing holes
+ * the map doesn't have.
  */
-export function CoursePicker({ onPick, onLook }: { onPick: Pick | null; onLook?: (courseId: string) => void }) {
+export function CoursePicker({ onPick, onLook, onDraw }: { onPick: Pick | null; onLook?: (courseId: string) => void; onDraw: (courseId: string) => void }) {
   const browse = !!onLook;
   const all = usePlayable();
   const rounds = useList('rounds');
@@ -32,12 +33,19 @@ export function CoursePicker({ onPick, onLook }: { onPick: Pick | null; onLook?:
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const chosen = playable.find((p) => p.course.id === optionsFor);
   const saved = useSavedCourses();
+  const withoutHoles = useWithoutHoles();
   const [text, setText] = useState('');
   const { work, found } = useJob();
   const busy = !!work && 'doing' in work;
   // A failure he has seen isn't shown again next time.
   useEffect(() => () => void (isBusy() || setJob({ work: null })), []);
   const [jobs, setJobs] = useState(0);
+
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
 
   const run = async (doing: string, job: () => Promise<void>) => {
     if (isBusy()) return;
@@ -60,9 +68,15 @@ export function CoursePicker({ onPick, onLook }: { onPick: Pick | null; onLook?:
       // New map data can split a property up differently, which would take the map away mid-round.
       if (rounds.some((r) => r.finishedAt === null && r.courseId && propertyId(r.courseId) === course.id))
         throw new CourseError('You have a round going on this course. Finish it first, then update the map.');
-      await saveCourse(await downloadCourse(course, Date.now()));
+      const got = await downloadCourse(course, Date.now());
+      const before = saved.find((s) => s.id === got.id);
+      if (before && mapOf(before).courses.length && !mapOf(got).courses.length)
+        throw new CourseError(`The newest map of ${course.name} has lost its holes, so the one on your phone was kept.`);
+      await saveCourse(got);
       setJob({ found: null });
       setText('');
+      // He may have gone to another page while it downloaded, and shouldn't be pulled away from it.
+      if (!coursesIn(got).length && here.current) onDraw(got.id);
     });
   const have = new Set(saved.map((s) => s.id));
 
@@ -72,7 +86,18 @@ export function CoursePicker({ onPick, onLook }: { onPick: Pick | null; onLook?:
       {playable.map((p) => (
         <CourseRow key={p.course.id} item={p} saved={saved.find((s) => s.id === propertyId(p.course.id))} browse={browse} onPick={onPick} onOptions={() => setOptionsFor(p.course.id)} />
       ))}
-      {chosen && <CourseOptions key={chosen.course.id} item={chosen} onPick={onPick} onLook={onLook} onClose={() => setOptionsFor(null)} />}
+      {chosen && <CourseOptions key={chosen.course.id} item={chosen} onPick={onPick} onLook={onLook} onDraw={onDraw} onClose={() => setOptionsFor(null)} />}
+
+      {withoutHoles.length > 0 && <h2>Not set up yet</h2>}
+      {withoutHoles.map((s) => (
+        <button key={s.id} className="btn item" onClick={() => onDraw(s.id)}>
+          <span className="grow">
+            {s.name}
+            <small>Its holes aren't on the map. Place them on the satellite photo.</small>
+          </span>
+          <span className="cp-go">Set up</span>
+        </button>
+      ))}
 
       <h2>{playable.length ? 'Get another course' : 'Get a course map'}</h2>
       <p className="muted">Do this once on Wi-Fi or signal. After that the map and distances work without it. Satellite photos follow, so keep the app open until they're saved.</p>

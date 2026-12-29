@@ -108,6 +108,7 @@ export function describeCourse(inputs: CourseInputs, rounds: Round[], clubs: Clu
         par: info.par,
         ...(parIsGuess && { parIsGuess }),
         strokeIndex: info.strokeIndex ?? null,
+        ...(course.holes[i]!.fromPhoto && { placedOnAerialPhoto: course.holes[i]!.unchecked ? 'Not checked by him yet, so it could be the wrong tee or green' : 'Distances can be a few yards off' }),
         ...(map ? map.facts : { notOnMap: true }),
         ...(map && info.par >= 4 && { teeShots: teeShots(map, known) }),
         hisScoresHere: historyForClaude(holeHistory(course.id, info.number, rounds, (id) => (id === course.id ? course : getCourse(id)))),

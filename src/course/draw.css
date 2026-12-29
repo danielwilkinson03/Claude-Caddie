@@ -1,0 +1,24 @@
+.dr-say { min-height: 50px; display: grid; align-items: center; font-size: 19px; font-weight: 700; line-height: 1.25; padding: 0 4px; }
+.dr-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 16px; }
+.dr-title .grow { min-width: 0; font-size: 20px; line-height: 1.15; }
+.dr-title small { font-size: 15px; }
+.dr-title > span:last-child { color: var(--accent); }
+.dr-map svg { touch-action: none; }
+.dr-zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.dr-zoom .btn { width: 52px; min-height: 52px; padding: 0; font-size: 28px; line-height: 1; background: var(--bg); box-shadow: 0 1px 6px rgb(0 0 0 / 0.3); }
+.dr-edge { fill: rgb(255 255 255 / 0.12); stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 1px #000); }
+.dr-mine .dr-edge { stroke-width: 3; }
+.dr-edge.open { fill: none; }
+.dr-point { fill: #fff; stroke: #0b0f0a; stroke-width: 2; }
+.dr-bend { fill: #ffd21f; stroke: #0b0f0a; stroke-width: 2; }
+.dr-other { opacity: 0.75; }
+.dr-hazard { fill: rgb(255 210 31 / 0.3); stroke: #ffd21f; stroke-width: 2; }
+.dr-hazard.known { stroke-dasharray: 5 4; }
+.dr-hazard.water { fill: rgb(70 170 255 / 0.35); stroke: #8fd0ff; }
+.dr-par .btn { min-height: 48px; padding: 4px; }
+.row.dr-par > .label { width: 48px; }
+.dr-tip { font-size: 16px; }
+.dr-steps { margin: 0; background: var(--bg); border-radius: 28px; padding: 16px 18px 16px 40px; display: grid; gap: 10px; }
+.dr-steps li::marker { font-weight: 700; }
+.row.dr-counts > .label { width: 70px; line-height: 1.15; }
+.dr-counts .btn { padding: 4px; font-size: 24px; }

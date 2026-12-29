@@ -101,7 +101,17 @@ function frame(flat: Projection, up: XY, points: XY[], w: number, h: number, cov
     Math.max(1, clear.w - 2 * MARGIN_PX) / Math.max(max.x - min.x, minSpan / 2),
     Math.max(1, clear.h - 2 * MARGIN_PX) / Math.max(max.y - min.y, minSpan),
   );
-  const mid = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 };
+  return look(flat, up, { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 }, center, scale, w, h);
+}
+
+/** North up, with `middle` in the middle of the picture. For a map he moves around himself. */
+export function freeView(middle: LatLon, scale: number, w: number, h: number): CourseView {
+  return look(projectionAt(middle), { x: 0, y: 1 }, { x: 0, y: 0 }, { x: w / 2, y: h / 2 }, scale, w, h);
+}
+
+/** `mid` is the turned point that goes at `center` on the screen. */
+function look(flat: Projection, up: XY, mid: XY, center: XY, scale: number, w: number, h: number): CourseView {
+  const turn = (p: XY): XY => ({ x: p.x * up.y - p.y * up.x, y: -(p.x * up.x + p.y * up.y) });
   const place = (p: XY): XY => {
     const t = turn(p);
     return { x: center.x + (t.x - mid.x) * scale, y: center.y + (t.y - mid.y) * scale };

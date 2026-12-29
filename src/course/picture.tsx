@@ -80,9 +80,9 @@ const MapShapes = memo(function MapShapes({ course, view, layers }: { course: Co
 });
 
 /** `roughYards` is how far off weak GPS could be, or null when the position is good. `flag` is how far his own flag spot is. */
-export function GreenNumbers({ green, roughYards = null, marked, flag = null }: { green: GreenDistances | null; roughYards?: number | null; marked: boolean; flag?: number | null }) {
+export function GreenNumbers({ green, roughYards = null, marked, fromPhoto = false, unchecked = false, flag = null }: { green: GreenDistances | null; roughYards?: number | null; marked: boolean; fromPhoto?: boolean; unchecked?: boolean; flag?: number | null }) {
   const rough = roughYards !== null;
-  const center = green?.onGreen ? 'On the green' : rough ? `Center, ±${roughYards} yd` : marked ? 'Center, your mark' : 'Center';
+  const center = green?.onGreen ? 'On the green' : rough ? `Center, ±${roughYards} yd${unchecked ? ', not checked' : ''}` : marked ? 'Center, your mark' : unchecked ? 'Center, not checked' : fromPhoto ? 'Center, from photo' : 'Center';
   return (
     <div className={`hm-green ${rough ? 'rough' : ''}`} aria-label="Yards to the green">
       {!marked && (

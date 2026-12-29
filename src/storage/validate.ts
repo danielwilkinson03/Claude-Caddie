@@ -81,6 +81,16 @@ const isSettings = isEach(isYesNo);
 
 const isPlan = (v: Fields) => orNull(isSpot)(v.tee) && Array.isArray(v.spots) && v.spots.every(isSpot) && optional(isNumber)(v.savedAt);
 
+const isEdge = (v: unknown) => Array.isArray(v) && v.length >= 3 && v.every(isSpot);
+const isPlaced = (v: unknown) => isObject(v) && orNull(isSpot)(v.tee) && Array.isArray(v.bends) && v.bends.every(isSpot) && isEdge(v.green) && optional(isYesNo)(v.unchecked);
+const isPlacedHazard = (v: unknown) => isObject(v) && isNumber(v.id) && isOneOf('bunker', 'water')(v.kind) && isEdge(v.edge);
+const isDrawing = (v: Fields) =>
+  v.format === 1 &&
+  (v.count === null || [9, 18, 27, 36].includes(v.count as number)) &&
+  isEach(isPlaced)(v.holes) &&
+  Array.isArray(v.hazards) &&
+  v.hazards.every(isPlacedHazard);
+
 const isLine = (v: unknown) =>
   v === undefined || (Array.isArray(v) && v.every((run) => Array.isArray(run) && run.length % 2 === 0 && run.every(isNumber)));
 const isTags = (v: unknown) => v === undefined || (isObject(v) && Object.values(v).every(isText));
@@ -112,6 +122,7 @@ export function isUsable(collection: string, id: string, value: unknown): boolea
   if (collection === 'rounds') return value.id === id && isRound(value);
   if (collection === 'courses') return value.id === id && isCourse(value);
   if (collection === 'courseNotes') return value.id === id && isNotes(value);
+  if (collection === 'courseDrawings') return value.id === id && isDrawing(value);
   if (collection === 'holePlans') return value.id === id && isPlan(value);
   if (collection === 'goals') return value.id === id && isGoal(value);
   if (collection === 'advice') return value.id === id && isAdvice(value);
