@@ -63,6 +63,26 @@ const shot = async (name) => {
   await page.screenshot({ path: `${out}/${name}.png` });
 };
 const showCard = async (part) => page.getByText(part, { exact: true }).first().evaluate((e) => e.scrollIntoView({ block: 'start' }));
+const onDisk = async (text) => {
+  const saved = () =>
+    page.evaluate(
+      () =>
+        new Promise((done) => {
+          const open = indexedDB.open('claude-caddie', 1);
+          open.onsuccess = () => {
+            const all = open.result.transaction('docs').objectStore('docs').getAll();
+            all.onsuccess = () => {
+              open.result.close();
+              done(all.result.filter((d) => d.collection === 'rounds').map((d) => d.json).join());
+            };
+          };
+        }),
+    );
+  for (let tries = 0; !(await saved()).includes(text); tries++) {
+    assert.ok(tries < 50, `never saved: ${text}`);
+    await page.waitForTimeout(100);
+  }
+};
 const LONG = 'Bartholomew Longname';
 
 try {
@@ -149,7 +169,8 @@ try {
   await tap('Save hole handicaps');
   await reads('Level after 2');
 
-  // Closing the app loses nothing.
+  // Closing the app loses nothing. The save finishes just after the tap, so wait until it is on disk.
+  await onDisk('"number":2,"par":4,"strokeIndex":2');
   await page.reload();
   await tap('Scorecard');
   await reads('Ann 10 (+2)', 'Level after 2');

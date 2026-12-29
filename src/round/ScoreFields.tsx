@@ -1,13 +1,21 @@
 import { useState } from 'react';
 import { rememberPar } from '../course';
 import { FriendScores } from '../games';
-import type { Fairway, HoleInfo, HoleScore, Round } from '../types';
-import { countedScore, scoreOf, setPar, setScore, shotsOn, toPar } from './round';
+import type { Fairway, FirstPutt, HoleInfo, HoleScore, Round } from '../types';
+import { countedScore, FIRST_PUTTS, scoreOf, setPar, setScore, shotsOn, toPar } from './round';
 
 const FAIRWAY: { value: Fairway; label: string }[] = [
   { value: 'left', label: 'Left' },
   { value: 'hit', label: 'Hit' },
   { value: 'right', label: 'Right' },
+];
+
+const FIRST_PUTT: [FirstPutt, string][] = [
+  ['under5', '0–5'],
+  ['5to10', '5–10'],
+  ['10to20', '10–20'],
+  ['20to40', '20–40'],
+  ['over40', '40+'],
 ];
 
 const NAMES: Record<number, string> = { [-2]: 'eagle', [-1]: 'birdie', 0: 'par', 1: 'bogey', 2: 'double', 3: 'triple' };
@@ -77,6 +85,24 @@ export function ScoreFields({
           </button>
         ))}
       </div>
+      {!!score.putts && (
+        <div className="first-putt" role="group" aria-label="First putt">
+          <span>
+            <b>First putt</b> in feet, by eye
+          </span>
+          {FIRST_PUTT.map(([value, label]) => (
+            <button
+              key={value}
+              className={`btn ${score.firstPutt === value ? 'on' : ''}`}
+              aria-label={`First putt ${FIRST_PUTTS[value]}`}
+              aria-pressed={score.firstPutt === value}
+              onClick={() => onScore({ firstPutt: score.firstPutt === value ? null : value })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {par > 3 && (
         <div className="row" role="group" aria-label="Fairway">
           <span className="label">Fairway</span>
