@@ -136,29 +136,38 @@ export const holesMissingShots = (round: Round) =>
     .map((h) => ({ hole: h.number, missing: missingShots(round, h.number) ?? 0 }))
     .filter((h) => h.missing > 0);
 
-/** Puts a shot where he says he hit it from, which is also where the shot before finished. Never counts as measured. */
-export function showShot(round: Round, id: string, spot: LatLon, now: number): Round {
+/**
+ * Puts a shot where he says he hit it from, which is also where the shot before finished. It never counts as measured.
+ * The shot moves to the place in the order that fits the hole's `line`.
+ */
+export function showShot(round: Round, id: string, spot: LatLon, line: LatLon[], now: number): Round {
   const shot = round.shots.find((s) => s.id === id);
   // A position from GPS is better than one from memory.
   if (!shot || (shot.start && !shot.start.tapped)) return round;
-  const start: GpsFix = { lat: spot.lat, lon: spot.lon, accuracyM: 0, at: now, tapped: true };
-  const onHole = shotsOn(round, shot.hole);
-  const before = onHole[onHole.indexOf(shot) - 1];
-  const follows = before && !before.endMarked && (!before.end || before.end.tapped);
-  return {
-    ...round,
-    shots: round.shots.map((s) => (s === shot ? { ...s, start } : follows && s === before ? { ...s, end: start } : s)),
-  };
-}
-
-/** Adds a forgotten shot where he tapped, in the order it must have been played along the hole's `line`. */
-export function insertShotAt(round: Round, id: string, hole: number, spot: LatLon, line: LatLon[], now: number): Round {
   const flat = projectionAt(line[0]!);
   const xy = line.map(flat.toXY);
   const along = (p: LatLon) => progress(flat.toXY(p), xy);
-  const next = shotsOn(round, hole).find((s) => s.start && along(s.start) > along(spot));
-  return showShot(insertShot(round, id, hole, next?.id ?? null, now), id, spot, now);
+  const without = removeShot(round, id);
+  const next = shotsOn(without, shot.hole).find((s) => s.start && along(s.start) > along(spot));
+  const inPlace = insertShot(without, id, shot.hole, next?.id ?? null, now);
+
+  const start: GpsFix = { lat: spot.lat, lon: spot.lon, accuracyM: 0, at: now, tapped: true };
+  const onHole = shotsOn(inPlace, shot.hole);
+  const index = onHole.findIndex((s) => s.id === id);
+  const before = onHole[index - 1];
+  const follows = before && !before.endMarked && (!before.end || before.end.tapped);
+  const { end, at } = onHole[index]!;
+  return {
+    ...inPlace,
+    shots: inPlace.shots.map((s) =>
+      s.id === id ? { ...shot, start, end: shot.endMarked ? shot.end : end, at } : follows && s === before ? { ...s, end: start } : s,
+    ),
+  };
 }
+
+/** Adds a forgotten shot where he tapped. */
+export const insertShotAt = (round: Round, id: string, hole: number, spot: LatLon, line: LatLon[], now: number) =>
+  showShot(insertShot(round, id, hole, null, now), id, spot, line, now);
 
 export const FIRST_PUTTS: Record<FirstPutt, string> = {
   under5: 'under 5 feet',

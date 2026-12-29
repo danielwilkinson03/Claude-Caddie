@@ -55,7 +55,7 @@ export function HoleEditor({
   };
   const place = (spot: LatLon) => {
     const id = placing === 'new' ? newId() : placing!.id;
-    update((r) => (placing === 'new' ? insertShotAt(r, id, number, spot, line!, Date.now()) : showShot(r, id, spot, Date.now())));
+    update((r) => (placing === 'new' ? insertShotAt(r, id, number, spot, line!, Date.now()) : showShot(r, id, spot, line!, Date.now())));
     setPlaced(id);
     setPlacing(null);
   };

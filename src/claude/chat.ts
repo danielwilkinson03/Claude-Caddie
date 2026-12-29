@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { collectTyped, collectYards, type KnownDistances } from './distanceGuard';
+import { collectHisWords, collectTyped, collectYards, type KnownDistances } from './distanceGuard';
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 
@@ -52,9 +52,11 @@ export function knownDistances(messages: MessageParam[]): KnownDistances {
     for (const block of message.content) {
       if (block.type === 'tool_result' && typeof block.content === 'string') {
         collectYards(parse(block.content), known.yards);
+        collectHisWords(parse(block.content), known.typed);
       } else if (block.type === 'text') {
         if (isAppData(block.text)) {
           collectYards(parse(block.text.slice(DATA_START.length, -DATA_END.length)), known.yards);
+          collectHisWords(parse(block.text.slice(DATA_START.length, -DATA_END.length)), known.typed);
         } else {
           collectTyped(block.text, known.typed);
         }

@@ -166,11 +166,33 @@ describe('filling in forgotten shots', () => {
   });
 
   it('moves a spot he tapped, but never a GPS position or an end he marked', () => {
-    const round = showShot(insertShotAt(played(), 'x', 1, spot(180), line, 999), 'x', spot(200), 1000);
+    const round = showShot(insertShotAt(played(), 'x', 1, spot(180), line, 999), 'x', spot(200), line, 1000);
     expect([round.shots[0]!.end, round.shots[1]!.start].map((p) => p!.at)).toEqual([1000, 1000]);
-    expect(showShot(round, 'b', spot(1), 1001)).toBe(round);
+    expect(showShot(round, 'b', spot(1), line, 1001)).toBe(round);
     const marked = changeShot(played(), 'a', { end: at(150), endMarked: true });
     expect(shotLength(insertShotAt(marked, 'x', 1, spot(180), line, 999).shots[0]!)).toEqual({ yards: 150 });
+  });
+});
+
+describe('showing where a listed shot was hit from', () => {
+  const spot = (yards: number) => ({ lat: yards * YARD_LAT, lon: 0 });
+  const line = [spot(0), spot(400)];
+  const added = () => changeShot(insertShot(addShot(addShot(start(), 'a', 1, at(0), 100), 'b', 1, at(300), 200), 'x', 1, null, 999), 'x', { club: 'c', mishit: true });
+
+  it('puts it in playing order, keeping its club', () => {
+    const round = showShot(added(), 'x', spot(150), line, 1000);
+    expect(round.shots.map((s) => s.id)).toEqual(['a', 'x', 'b']);
+    expect(round.shots[1]).toMatchObject({ club: 'c', mishit: true, start: { tapped: true } });
+    expect(round.shots.map((s) => shotLength(s).yards)).toEqual([null, null, null]);
+    expect(round.shots[2]!.end).toBeNull();
+    expect(round.shots.map((s) => s.at)).toEqual([100, 150, 200]);
+  });
+
+  it('gives the shots it leaves their distance back when it moves past them', () => {
+    const round = showShot(showShot(added(), 'x', spot(150), line, 1000), 'x', spot(380), line, 1001);
+    expect(round.shots.map((s) => s.id)).toEqual(['a', 'b', 'x']);
+    expect(shotLength(round.shots[0]!)).toEqual({ yards: 300 });
+    expect(shotLength(round.shots[1]!)).toEqual({ yards: null, why: 'tapped' });
   });
 });
 

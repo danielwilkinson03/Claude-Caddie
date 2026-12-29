@@ -36,7 +36,7 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 ### Distances and advice
 - Never show an estimated or guessed distance as if it were measured. When GPS accuracy is poor or course data is missing, say so on screen.
 - Calculate distances in app code from GPS and course data. Never display a distance that Claude came up with.
-- Any field that holds a distance for Claude has "Yards" in its name. The in-app chat removes every other distance from answers.
+- Any field that holds a distance for Claude has "Yards" in its name. The in-app chat removes every other distance from answers, except numbers Daniel gave himself: what he typed, his answers after a round, and how long a first putt looked.
 - Cover distance calculations with automated tests.
 
 ### On the course
