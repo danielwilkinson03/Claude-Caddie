@@ -10,11 +10,12 @@ import { AnswerText } from './AnswerText';
 import { chooseCourse } from './coursePlan';
 import { useLink } from './link';
 import { gamePlanQuestion } from './prompt';
+import { showChat } from './session';
 import { answer, checkSuggestions, useSuggestions } from './suggestions';
 import { Unsent, useAsk } from './useAsk';
 import './claude.css';
 
-const FROM_THE_TEE = 'Distances are from the tee, as the map had it when Claude wrote this. Wind and hills are not included.';
+const FROM_THE_TEE = 'Distances are from the tee, as the map had it when Claude wrote this. Wind and hills are not included. What a club leaves is an estimate from your usual distances.';
 
 const nameOf = (courseId: string) =>
   getCourse(courseId)?.name ??
@@ -39,12 +40,13 @@ export function Suggestions({ only = () => true }: { only?: (s: Suggestion) => b
     <section className="group" aria-label="Suggested by Claude">
       <h2>Claude suggests</h2>
       <p className="muted">Nothing is saved until you keep it.</p>
+      {list.some((s) => s.kind === 'hole') && <p className="muted">{FROM_THE_TEE}</p>}
       {list.map((s, i) => (
         <article key={s.id} className="panel claude-advice">
           <h3>{titleOf(s)}</h3>
           {s.courseId !== null && s.courseId !== list[i - 1]?.courseId && <p className="muted">{nameOf(s.courseId)}</p>}
           <AnswerText text={s.text} />
-          {lostDistance(s.text) && <p className="muted">The app took out a distance that it didn't work out itself.</p>}
+          {lostDistance(s.text) && <p className="muted">The app took out a distance it couldn't confirm for this.</p>}
           {replacedBy(saved, s).length > 0 && (
             <p className="muted">Keeping this replaces the {s.kind === 'hole' ? 'plan you have for this hole' : 'one you have now'}.</p>
           )}
@@ -77,8 +79,12 @@ export function SuggestionsWaiting({ onOpen }: { onOpen: () => void }) {
   const { connected } = useLink();
   const count = useSuggestions().length;
   if (!connected || !count) return null;
+  const open = () => {
+    showChat(null); // An earlier paid chat would open in place of the suggestions.
+    onOpen();
+  };
   return (
-    <button className="btn item claude-waiting" onClick={onOpen}>
+    <button className="btn item claude-waiting" onClick={open}>
       <span className="grow">
         {count === 1 ? 'Claude has a suggestion' : `Claude has ${count} suggestions`}
         <small className="muted">Keep the ones you like</small>

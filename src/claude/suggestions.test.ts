@@ -42,8 +42,7 @@ it('saves nothing until he keeps it', async () => {
   expect(store.list('advice')).toEqual([]);
   answer([focus('a') as never], true);
   expect(store.list('advice')).toMatchObject([{ id: 'a', text: 'Tee shots', savedAt: expect.any(Number) }]);
-  await checkSuggestions();
-  expect(told).toEqual([['a']]);
+  await vi.waitFor(() => expect(told).toEqual([['a']]));
 });
 
 it('remembers his answer without signal, and tells the service later', async () => {
@@ -52,16 +51,30 @@ it('remembers his answer without signal, and tells the service later', async () 
   online = false;
   answer([focus('a') as never], true);
   answer([focus('b') as never], false);
+  await vi.waitFor(() => expect(localStorage.getItem('claude-answered')).toContain('a'));
   expect(await checkSuggestions()).toBe(false);
   expect(store.list('advice').map((a) => a.id)).toEqual(['a']);
   online = true;
   await checkSuggestions();
   expect(waiting).toEqual([]);
-  expect(told).toEqual([['a', 'b']]);
+  expect(told).toHaveLength(1);
+  expect(told[0]!.sort()).toEqual(['a', 'b']);
 });
 
-it('keeps one focus at a time', () => {
+it('keeps one focus at a time', async () => {
   answer([focus('a') as never], true);
   answer([focus('b', 'Short putts') as never], true);
   expect(store.list('advice').map((a) => a.text)).toEqual(['Short putts']);
+  await vi.waitFor(() => expect(told.flat().sort()).toEqual(['a', 'b']));
+});
+
+it('leaves the copy on the service when the phone could not save', async () => {
+  waiting = [focus('full')];
+  await checkSuggestions();
+  const save = vi.spyOn(store, 'putAll').mockRejectedValue(new Error('disk full'));
+  answer([focus('full') as never], true);
+  await checkSuggestions();
+  expect(told).toEqual([]);
+  expect(waiting).toHaveLength(1);
+  save.mockRestore();
 });

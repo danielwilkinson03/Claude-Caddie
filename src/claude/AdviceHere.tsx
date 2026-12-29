@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { usePlayable } from '../course/saved';
 import { useDoc } from '../storage/store';
+import { isAbout } from './advice';
 import { GamePlanButton, PlanForThisHole, SavedIdeas, Suggestions } from './AdviceViews';
 
 /** Claude's advice for where he is: only this hole's while he plays, and everything else once he isn't. */
@@ -16,7 +17,7 @@ export function AdviceHere({ roundId, hole }: { roundId: string | null; hole: nu
   const courseId = round?.courseId ?? null;
   return (
     <>
-      <Suggestions only={(s) => s.kind === 'hole' && s.courseId === courseId && s.hole === hole} />
+      <Suggestions only={(s) => isAbout(s, courseId, hole)} />
       <PlanForThisHole courseId={courseId} hole={hole} />
     </>
   );

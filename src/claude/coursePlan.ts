@@ -5,7 +5,7 @@ import { hazardName } from '../course/holeDistances';
 import { markOf, withNotes } from '../course/notes';
 import type { Course, CourseHole } from '../course/osm';
 import { greenMiddle, legsOf, pickedTee, planId, teesFor } from '../course/plan';
-import { coursesIn, getCourse, propertyId, summarise } from '../course/saved';
+import { coursesIn, getCourse, propertyId, sameHole, summarise } from '../course/saved';
 import type { SavedCourse } from '../course/download';
 import { finishedRounds, playedHoles, scoring } from '../stats/stats';
 import { store } from '../storage/store';
@@ -62,9 +62,11 @@ function teeShots({ tee, line, green }: HoleOnMap, clubs: ClubDistance[]) {
 }
 
 function history(rounds: Round[], courseId: string, hole: number) {
-  const played = finishedRounds(rounds)
-    .filter((r) => r.courseId === courseId)
-    .flatMap((r) => playedHoles(r).filter((h) => h.number === hole));
+  // The same hole can be listed under several courses, such as a nine and all 18 holes.
+  const places = sameHole(courseId, '', hole);
+  const played = finishedRounds(rounds).flatMap((r) =>
+    playedHoles(r).filter((h) => places.some((p) => p.id === r.courseId && p.hole === h.number)),
+  );
   if (!played.length) return { timesPlayed: 0 };
   const { penalties, averagePuttsPerHole, fairwaysRecorded, fairwaysHit, fairwaysMissedLeft, fairwaysMissedRight } = scoring(played);
   return {

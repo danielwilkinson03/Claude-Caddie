@@ -11,6 +11,9 @@ import { askService, startSending } from './link';
 /** Ids he has answered that the service hasn't been told about yet, so that they never come back. */
 const ANSWERED = 'claude-answered';
 
+/** Ids he kept that aren't on the phone's disk yet. The service holds the only other copy until they are. */
+const saving = new Set<string>();
+
 let waiting: Suggestion[] = [];
 const listeners = new Set<() => void>();
 const show = (next: Suggestion[]) => {
@@ -34,6 +37,7 @@ function readAnswered(): string[] {
   }
 }
 const setAnswered = (ids: string[]) => localStorage.setItem(ANSWERED, JSON.stringify(ids));
+const addAnswered = (ids: string[]) => setAnswered([...new Set([...readAnswered(), ...ids])]);
 
 async function check(): Promise<boolean> {
   try {
@@ -46,7 +50,11 @@ async function check(): Promise<boolean> {
     if (!reply) return false;
     // He may have answered some while the reply was on its way.
     const done = new Set([...told, ...readAnswered()]);
-    const fresh = readSuggestions(reply.suggestions).filter((s) => !done.has(s.id));
+    const kept = (id: string) => store.get('advice', id) !== undefined;
+    const sent = readSuggestions(reply.suggestions).filter((s) => !done.has(s.id));
+    const fresh = sent.filter((s) => !saving.has(s.id) && !kept(s.id));
+    // Saved, but the app closed before noting it. The service hears about it on the next check.
+    addAnswered(sent.filter((s) => !saving.has(s.id) && kept(s.id)).map((s) => s.id));
     show(checkDistances(fresh, store.list('rounds'), store.list('clubs')));
     return true;
   } catch {
@@ -65,11 +73,18 @@ export function checkSuggestions(): Promise<boolean> {
 
 /** Keeps or refuses suggestions. Works without signal. */
 export function answer(suggestions: Suggestion[], keep: boolean): void {
-  if (keep) saveAdvice(suggestions);
   const ids = suggestions.map((s) => s.id);
-  setAnswered([...new Set([...readAnswered(), ...ids])]);
+  const tell = () => {
+    ids.forEach((id) => saving.delete(id));
+    addAnswered(ids);
+    void checkSuggestions();
+  };
+  if (keep) {
+    ids.forEach((id) => saving.add(id));
+    // If the save fails, the app says so and the service keeps its copy.
+    saveAdvice(suggestions).then(tell, () => undefined);
+  } else tell();
   show(waiting.filter((s) => !ids.includes(s.id)));
-  void checkSuggestions();
 }
 
 /** Starts sending golf data to the service and looking for Claude's suggestions. Call once, after the store is open. */

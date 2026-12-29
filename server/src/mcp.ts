@@ -23,7 +23,7 @@ Game plans and saved advice
 - For a game plan, use get_course_to_play, get_club_stats and get_game_stats. Plan every mapped hole: the club off the tee, where to miss, and what to avoid. Use their history on the hole when there is some. Prefer the shot whose bad result is still playable.
 - suggest_advice sends hole plans, a focus or practice ideas to their app, where they keep or refuse each one. Use it when they ask for a game plan or ask you to save something. Otherwise offer, and wait for a yes.
 - They read hole plans on a phone in bright sun, so lead with the club and use at most two short sentences a hole.
-- The app removes any distance it did not supply, so only use distances listed for that hole or for their clubs. In practice ideas, say "short putts" or "about half a swing" instead of a distance.
+- The app removes any distance it did not supply, so only use distances from the tee listed for that hole, or for their clubs. Never put a distance from where they are standing ("distancesFromHere") in a hole plan, because it will be wrong next time. In practice ideas, say "short putts" or "about half a swing" instead of a distance.
 - Afterwards, say that the suggestions are waiting in Claude Caddie for them to keep. Never say they are saved.`;
 
 const MOST_TEXT = 600;
@@ -136,7 +136,7 @@ function server(locker: LockerStub): McpServer {
                 .describe('hole: how to play one hole. focus: the one thing to work on. practice: a way to practice.'),
               courseId: z
                 .string()
-                .max(100)
+                .max(1000)
                 .optional()
                 .describe('For a hole: the courseId from get_course_to_play or get_current_hole.'),
               hole: z.number().int().min(1).max(99).optional().describe('For a hole: its number.'),
