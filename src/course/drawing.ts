@@ -3,9 +3,11 @@
 
 import type { CourseDrawing, LatLon, PlacedHole } from '../types';
 import { centroid, distanceMetres, projectionAt } from './geo';
-import { parFromLength } from './osm';
+import { listed, parFromLength } from './osm';
 import type { Course, CourseHole, Feature } from './osm';
 
+const notChecked = (holes: number[]) =>
+  `${listed(holes).replace('h', 'H')} ${holes.length === 1 ? 'was' : 'were'} placed for you and not checked yet. Open Set up holes on the photo to check.`;
 const FROM_PHOTO = 'Placed on an aerial photo, so distances can be a few yards off.';
 
 const closed = (edge: LatLon[]) => [...edge, edge[0]!];
@@ -67,17 +69,18 @@ export function withDrawing(id: string, name: string, courses: Course[], feature
     const placed = drawing.holes[key];
     if (!placed || (hole.line && hole.green)) return hole;
     const green = greenFeature(key, placed);
+    const from = { fromPhoto: true, ...(placed.unchecked && { unchecked: true }) };
     // The map's own line stays, but has to finish on the green he placed.
-    if (hole.line) return { ...hole, line: finishOn(hole.line, placed.green), green, fromPhoto: true };
+    if (hole.line) return { ...hole, line: finishOn(hole.line, placed.green), green, ...from };
     if (!placed.tee) return hole;
     const line = lineOf(placed.tee, placed);
-    return { ...hole, wayId: idOf(id, key), line, green, par: parFromLength(line), parKnown: false, fromPhoto: true };
+    return { ...hole, wayId: idOf(id, key), line, green, par: parFromLength(line), parKnown: false, ...from };
   };
-  const finish = (course: Course): Course => ({
-    ...course,
-    features: all,
-    notices: course.holes.some((h) => h.fromPhoto) ? [...course.notices, FROM_PHOTO] : course.notices,
-  });
+  const finish = (course: Course): Course => {
+    const unchecked = course.holes.filter((h) => h.unchecked).map((h) => h.number);
+    const notices = [...(course.holes.some((h) => h.fromPhoto) ? [FROM_PHOTO] : []), ...(unchecked.length ? [notChecked(unchecked)] : [])];
+    return { ...course, features: all, notices: [...course.notices, ...notices] };
+  };
 
   if (drawing.count === null) return courses.map((c) => finish({ ...c, holes: c.holes.map((h) => fill(h, placeKey(c.id, h.number))) }));
 

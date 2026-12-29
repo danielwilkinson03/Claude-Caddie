@@ -82,7 +82,7 @@ const isSettings = isEach(isYesNo);
 const isPlan = (v: Fields) => orNull(isSpot)(v.tee) && Array.isArray(v.spots) && v.spots.every(isSpot) && optional(isNumber)(v.savedAt);
 
 const isEdge = (v: unknown) => Array.isArray(v) && v.length >= 3 && v.every(isSpot);
-const isPlaced = (v: unknown) => isObject(v) && orNull(isSpot)(v.tee) && Array.isArray(v.bends) && v.bends.every(isSpot) && isEdge(v.green);
+const isPlaced = (v: unknown) => isObject(v) && orNull(isSpot)(v.tee) && Array.isArray(v.bends) && v.bends.every(isSpot) && isEdge(v.green) && optional(isYesNo)(v.unchecked);
 const isPlacedHazard = (v: unknown) => isObject(v) && isNumber(v.id) && isOneOf('bunker', 'water')(v.kind) && isEdge(v.edge);
 const isDrawing = (v: Fields) =>
   v.format === 1 &&

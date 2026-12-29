@@ -40,6 +40,8 @@ export interface CourseHole {
   green: Feature | null;
   /** He placed its tee or green on the aerial photo, so distances can be a few yards off. */
   fromPhoto?: boolean;
+  /** It was placed for him, and he hasn't said it's right yet. */
+  unchecked?: boolean;
 }
 
 export interface Course {

@@ -59,6 +59,7 @@ export async function holeDistances(
   const tilt = approaching && middle && getTilt(courseId, hole);
   if (tilt) notes.push('The green slope is an estimate of the overall tilt, not how a putt breaks.');
   if (info?.fromPhoto) notes.push('This hole was placed by hand on an aerial photo, so its distances can be a few yards off.');
+  if (info?.unchecked) notes.push('He has not yet checked that this hole was placed correctly, so it could be the wrong tee or green.');
   notes.push(mapped ? 'Only hazards drawn on the map are listed. There may be others.' : 'This hole has no map, so its hazards are not known.');
   return {
     frontYards: m.green?.front ?? null,

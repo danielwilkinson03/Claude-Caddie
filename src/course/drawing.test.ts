@@ -42,6 +42,12 @@ describe('a course placed on the photo', () => {
     expect(course!.notices).toEqual([expect.stringContaining('few yards off')]);
   });
 
+  it('says which holes were placed for him until he has checked them', () => {
+    const [course] = built(drawing({ holes: { 1: { ...hole(), unchecked: true }, 2: { ...hole(300, 200), unchecked: false } } }));
+    expect(course!.holes.map((h) => !!h.unchecked).slice(0, 2)).toEqual([true, false]);
+    expect(course!.notices.at(-1)).toMatch(/^Hole 1 was placed for you and not checked yet/);
+  });
+
   it('offers a nine once or twice round, and 27 and 36 holes as eighteens', () => {
     const nine = built(drawing({ count: 9, holes: { 1: hole() } }));
     expect(nine.map((c) => [c.id, c.holes.length])).toEqual([['way/1', 9], ['way/1#twice', 18]]);

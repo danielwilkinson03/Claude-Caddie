@@ -227,6 +227,40 @@ try {
   await button('Next hole').click();
   await page.waitForTimeout(300);
   await reads("Hole 3 isn't on the map");
+
+  // A hole that was placed for him, such as from a file, says so until he accepts it.
+  await page.evaluate(() => new Promise((done) => {
+    const open = indexedDB.open('claude-caddie');
+    open.onsuccess = () => {
+      const table = open.result.transaction('docs', 'readwrite').objectStore('docs');
+      table.getAll().onsuccess = (e) => {
+        const saved = e.target.result.find((d) => d.collection === 'courseDrawings');
+        const drawing = JSON.parse(saved.json);
+        drawing.holes[1].unchecked = true;
+        table.put({ ...saved, json: JSON.stringify(drawing) });
+      };
+      table.transaction.oncomplete = () => { open.result.close(); done(); };
+    };
+  }));
+  await page.reload();
+  await button('Previous hole').click();
+  await button('Previous hole').click();
+  await page.getByText('Center, not checked').waitFor();
+  await shot('11-not-checked');
+  await button('Scorecard').click();
+  await button('Main menu').click();
+  await button('Courses', true).click();
+  await reads('Hole 1 was placed for you and not checked yet.');
+  await button(/9 holes · par/).click();
+  await button('Set up holes on the photo').click();
+  await says('Hole 1 was placed for you');
+  await button(/^Hole \d.*All holes/).click();
+  await button('Hole 1, not checked').click();
+  await says('Hole 1 was placed for you, 400 yd long.');
+  await shot('12-check-it');
+  await button("Yes, it's right").click();
+  await button(/^Hole \d.*All holes/).click();
+  await button('Hole 1, placed').waitFor();
   assert.deepEqual(blocked.filter((url) => !/elevation-tiles|3DEPElevation|open-meteo/.test(url)), [], 'nothing here needs a connection');
   assert.deepEqual(crashes, []);
   console.log(`Placing holes check passed. Pictures are in ${out}`);

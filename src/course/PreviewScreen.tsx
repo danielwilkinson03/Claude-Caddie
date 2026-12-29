@@ -219,7 +219,7 @@ function Planner({ course, hole, line, onStep }: { course: Course; hole: CourseH
         </p>
         <HoleHistoryButton courseId={course.id} hole={hole.number} />
       </div>
-      {green ? <GreenNumbers green={measured.green} marked={!hole.green} fromPhoto={hole.fromPhoto} /> : <p className="hm-status">This green isn't on the map, so there are no green distances.</p>}
+      {green ? <GreenNumbers green={measured.green} marked={!hole.green} fromPhoto={hole.fromPhoto} unchecked={hole.unchecked} /> : <p className="hm-status">This green isn't on the map, so there are no green distances.</p>}
       <div className="hm-body">
         <PlanMap
           course={course}
@@ -258,7 +258,7 @@ function Planner({ course, hole, line, onStep }: { course: Course; hole: CourseH
         <p className="muted">
           {spots.length === 0 ? 'Tap the map where you want your shot to finish. ' : spots.length < MAX_SPOTS ? 'Tap to add, drag to move. ' : 'Drag a spot to move it. '}
           {spots.length === 0 && 'Tee markers move from day to day. '}
-          {hole.fromPhoto ? 'Measured from where you placed it on the photo, so it can be a few yards off, and without wind or hills.' : 'Measured on the map, without wind or hills.'}
+          {hole.fromPhoto ? 'Measured from where it was placed on the photo, so it can be a few yards off, and without wind or hills.' : 'Measured on the map, without wind or hills.'}
         </p>
         {spots.length > 0 && (
           <button className="btn" onClick={() => save({ spots: spots.slice(0, -1) })}>

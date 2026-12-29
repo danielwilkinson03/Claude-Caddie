@@ -95,6 +95,8 @@ export interface PlacedHole {
   bends: LatLon[];
   /** The edge of the green, in order, without repeating the first point. */
   green: LatLon[];
+  /** Placed for him, and he hasn't said it's right yet. */
+  unchecked?: boolean;
 }
 
 export interface PlacedHazard {

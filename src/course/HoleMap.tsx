@@ -118,7 +118,7 @@ export function HoleMap(props: HoleMapProps) {
           />
         )}
         <div className="hm-panel" ref={setPanel}>
-          {!status && <GreenNumbers green={green} roughYards={gps.state === 'rough' ? gps.yards : null} marked={!hole?.green} fromPhoto={hole?.fromPhoto} flag={flag && here && green && !green.onGreen ? Math.round(distanceYards(here, flag)) : null} />}
+          {!status && <GreenNumbers green={green} roughYards={gps.state === 'rough' ? gps.yards : null} marked={!hole?.green} fromPhoto={hole?.fromPhoto} unchecked={hole?.unchecked} flag={flag && here && green && !green.onGreen ? Math.round(distanceYards(here, flag)) : null} />}
           <HazardList hazards={hazards} />
         </div>
         {props.roundId && (mapped || mark) && (

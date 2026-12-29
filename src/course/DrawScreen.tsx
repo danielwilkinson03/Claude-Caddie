@@ -114,7 +114,9 @@ function HowMany({ saved, drawing, onBack }: { saved: SavedCourse; drawing: Cour
 function Placer({ saved, courseId, drawing, onBack }: { saved: SavedCourse; courseId: string; drawing: CourseDrawing | undefined; onBack: () => void }) {
   const slots = useMemo(() => slotsOf(saved, courseId, drawing), [saved, courseId, drawing?.count]);
   const holes = drawing?.holes ?? {};
-  const [index, setIndex] = useState(() => Math.max(0, slots.findIndex((s) => !holes[s.key])));
+  /** Not placed, or placed for him and not checked. */
+  const waiting = (s: Slot) => !holes[s.key] || !!holes[s.key]!.unchecked;
+  const [index, setIndex] = useState(() => Math.max(0, slots.findIndex(waiting)));
   const slot = slots[index];
   const placed = slot && holes[slot.key];
   const first = (s: Slot | undefined): Step => (!s ? { name: 'hazards' } : holes[s.key] ? { name: 'placed' } : s.line ? { name: 'green', tee: null } : { name: 'tee' });
@@ -260,8 +262,9 @@ function Placer({ saved, courseId, drawing, onBack }: { saved: SavedCourse; cour
     } else tap(at, screen, toScreen);
   };
 
+  const unchecked = slots.filter((s) => holes[s.key]?.unchecked).length;
   const left = slots.filter((s) => !holes[s.key]);
-  const nextIndex = [...slots.keys()].map((k) => (index + 1 + k) % slots.length).find((i) => !holes[slots[i]!.key]);
+  const nextIndex = [...slots.keys()].map((k) => (index + 1 + k) % slots.length).find((i) => i !== index && waiting(slots[i]!));
   const played = placed && wholeLine(slot!, placed);
   const yards = played && yardsAlong(played);
   const mine = slot && courses.flatMap((c) => c.holes.map((h) => ({ c, h }))).find(({ h }) => h.green?.id === `placed/green/${slot.key}`);
@@ -281,7 +284,7 @@ function Placer({ saved, courseId, drawing, onBack }: { saved: SavedCourse; cour
           ? 'Keep going round the edge, in order.'
           : `${step.lost ? "The app couldn't see the edge here. " : ''}Tap round the edge of the ${NAMES[step.what]}, in order.`
         : '',
-    placed: `Hole ${slot?.label} is ${yards} yd from tee to green. Check that with the scorecard.`,
+    placed: placed?.unchecked ? `Hole ${slot?.label} was placed for you, ${yards} yd long. Are its tee and green right?` : `Hole ${slot?.label} is ${yards} yd from tee to green. Check that with the scorecard.`,
   }[step.name];
 
   return (
@@ -293,7 +296,7 @@ function Placer({ saved, courseId, drawing, onBack }: { saved: SavedCourse; cour
         <button className="btn dr-title" onClick={() => setMenu(true)}>
           <span className="grow">
             {step.name === 'hazards' || !slot ? 'Bunkers and water' : `Hole ${slot.label}`}
-            <small>{left.length ? `${slots.length - left.length} of ${slots.length} holes placed` : 'Every hole placed'}</small>
+            <small>{left.length ? `${slots.length - left.length} of ${slots.length} holes placed` : unchecked ? `${unchecked} of ${slots.length} still to check` : 'Every hole placed'}</small>
           </span>
           <span>All holes</span>
         </button>
@@ -371,8 +374,15 @@ function Placer({ saved, courseId, drawing, onBack }: { saved: SavedCourse; cour
             >
               Place it again
             </button>
-            <button className="btn primary" onClick={() => (nextIndex === undefined ? hazards() : go(nextIndex))}>
-              {nextIndex === undefined ? 'Bunkers, water' : `Hole ${slots[nextIndex]!.label}`}
+            <button
+              className="btn primary"
+              onClick={() => {
+                if (placed.unchecked) changeDrawing(saved, (d) => ({ ...d, holes: { ...d.holes, [slot!.key]: { ...placed, unchecked: false } } }));
+                if (nextIndex === undefined) hazards();
+                else go(nextIndex);
+              }}
+            >
+              {placed.unchecked ? "Yes, it's right" : nextIndex === undefined ? 'Bunkers, water' : `Hole ${slots[nextIndex]!.label}`}
             </button>
           </div>
         </>
@@ -396,8 +406,8 @@ function Placer({ saved, courseId, drawing, onBack }: { saved: SavedCourse; cour
             {slots.map((s, i) => (
               <button
                 key={s.key}
-                className={`card-hole ${holes[s.key] ? 'on' : ''}`}
-                aria-label={`Hole ${s.label}, ${holes[s.key] ? 'placed' : 'not placed'}`}
+                className={`card-hole ${waiting(s) ? '' : 'on'}`}
+                aria-label={`Hole ${s.label}, ${!holes[s.key] ? 'not placed' : waiting(s) ? 'not checked' : 'placed'}`}
                 onClick={() => {
                   setMenu(false);
                   go(i);
