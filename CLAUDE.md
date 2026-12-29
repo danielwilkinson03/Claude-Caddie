@@ -18,7 +18,7 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 - `src/ui/`: the pieces every screen shares. `Tabs.tsx` is the main menu, `TabScreen` a page in it, `Screen` a page opened from one, and `Sheet` a panel within thumb reach. Colours are the variables in `src/styles.css`. Menus are soft blue tiles. The round screen (`.live`) is a full-screen map with floating controls, and orange means playing. Scorecards look like paper ones (`PaperCard`).
 - `src/home/`: the home screen
 - `src/settings.ts`: switches Daniel can turn on or off. Read them with `useSettings()`, and show each in `SettingsScreen.tsx` with `Switch`. Add a switch there only once it does something.
-- `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it. `screenOn.ts` keeps the screen on and over the lock screen (`RoundScreenPlugin` on the phone).
+- `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it. `ShotMap.tsx` is where he taps to show a shot he forgot to mark, and `Debrief.tsx` asks the questions after a round. `screenOn.ts` keeps the screen on and over the lock screen (`RoundScreenPlugin` on the phone).
 - `src/clubs/`: the bag, club distances and the club suggestion
 - `src/course/`: course maps, course downloads and distance calculation. `geo.ts` is the maths, `osm.ts` reads OpenStreetMap data, `distances.ts` decides what can honestly be shown. Saved courses are raw map data (`pack.ts`), so better reading needs no migration. `PreviewScreen.tsx` is for looking at a course before playing it: it never uses GPS, `plan.ts` is its maths, and plans are saved as `holePlans` by the map's own hole id. `picture.tsx` has the drawing it shares with the in-round map. `photos.ts` saves aerial photos of each course as files on the phone, outside `src/storage/` and backups, and places them under the map; the drawn map shows where there is no photo. Photos are only a picture: distances always come from the map data. `notes.ts` holds what Daniel adds himself (pars, marked greens, ratings, courses without a map), kept apart from the map so a new download never replaces it.
 - `src/claude/`: Ask Claude, the phone's side of the Claude connection, and the optional paid chat. `gameData.ts` is everything Claude is told.
@@ -36,7 +36,7 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 ### Distances and advice
 - Never show an estimated or guessed distance as if it were measured. When GPS accuracy is poor or course data is missing, say so on screen.
 - Calculate distances in app code from GPS and course data. Never display a distance that Claude came up with.
-- Any field that holds a distance for Claude has "Yards" in its name. The in-app chat removes every other distance from answers.
+- Any field that holds a distance for Claude has "Yards" in its name. The in-app chat removes every other distance from answers, except numbers Daniel gave himself: what he typed, his answers after a round, and how long a first putt looked.
 - Cover distance calculations with automated tests.
 
 ### On the course

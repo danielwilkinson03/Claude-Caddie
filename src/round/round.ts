@@ -1,6 +1,6 @@
-import { distanceYards } from '../course/geo';
+import { distanceYards, progress, projectionAt } from '../course/geo';
 import { isAccurate } from '../gps/gps';
-import type { CourseSummary, GpsFix, HoleScore, Round, Shot } from '../types';
+import type { CourseSummary, Debrief, FirstPutt, GpsFix, HoleScore, LatLon, Round, Shot } from '../types';
 
 /** Pure changes to a round. Each returns a new round, which the caller saves. */
 
@@ -27,6 +27,7 @@ export function setScore(round: Round, hole: number, change: Partial<HoleScore>)
   const next = { ...scoreOf(round, hole), ...change };
   // Putts are part of the strokes, so they can never be more than them.
   if (next.strokes !== null && next.putts !== null && next.putts > next.strokes) next.putts = next.strokes;
+  if (!next.putts) delete next.firstPutt;
   return { ...round, scores: { ...round.scores, [hole]: next } };
 }
 
@@ -119,6 +120,72 @@ export function countedScore(round: Round, hole: number): number | null {
   const marked = shotsOn(round, hole).length;
   return marked && putts !== null ? marked + putts + penalties : null;
 }
+
+/**
+ * How many shots he took but didn't mark on a hole: the score, less putts, penalties and marked shots. Below zero when
+ * more were marked than the score allows. Null when the score or putts are missing, because then nobody can tell.
+ */
+export function missingShots(round: Round, hole: number): number | null {
+  const { strokes, putts, penalties } = scoreOf(round, hole);
+  return strokes === null || putts === null ? null : strokes - putts - penalties - shotsOn(round, hole).length;
+}
+
+/** The holes with shots he didn't mark, in the order he played them. */
+export const holesMissingShots = (round: Round) =>
+  round.holes
+    .map((h) => ({ hole: h.number, missing: missingShots(round, h.number) ?? 0 }))
+    .filter((h) => h.missing > 0);
+
+/**
+ * Puts a shot where he says he hit it from, which is also where the shot before finished. It never counts as measured.
+ * The shot moves to the place in the order that fits the hole's `line`.
+ */
+export function showShot(round: Round, id: string, spot: LatLon, line: LatLon[], now: number): Round {
+  const shot = round.shots.find((s) => s.id === id);
+  // A position from GPS is better than one from memory.
+  if (!shot || (shot.start && !shot.start.tapped)) return round;
+  const flat = projectionAt(line[0]!);
+  const xy = line.map(flat.toXY);
+  const along = (p: LatLon) => progress(flat.toXY(p), xy);
+  const without = removeShot(round, id);
+  const next = shotsOn(without, shot.hole).find((s) => s.start && along(s.start) > along(spot));
+  const inPlace = insertShot(without, id, shot.hole, next?.id ?? null, now);
+
+  const start: GpsFix = { lat: spot.lat, lon: spot.lon, accuracyM: 0, at: now, tapped: true };
+  const onHole = shotsOn(inPlace, shot.hole);
+  const index = onHole.findIndex((s) => s.id === id);
+  const before = onHole[index - 1];
+  const follows = before && !before.endMarked && (!before.end || before.end.tapped);
+  const { end, at } = onHole[index]!;
+  return {
+    ...inPlace,
+    shots: inPlace.shots.map((s) =>
+      s.id === id ? { ...shot, start, end: shot.endMarked ? shot.end : end, at } : follows && s === before ? { ...s, end: start } : s,
+    ),
+  };
+}
+
+/** Adds a forgotten shot where he tapped. */
+export const insertShotAt = (round: Round, id: string, hole: number, spot: LatLon, line: LatLon[], now: number) =>
+  showShot(insertShot(round, id, hole, null, now), id, spot, line, now);
+
+export const FIRST_PUTTS: Record<FirstPutt, string> = {
+  under5: 'under 5 feet',
+  '5to10': '5 to 10 feet',
+  '10to20': '10 to 20 feet',
+  '20to40': '20 to 40 feet',
+  over40: 'over 40 feet',
+};
+
+export const DEBRIEF: { key: keyof Debrief; question: string }[] = [
+  { key: 'feltGood', question: 'What felt good?' },
+  { key: 'costMe', question: 'What cost you strokes?' },
+  { key: 'howIWas', question: 'How were you playing? Tired, sore, relaxed?' },
+];
+
+/** The questions he answered, leaving out any he skipped. */
+export const answersOf = (round: Round) =>
+  DEBRIEF.map(({ key, question }) => ({ question, answer: round.debrief?.[key].trim() ?? '' })).filter((a) => a.answer);
 
 /** The round in progress: the newest unfinished one. */
 export const activeRound = (rounds: Round[]) =>
