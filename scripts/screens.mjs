@@ -192,6 +192,38 @@ await see('Waiting for a good GPS reading');
 await shot('10-weak-gps');
 await see("this shot can't be measured");
 
+// The volume button does nothing until he turns it on. Then it works without looking, and a slip is easy to undo.
+const volume = () => page.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'AudioVolumeUp' })));
+const sheets = () => page.getByRole('dialog').count();
+await volume();
+await page.waitForTimeout(200);
+assert.equal(await sheets(), 0, 'the volume button is off to begin with');
+await tap('Scorecard');
+await tap('Main menu');
+await tap('Settings');
+await page.getByRole('switch', { name: 'Mark shots with the volume button' }).tap();
+await shot('10a-settings-switches');
+await tap('Back');
+await volume();
+await tap('Resume round');
+await see('Shot 1');
+await volume();
+await see('Shot 2 marked');
+await volume(); // Pressed twice by mistake.
+await shot('10a-volume-button');
+await tap('Remove this shot');
+await see('Shot 1 · Driver');
+await page.waitForTimeout(3000);
+await volume();
+await see('Shot 2 marked');
+await tap('Remove this shot');
+await tap('Scorecard');
+await tap('Main menu');
+await tap('Settings');
+await page.getByRole('switch', { name: 'Mark shots with the volume button' }).tap();
+await tap('Back');
+await tap('Resume round');
+
 // Leaving mid-round: the menus are all there, and the way back is on every one of them.
 await tap('Scorecard');
 await tap('Main menu');

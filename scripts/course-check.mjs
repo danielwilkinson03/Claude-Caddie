@@ -364,6 +364,89 @@ try {
   await reads('No map for this course');
   await finish();
 
+  // Reaching the next tee changes holes, and asks for a score he forgot.
+  // The simulated GPS only reports when it is set, so set it every second as the phone would.
+  const stay = async (seconds, ...where) => {
+    for (let i = 0; i < seconds; i++) {
+      await context.setGeolocation(spot(...where));
+      await page.waitForTimeout(1000);
+    }
+  };
+  const smallWindows = async (name) => {
+    for (const [width, height] of [[360, 640], [412, 520], [412, 450]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(300);
+      const dock = await page.locator('.dock').boundingBox();
+      await shot(`${name}-${width}x${height}`);
+      for (const number of await page.locator('div.hm-green b').all()) {
+        const box = await number.boundingBox();
+        assert.ok(box.y + box.height <= dock.y, `the ${width}x${height} window hides a distance after moving on`);
+      }
+    }
+    await page.setViewportSize({ width: 412, height: 870 });
+  };
+  const onHole = (n) => page.locator('.hole-name').getByText(`Hole ${n}`, { exact: true }).waitFor();
+  await page.getByText('Start round').click();
+  await button('Example Links of the').click();
+  await onHole(1);
+  await stand(0);
+  await stay(2, 400);
+  await stay(6, 400, 200);
+  await page.getByText('Moved to hole 2. Hole 1 has no score.').waitFor();
+  await onHole(2);
+  await stand(400, 200);
+  await reads('Center 160');
+  await fits('21-moved-to-next-hole');
+  await smallWindows('21-window');
+  await button('Add score').click();
+  await page.getByLabel('Hole 1 score').waitFor();
+  await button('5 strokes').click();
+  await fits('22-missed-score');
+  await button('Back to hole 2').click();
+  // Taking it back sticks, even though he is still standing on that tee.
+  await button('Back to hole 1').click();
+  await stay(6, 400, 200);
+  await onHole(1);
+  await stand(400, 100);
+  await stay(6, 400, 200);
+  await onHole(2);
+  assert.equal(await page.getByText('has no score').count(), 0);
+  // The third tee without going near the second green: it asks, and a shot already marked there goes along.
+  await stay(6, 0, 400);
+  await page.getByText('Are you on the hole 3 tee?').waitFor();
+  await onHole(2);
+  await fits('23-asks');
+  await button('Not yet').click();
+  await stay(6, 0, 400);
+  assert.equal(await page.getByText('Are you on the hole 3 tee?').count(), 0);
+  await stand(100, 300);
+  await stay(6, 0, 400);
+  await page.getByText('Are you on the hole 3 tee?').waitFor();
+  await page.getByText('Mark shot').click();
+  await button('Close').click();
+  await button('Go to hole 3').click();
+  await onHole(3);
+  await page.getByText('Hole 2 has no score.').waitFor();
+  await page.getByText('Shot 1').waitFor();
+  await fits('24-took-the-shot-along');
+  await page.getByText('Mark shot').click();
+  await button('Close').click();
+  await stay(2, 100, 400);
+  await fits('25-still-no-score');
+  await smallWindows('25-window');
+  await finish();
+  // With the switch off, it leaves the holes to him.
+  await button('Settings').click();
+  await page.getByRole('switch', { name: 'Move to the next hole by itself' }).click();
+  await button('Back').click();
+  await page.getByText('Start round').click();
+  await button('Example Links of the').click();
+  await stand(400);
+  await stay(6, 400, 200);
+  await onHole(1);
+  await finish();
+  assert.deepEqual(needed(), [], 'a round must not need a connection');
+
   // He can't remove a course while playing it.
   await page.getByText('Start round').click();
   await button('Example Meadow').click();

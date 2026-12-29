@@ -137,6 +137,27 @@ export function removeShot(round: Round, id: string): Round {
   };
 }
 
+/**
+ * Makes `to` the current hole, taking along the shots marked on `from` since a time, because they were hit from the next
+ * tee. A shot that seemed to end where the first of them began no longer does.
+ */
+export function moveOn(round: Round, from: number, to: number, since: number): Round {
+  const first = shotsOn(round, from).find((s) => s.at >= since);
+  if (!first) return { ...round, currentHole: to };
+  const taken = shotsOn(round, from).filter((s) => s.at >= since);
+  const onHole = shotsOn(round, from);
+  const before = onHole[onHole.indexOf(first) - 1];
+  // Going back joins them up again, as if they had been marked there.
+  const last = shotsOn(round, to).at(-1);
+  const shots = round.shots
+    .filter((s) => !taken.includes(s))
+    .map((s) => {
+      if (s === before && !s.endMarked && s.end?.at === first.start?.at) return { ...s, end: null };
+      return s === last && !s.end ? { ...s, end: first.start } : s;
+    });
+  return { ...round, currentHole: to, shots: [...shots, ...taken.map((s) => ({ ...s, hole: to }))] };
+}
+
 export type Measured = { yards: number } | { yards: null; why: 'open' | 'no-gps' | 'weak-gps' | 'tapped' };
 
 /** A length only when both ends were accurate. Otherwise the reason there isn't one. */

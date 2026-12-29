@@ -1,12 +1,17 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { useEffect } from 'react';
 
 interface RoundScreenPlugin {
   /** Shows the app over the lock screen, and holds off the phone's screen timeout. */
   set(options: { overLock: boolean; stayOn: boolean }): Promise<void>;
+  /** Quick presses of a volume button. While anything is listening, the buttons don't change the volume. */
+  addListener(event: 'volume', onPress: () => void): Promise<PluginListenerHandle>;
 }
 
-const RoundScreenPhone = registerPlugin<RoundScreenPlugin>('RoundScreen');
+export const RoundScreenPhone = registerPlugin<RoundScreenPlugin>('RoundScreen');
+
+/** Sent to the page when a button on the phone is used, which counts as touching the screen. */
+export const PRESSED = 'phone-button';
 
 /** Long enough to walk up, look and choose a club. Always on would drain the battery before the 18th. */
 export const STAY_ON_MS = 2 * 60_000;
@@ -45,11 +50,13 @@ export function holdScreen(page: Pick<Document, 'visibilityState' | 'addEventLis
   const seen = () => page.visibilityState === 'visible' && apply();
   apply();
   page.addEventListener('pointerdown', touch);
+  page.addEventListener(PRESSED, touch);
   page.addEventListener('visibilitychange', seen);
   return () => {
     clearTimeout(dim);
     clearTimeout(lock);
     page.removeEventListener('pointerdown', touch);
+    page.removeEventListener(PRESSED, touch);
     page.removeEventListener('visibilitychange', seen);
     set(false, false);
   };

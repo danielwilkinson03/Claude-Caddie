@@ -1,23 +1,40 @@
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { bagOf, describeSource, lengthsByClub, suggestClub } from '../clubs/clubs';
 import { ConditionsLine, isTooWindy, usePlaysLike } from '../conditions';
 import { HoleMap } from '../course';
 import { currentGps, isAccurate, retryGps, useGps, WAIT_MS, waitForFix, type GpsState } from '../gps/gps';
 import { newId, store, useDoc, useList } from '../storage/store';
+import { useSettings } from '../settings';
 import type { Round } from '../types';
 import { useBack } from '../ui/back';
 import { Icon } from '../ui/icons';
+import { useRemembered } from '../ui/remember';
 import { Sheet } from '../ui/Sheet';
 import {
-  addShot, changeShot, measure, neighbour, placeShot, removeShot, scoreOf, shotsOn, toPar, totals,
+  addShot, changeShot, measure, moveOn, neighbour, placeShot, removeShot, scoreOf, shotsOn, toPar, totals,
 } from './round';
 import { HoleNine, Scorecard } from './Scorecard';
 import { ScoreFields } from './ScoreFields';
 import { ClubGrid, describeLength, ShotsPanel } from './ShotList';
+import { useNextHole } from './useNextHole';
 import { useScreenOn } from './screenOn';
+import { useVolumeButton } from './volumeButton';
 
-type Panel = null | 'score' | 'card' | 'shots' | { club: string };
+type Panel = null | 'score' | 'card' | 'shots' | { club: string; byButton?: boolean } | { missed: number };
+
+/** The last time the app changed holes for him. */
+interface Moved {
+  roundId: string;
+  from: number;
+  to: number;
+  at: number;
+  /** Shots from this time on moved with him. */
+  teeTime: number;
+}
+
+/** He can't hit twice this quickly, so a second press of the volume button is a slip. */
+const SLIP_MS = 3_000;
 
 interface Props {
   roundId: string;
@@ -37,6 +54,10 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
   const rounds = useList('rounds');
   const [panel, setPanel] = useState<Panel>(null);
   const [target, setTarget] = useState<{ hole: number; yards: number | null }>({ hole: 0, yards: null });
+  const [moved, setMoved] = useRemembered<Moved | null>('moved-hole', null);
+  const markedAt = useRef(0);
+  const { volumeButtonMarksShot } = useSettings();
+  const arrival = useNextHole(round, gps.fix);
   useBack(onExit);
   useScreenOn();
 
@@ -58,24 +79,50 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
     if (latest) void store.put('rounds', round.id, change(latest));
   };
   const goTo = (to: number | null) => {
-    if (to !== null) update((r) => ({ ...r, currentHole: to }));
+    if (to !== null && to !== number) {
+      arrival.choose(to);
+      update((r) => ({ ...r, currentHole: to }));
+    }
     setPanel(null);
   };
+  /** Follows him to the next tee, with any shot he already hit there. Gives the hole he is now on. */
+  const followHim = (): number => {
+    const to = arrival.next!;
+    setMoved({ roundId: round.id, from: number, to, at: Date.now(), teeTime: arrival.teeTime });
+    update((r) => moveOn(r, number, to, arrival.teeTime));
+    return to;
+  };
+  const undoMove = ({ from, to, teeTime }: Moved) => {
+    arrival.choose(from);
+    update((r) => moveOn(r, to, from, teeTime));
+    setMoved(null);
+  };
+  // Never change holes under an open scorecard or score, or the next tap would land on the wrong hole.
+  const free = panel === null || (typeof panel === 'object' && 'club' in panel);
+  useEffect(() => {
+    if (arrival.verdict === 'go' && free) followHim();
+  });
   const finish = () => {
     update((r) => ({ ...r, finishedAt: Date.now() }));
     onFinish();
   };
 
-  const markShot = () => {
-    void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined);
+  const markShot = (byButton = false) => {
+    if (byButton && Date.now() - markedAt.current < SLIP_MS) return;
+    markedAt.current = Date.now();
+    // The button is pressed without looking, so its buzz has to be felt through a glove.
+    void (byButton ? Haptics.vibrate({ duration: 300 }) : Haptics.impact({ style: ImpactStyle.Medium })).catch(() => undefined);
+    const on = arrival.verdict === 'go' ? followHim() : number;
     const id = newId();
     const now = currentGps();
     const good = now.status === 'ok' ? now.fix : null;
     // Saved before anything else. If GPS is still warming up, the position is filled in when it settles.
-    update((r) => addShot(r, id, number, good, Date.now()));
+    update((r) => addShot(r, id, on, good, Date.now()));
     if (!good) void waitForFix().then((fix) => fix && update((r) => placeShot(r, id, fix)));
-    if (bag.length) setPanel({ club: id });
+    // A press in a pocket must be easy to take back, so the button always shows what it did.
+    if (bag.length || byButton) setPanel({ club: id, byButton });
   };
+  useVolumeButton(volumeButtonMarksShot, () => markShot(true));
 
   const ballIsHere = (shotId: string) => {
     const now = currentGps();
@@ -93,6 +140,13 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
     const settling = !last.start && Date.now() - last.at <= WAIT_MS;
     return settling ? 'Waiting for a good GPS reading' : "GPS was too weak here, so this shot can't be measured";
   };
+  const asking = arrival.verdict === 'ask';
+  const justMoved = moved?.roundId === round.id && moved.to === number ? moved : null;
+  const canUndo = justMoved && !shots.some((s) => s.at > justMoved.at);
+  const missed = justMoved && scoreOf(round, justMoved.from).strokes === null ? justMoved.from : null;
+  const clubPanel = panel !== null && typeof panel === 'object' && 'club' in panel ? panel : null;
+  const clubShot = clubPanel && round.shots.find((s) => s.id === clubPanel.club);
+  const missedHole = panel !== null && typeof panel === 'object' && 'missed' in panel ? round.holes.find((h) => h.number === panel.missed) : null;
   const lastClub = last && clubs.find((c) => c.id === last.club)?.name;
 
   return (
@@ -146,7 +200,42 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
 
         <ConditionsLine round={round} hole={number} playsLike={playsLike} />
 
-        {last && (
+        {asking ? (
+          <div className="next-hole" role="status">
+            <b>Are you on the hole {arrival.next} tee?</b>
+            <div className="row">
+              <button className="btn" onClick={followHim}>
+                Go to hole {arrival.next}
+              </button>
+              <button className="btn" onClick={() => arrival.choose(number)}>
+                Not yet
+              </button>
+            </div>
+          </div>
+        ) : (
+          (canUndo || missed !== null) && (
+            <div className={`next-hole ${canUndo && missed !== null ? '' : 'one'}`} role="status">
+              <b>
+                {canUndo && `Moved to hole ${number}. `}
+                {missed !== null && `Hole ${missed} has no score.`}
+              </b>
+              <div className="row">
+                {missed !== null && (
+                  <button className="btn" onClick={() => setPanel({ missed })}>
+                    Add score
+                  </button>
+                )}
+                {canUndo && (
+                  <button className="btn" onClick={() => undoMove(justMoved)}>
+                    Back to hole {justMoved.from}
+                  </button>
+                )}
+              </div>
+            </div>
+          )
+        )}
+
+        {last && !asking && (
           <div className="row last-shot">
             <button className="btn item grow" onClick={() => setPanel('shots')}>
               <span className="grow">
@@ -171,7 +260,7 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
         )}
 
         <footer className="row actions">
-          <button className="btn primary" onClick={markShot}>
+          <button className="btn primary" onClick={() => markShot()}>
             <Icon name="mark" />
             Mark shot
           </button>
@@ -198,6 +287,14 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
           </button>
         </Sheet>
       )}
+      {missedHole && (
+        <Sheet title={`Hole ${missedHole.number} score`} onClose={() => setPanel(null)}>
+          <ScoreFields round={round} hole={missedHole} update={update} />
+          <button className="btn primary" onClick={() => setPanel(null)}>
+            Back to hole {number}
+          </button>
+        </Sheet>
+      )}
       {panel === 'card' && (
         <Sheet title="Scorecard" onClose={() => setPanel(null)}>
           <Scorecard round={round} onHole={goTo} />
@@ -212,21 +309,24 @@ function ActiveRound({ round, onExit, onFinish, onAskClaude }: Props & { round: 
           <ShotsPanel round={round} hole={number} clubs={clubs} update={update} />
         </Sheet>
       )}
-      {panel !== null && typeof panel === 'object' && (
-        <Sheet title="Which club?" onClose={() => setPanel(null)}>
+      {clubPanel && clubShot && (
+        <Sheet
+          title={clubPanel.byButton ? `Shot ${shotsOn(round, clubShot.hole).indexOf(clubShot) + 1} marked` : 'Which club?'}
+          onClose={() => setPanel(null)}
+        >
           <ClubGrid
             clubs={bag}
-            chosen={round.shots.find((s) => s.id === panel.club)?.club ?? null}
-            suggested={panel.club === last?.id ? suggested : null}
+            chosen={clubShot.club}
+            suggested={clubShot === last ? suggested : null}
             onPick={(club) => {
-              update((r) => changeShot(r, panel.club, { club: club.id }));
+              update((r) => changeShot(r, clubShot.id, { club: club.id }));
               setPanel(null);
             }}
           />
           <button
             className="btn quiet danger"
             onClick={() => {
-              update((r) => removeShot(r, panel.club));
+              update((r) => removeShot(r, clubShot.id));
               setPanel(null);
             }}
           >
