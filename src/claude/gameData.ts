@@ -86,6 +86,7 @@ const NO_LENGTH = {
   open: 'still open: the ball has not been marked where it stopped',
   'no-gps': 'no GPS position',
   'weak-gps': 'GPS was too weak to measure',
+  tapped: 'he showed one end on the map himself',
 };
 
 function describeShots(shots: Shot[], clubs: Club[]) {

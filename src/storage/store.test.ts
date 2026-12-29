@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import saved from '../../test/fixtures/saved-v1.json';
 import savedV2 from '../../test/fixtures/saved-v2.json';
+import savedV3 from '../../test/fixtures/saved-v3.json';
 import { shotLength, totals } from '../round/round';
 import type { Backend, Doc } from './backend';
 import { migrate, NewerDataError, type Migration } from './migrations';
@@ -98,18 +99,21 @@ describe('updates', () => {
     expect(shotLength(round.shots[0]!)).toEqual({ yards: 145 });
   });
 
-  it('changes nothing in version 1 data when moving to version 3', async () => {
+  it('changes nothing in version 1 data when moving to the latest version', async () => {
     const backend = fakeBackend(v1Docs());
     await new Store(backend).open();
-    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":3}' });
+    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":4}' });
     for (const doc of v1Docs().slice(1)) expect(backend.docs).toContainEqual(doc);
   });
 
-  it('changes nothing in version 2 data when moving to version 3', async () => {
-    const before = savedV2.docs.map(({ collection, id, value }) => ({ collection, id, json: JSON.stringify(value) }));
-    const backend = fakeBackend([{ collection: 'meta', id: 'schema', json: '{"version":2}' }, ...before]);
+  it.each([
+    [2, savedV2],
+    [3, savedV3],
+  ])('changes nothing in version %i data when moving to the latest version', async (version, file) => {
+    const before = file.docs.map(({ collection, id, value }) => ({ collection, id, json: JSON.stringify(value) }));
+    const backend = fakeBackend([{ collection: 'meta', id: 'schema', json: JSON.stringify({ version }) }, ...before]);
     await new Store(backend).open();
-    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":3}' });
+    expect(backend.docs).toContainEqual({ collection: 'meta', id: 'schema', json: '{"version":4}' });
     expect(backend.docs).toHaveLength(before.length + 1);
     for (const doc of before) expect(backend.docs).toContainEqual(doc);
   });
@@ -177,6 +181,40 @@ describe('backups', () => {
     const value = { id: '7', tee: null, spots: [{ lat: 0.01, lon: 0.01 }], ...broken };
     const docs = [{ collection: 'holePlans', id: '7', value }];
     await expect(store.importAll({ app: 'claude-caddie', version: 3, exportedAt: 0, docs })).rejects.toThrow('damaged');
+  });
+
+  const v4 = (collection: string, id: string, value: unknown) =>
+    ({ app: 'claude-caddie', version: 4, exportedAt: 0, docs: [{ collection, id, value }] }) as ExportFile;
+  const round = savedV3.docs.find((d) => d.collection === 'rounds')!.value;
+  const group = { players: [{ id: 'p', name: 'Sam', strokesGiven: 4 }], scores: { p: { 1: 5 } }, myStrokesGiven: 0, games: ['skins'] };
+
+  it.each([
+    ['rounds', 'r1', { ...round, scores: { 1: { strokes: 5, putts: 2, penalties: 0, firstPutt: '10to20' } }, flags: { 1: { lat: 0.01, lon: 0.01 } } }],
+    ['rounds', 'r1', { ...round, debrief: { feltGood: 'Putting', costMe: '', howIWas: '' }, group }],
+    ['goals', 'current', { id: 'current', kind: 'score', target: 89, focus: 'approach', setAt: 1 }],
+    ['advice', 'a', { id: 'a', kind: 'hole', text: 'Lay up.', courseId: 'way/1', hole: 1, savedAt: 1 }],
+    ['greenSlopes', 'way/1', { id: 'way/1', format: 1, fetchedAt: 1, greens: { 1: { downhillDeg: 180, percent: 2 }, 2: null } }],
+    ['settings', 'app', { volumeButtonMarksShot: true }],
+  ])('restores what version 4 adds: %s %s', async (collection, id, value) => {
+    const store = new Store(fakeBackend());
+    await store.open();
+    await store.importAll(v4(collection, id, value));
+    expect(store.get(collection, id)).toEqual(value);
+  });
+
+  it.each([
+    ['rounds', 'r1', { ...round, scores: { 1: { strokes: 5, putts: 2, penalties: 0, firstPutt: 'long' } } }],
+    ['rounds', 'r1', { ...round, flags: { 1: null } }],
+    ['rounds', 'r1', { ...round, debrief: {} }],
+    ['rounds', 'r1', { ...round, group: { ...group, scores: { p: { 1: 'five' } } } }],
+    ['goals', 'current', { id: 'current', kind: 'score', target: null, focus: null, setAt: 1 }],
+    ['advice', 'a', { id: 'a', kind: 'hole', savedAt: 1 }],
+    ['greenSlopes', 'way/1', { id: 'way/1', format: 1, fetchedAt: 1 }],
+    ['settings', 'app', { nextHoleByItself: 'yes' }],
+  ])('refuses damaged version 4 data: %s %s', async (collection, id, value) => {
+    const store = new Store(fakeBackend());
+    await store.open();
+    await expect(store.importAll(v4(collection, id, value))).rejects.toThrow('damaged');
   });
 
   it('round-trips', async () => {

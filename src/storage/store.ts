@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { useSyncExternalStore } from 'react';
-import type { Club, CourseNotes, HolePlan, Round } from '../types';
+import type { Advice, Club, CourseNotes, Goal, GreenSlopes, HolePlan, Round, Settings } from '../types';
 import type { Backend, Changes, Doc } from './backend';
 import { META, migrate, migrations, type Migration } from './migrations';
 import { nativeBackend } from './nativeBackend';
@@ -13,6 +13,10 @@ export interface Collections {
   clubs: Club;
   courseNotes: CourseNotes;
   holePlans: HolePlan;
+  goals: Goal;
+  advice: Advice;
+  greenSlopes: GreenSlopes;
+  settings: Partial<Settings>;
 }
 
 type Value<C extends string> = C extends keyof Collections ? Collections[C] : unknown;

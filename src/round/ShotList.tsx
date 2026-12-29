@@ -4,7 +4,12 @@ import { newId } from '../storage/store';
 import type { Club, Round, Shot } from '../types';
 import { changeShot, insertShot, removeShot, shotLength, shotsOn } from './round';
 
-const WHY = { open: 'No end marked', 'no-gps': 'No GPS, so no distance', 'weak-gps': 'GPS too weak to measure' };
+const WHY = {
+  open: 'No end marked',
+  'no-gps': 'No GPS, so no distance',
+  'weak-gps': 'GPS too weak to measure',
+  tapped: 'Shown on the map, so not measured',
+};
 
 export function describeLength(shot: Shot): string {
   const length = shotLength(shot);
