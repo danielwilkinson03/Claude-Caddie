@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StartOutlook } from '../conditions/StartOutlook';
 import { CoursePicker, ownCourse, playingOrder, teeFor } from '../course';
 import { GroupForm, lastGroup } from '../games';
 import { tidyGroup } from '../games/games';
@@ -26,6 +27,7 @@ export function StartScreen({ onBack, onStart }: { onBack: () => void; onStart: 
 
   return (
     <Screen title="Start round" onBack={onBack}>
+      <StartOutlook />
       <Switch
         label="Playing with others"
         about="Keep their scores and play side games"
