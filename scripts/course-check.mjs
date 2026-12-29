@@ -44,6 +44,7 @@ try {
   let online = false;
   let held = null; // While set, the search waits for it before failing.
   const blocked = [];
+  const forecastsAsked = [];
   await context.route((url) => url.hostname !== 'localhost', async (route) => {
     if (!online) {
       if (route.request().url().includes('nominatim')) await held;
@@ -56,6 +57,12 @@ try {
       return route.fulfill({ body: fakePhoto(url, drawn, pointInRing), contentType: 'image/jpeg', headers });
     const tile = url.pathname.match(/terrarium\/14\/\d+\/(\d+)\.png$/);
     if (tile) return route.fulfill({ body: heightTile(+tile[1]), contentType: 'image/png', headers });
+    if (url.searchParams.has('hourly')) {
+      forecastsAsked.push(url.href);
+      const hour = Math.floor(Date.now() / 3_600_000) * 3600;
+      const chances = [0, 10, 30, 45, 80, 20, 0, 0];
+      return route.fulfill({ json: { hourly: { time: chances.map((_, i) => hour + i * 3600), precipitation_probability: chances } }, headers });
+    }
     if (url.hostname === 'api.open-meteo.com') {
       const time = Math.floor(Date.now() / 1000) - 5 * 60;
       return route.fulfill({
@@ -93,6 +100,13 @@ try {
   await page.getByText('Download', { exact: true }).click();
   await page.getByText('Play', { exact: true }).waitFor();
   await page.getByText('Satellite photos saved').waitFor({ timeout: 60_000 });
+  // Rain and sunset show before a round, for a rounded position only.
+  const outlook = page.locator('.outlook');
+  await outlook.getByText(/^Rain likely from \d+ [AP]M$/).waitFor();
+  assert.match(await outlook.innerText(), /Up to 80% chance in the next 4½ hours, possible from \d+ [AP]M\s+(Sunset|The sun set at) \d+(:\d\d)? [AP]M/);
+  assert.ok(forecastsAsked.every((u) => /latitude=-?\d+\.\d\d&longitude=-?\d+\.\d\d&/.test(u)), 'only a rounded position is sent');
+  const panelHeight = async () => (await outlook.boundingBox()).height;
+  const withRain = await panelHeight();
   await shot('2-downloaded');
   await button('Back').click(); // Heights still arrive after he leaves.
 
@@ -113,8 +127,18 @@ try {
   blocked.length = 0;
   await page.reload();
   await page.getByText('Start round').click();
+  await outlook.getByText("Couldn't get the forecast").waitFor();
+  assert.equal(await panelHeight(), withRain, 'a rain warning must not move the courses');
+  const playAt = await page.getByText('Play', { exact: true }).boundingBox();
+  await context.setOffline(true);
+  await outlook.getByText('No connection to check the forecast').waitFor();
+  assert.match(await outlook.innerText(), /Rain unknown[^]*(Sunset|The sun set at) \d/, 'sunset needs no connection');
+  assert.deepEqual(await page.getByText('Play', { exact: true }).boundingBox(), playAt, 'the courses must not move');
+  await shot('2b-rain-unknown');
+  await context.setOffline(false);
   await page.getByText('Play', { exact: true }).click();
   await stand(0);
+  assert.equal(await outlook.count(), 0, 'nothing about rain or sunset during a round');
   await reads('Front 385', 'Center 400', 'Back 415', 'Water right 152 clear 205', '2 bunkers left');
   assert.ok(await page.locator('.hm-photo').count(), 'photos show without a connection');
   const inPanel = (scale) => page.locator('div.hm-green').evaluate((panel, scale) => {
@@ -278,6 +302,20 @@ try {
     await page.waitForTimeout(300); // Saving finishes just after the tap, and some steps reload the page next.
   };
   await page.goto('http://localhost:4198/');
+  // The same page late in the afternoon (the made-up course is at 40 degrees west), and after dark.
+  for (const [name, time, words] of [
+    ['8b-short-of-daylight', '2026-10-15T16:20:00Z', /Time for about \d+ holes at 15 minutes a hole/],
+    ['8c-after-dark', '2026-10-15T22:30:00Z', /No daylight left today/],
+  ]) {
+    const later = await context.newPage();
+    await later.clock.install({ time: new Date(time) });
+    await later.goto('http://localhost:4198/');
+    await later.getByText('Start round').click();
+    await later.locator('.outlook').getByText(words).waitFor();
+    assert.ok(await later.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} is too wide`);
+    await later.screenshot({ path: join(out, `${name}.png`) });
+    await later.close();
+  }
   await page.getByText('Start round').click();
   await button('Options for').click();
   await fits('9-options');
