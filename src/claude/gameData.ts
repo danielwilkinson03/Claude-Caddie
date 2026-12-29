@@ -1,3 +1,5 @@
+import { missesForClaude, missPatterns } from '../clubs/misses';
+import { holeHistory, historyForClaude } from '../course/history';
 import { answersOf, FIRST_PUTTS, shotLength } from '../round/round';
 import { formatIndex, handicap } from '../stats/handicap';
 import {
@@ -10,12 +12,14 @@ import type { Club, Round, Shot } from '../types';
 // relies on it), and GPS positions never leave the phone.
 
 export function clubStats(clubs: Club[], rounds: Round[]) {
+  const misses = missPatterns(clubs, rounds);
   return clubSpreads(clubs, rounds).map(({ club, shots, enough, yards }) => ({
     club: club.name,
     enteredCarryYards: club.carryYards,
     measuredShots: shots,
     enoughShotsToTrust: enough,
     ...(yards && { medianTotalYards: yards.median, middleHalfFromYards: yards.from, middleHalfToYards: yards.to }),
+    missPattern: missesForClaude(misses.get(club.id)),
   }));
 }
 
@@ -144,6 +148,7 @@ export function currentHole(round: Round, holeNumber: number, clubs: Club[], rou
       round.shots.filter((s) => s.hole === holeNumber),
       clubs,
     ),
+    historyOnThisHole: historyForClaude(holeHistory(round.courseId, holeNumber, rounds)),
     clubs: clubStats(clubs, rounds),
   };
 }

@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ask, checkKey, createClient, sendable, type AskOptions, type ProblemKind } from './api';
 import { chatLines, knownDistances, questionMessage } from './chat';

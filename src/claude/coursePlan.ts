@@ -1,13 +1,13 @@
 import { bagOf, clubDistance, isPutter, lengthsByClub, type ClubDistance } from '../clubs/clubs';
 import { measureHole } from '../course/distances';
 import { densify, dist, distanceYards, progress, projectionAt, YARDS_PER_METRE } from '../course/geo';
+import { historyForClaude, holeHistory } from '../course/history';
 import { hazardName } from '../course/holeDistances';
 import { markOf, withNotes } from '../course/notes';
 import type { Course, CourseHole } from '../course/osm';
 import { greenMiddle, legsOf, pickedTee, planId, teesFor } from '../course/plan';
-import { coursesIn, getCourse, propertyId, sameHole, summarise } from '../course/saved';
+import { coursesIn, getCourse, propertyId, summarise } from '../course/saved';
 import type { SavedCourse } from '../course/download';
-import { finishedRounds, playedHoles, scoring } from '../stats/stats';
 import { store } from '../storage/store';
 import type { Club, CourseNotes, HolePlan, LatLon, Round } from '../types';
 import { clubStats } from './gameData';
@@ -61,24 +61,6 @@ function teeShots({ tee, line, green }: HoleOnMap, clubs: ClubDistance[]) {
   });
 }
 
-function history(rounds: Round[], courseId: string, hole: number) {
-  // The same hole can be listed under several courses, such as a nine and all 18 holes.
-  const places = sameHole(courseId, '', hole);
-  const played = finishedRounds(rounds).flatMap((r) =>
-    playedHoles(r).filter((h) => places.some((p) => p.id === r.courseId && p.hole === h.number)),
-  );
-  if (!played.length) return { timesPlayed: 0 };
-  const { penalties, averagePuttsPerHole, fairwaysRecorded, fairwaysHit, fairwaysMissedLeft, fairwaysMissedRight } = scoring(played);
-  return {
-    timesPlayed: played.length,
-    averageStrokes: Math.round((played.reduce((sum, h) => sum + h.strokes, 0) / played.length) * 10) / 10,
-    bestStrokes: Math.min(...played.map((h) => h.strokes)),
-    penalties,
-    averagePutts: averagePuttsPerHole,
-    ...(fairwaysRecorded > 0 && { fairwaysRecorded, fairwaysHit, fairwaysMissedLeft, fairwaysMissedRight }),
-  };
-}
-
 export interface CourseInputs {
   course: Course;
   /** Every hole on the property, so that another hole's tee isn't taken for this one's. */
@@ -128,7 +110,7 @@ export function describeCourse(inputs: CourseInputs, rounds: Round[], clubs: Clu
         strokeIndex: info.strokeIndex ?? null,
         ...(map ? map.facts : { notOnMap: true }),
         ...(map && info.par >= 4 && { teeShots: teeShots(map, known) }),
-        hisScoresHere: history(rounds, course.id, info.number),
+        hisScoresHere: historyForClaude(holeHistory(course.id, info.number, rounds, (id) => (id === course.id ? course : getCourse(id)))),
       };
     }),
     clubs: clubStats(clubs, rounds),

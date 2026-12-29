@@ -73,10 +73,8 @@ describe('describeCourse', () => {
       timesPlayed: 2,
       averageStrokes: 5.5,
       bestStrokes: 4,
-      penalties: 2,
-      fairwaysMissedRight: 2,
     });
-    expect(holeOf(2, inputs(), rounds).hisScoresHere).toEqual({ timesPlayed: 0 });
+    expect(holeOf(2, inputs(), rounds).hisScoresHere).toBeNull();
   });
   it('never contains a position', () => {
     const plan: HolePlan = { id: 'x', tee: fakeSpot(50), spots: [fakeSpot(250)] };
