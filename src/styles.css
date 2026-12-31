@@ -60,6 +60,7 @@ input, select, textarea { font: inherit; color: inherit; user-select: text; -web
 .panel { background: var(--bg); border-radius: 28px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .group { display: flex; flex-direction: column; gap: 10px; }
 .screen .item { border-radius: 26px; padding: 14px 18px; }
+a.btn { text-decoration: none; }
 .item > .icon { color: var(--accent); }
 .opens::after { content: '›'; font-size: 28px; line-height: 1; color: var(--accent); }
 .opens[aria-expanded='true']::after { transform: rotate(90deg); }

@@ -1,7 +1,7 @@
 # Product principles
 
 ## Who it's for
-One golfer, Daniel, on a Pixel 9 Pro. It replaces 18Birdies and adds Claude at the center. It is not built for other users, so skip accounts, social features and onboarding flows. He can keep his group's scores for side games, on his own phone only.
+One golfer, Daniel, on a Pixel 9 Pro. It replaces 18Birdies and adds Claude at the center. He also shares it with a few friends (from 2026-12-31), each with their own data on their own Android phone. Features are still chosen for Daniel, so skip accounts, social features and onboarding flows, but nothing may assume Daniel's clubs, courses, phone or Claude setup. `README.md` is the friends' install guide. He can keep his group's scores for side games, on his own phone only.
 
 ## What it does
 - Course maps with distances to greens, hazards and other targets
@@ -62,6 +62,7 @@ Daniel picked these on 2026-12-28. Anything he adds to a round stays hidden unti
 - The club suggestion changes only when a normal miss with the usual club finds water or sand and another club with 10 full shots does clearly better. It gives a rate, such as "about 1 in 5", from his own shots, and always says which club it replaced and why. With too few shots it only names water in range. A planned spot still ahead is the target instead of the green, with what it plays like when wind or hills change it. A ball he lost counts where he dropped the next one, so trouble can be a little more common than the rate says. Trees, out of bounds, the far side of a coastline, and hazards missing from the map can't be counted.
 
 - Strokes gained compares with published tour averages (Mark Broadie), and shows beside each part what golfers with a similar total usually lose, because long shots cost every amateur the most. A hole counts only when all its shots, putts and the green's place are known. Without first putt lengths it splits off only the drive. Penalties get their own line, because the app doesn't know which shot caused them.
+- Official versions are releases tagged `v1.0.<build>`, and only those are offered to friends. The home screen says when a newer one is out, never during a round. Android installs it over the old one.
 - The goal's progress uses simple scorecard numbers, and calls a change real only when it is bigger than ordinary luck.
 
 ## Still to decide

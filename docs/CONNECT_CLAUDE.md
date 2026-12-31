@@ -6,18 +6,29 @@ This lets you ask Claude about your golf in the Claude app, on your phone or com
 
 **What is sent:** course names, dates, scores, putts, penalties, your answers to the questions after a round, shot lengths, club distances, your distances to the green when you ask a question on the course, and the hole lengths, hazards and planned shots of a course you ask a game plan for. Advice you kept is sent too, so Claude can follow up. Your GPS positions are never sent.
 
-You need the Claude Caddie app on your phone and a computer with a web browser. You do this once.
+You need a Claude account, the Claude Caddie app on your phone and a computer with a web browser. You do this once.
 
 ## 1. Create the service (computer)
-1. Create a free account at [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up). Choose the Free plan. Don't add a card.
-2. Open **Workers & Pages**, then select **Create application** and **GitHub**.
-3. Sign in to GitHub if asked. When it asks which repositories to allow, pick only **Claude-Caddie**.
-4. Select **Claude-Caddie**, then fill in:
+Everyone needs their own service. Never share one, because it holds one golfer's data.
+
+First, create a free account at [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up). Choose the Free plan. Don't add a card. You also need a free [GitHub](https://github.com/signup) account.
+
+**If you got Claude Caddie from Daniel:**
+1. Open [this setup page](https://deploy.workers.cloudflare.com/?url=https://github.com/danielwilkinson03/Claude-Caddie/tree/main/server) and sign in to Cloudflare.
+2. Connect your GitHub account when it asks. Cloudflare puts your own copy of the service there.
+3. Leave the names it fills in as they are, and choose to create anything it says is new.
+4. Select **Create and deploy** and wait for it to finish.
+5. Copy the address it shows. It ends in `workers.dev`. Opening it should say "Claude Caddie is running."
+
+**If you are Daniel**, who owns the repository:
+1. Open **Workers & Pages**, then select **Create application** and **GitHub**.
+2. Sign in to GitHub if asked. When it asks which repositories to allow, pick only **Claude-Caddie**.
+3. Select **Claude-Caddie**, then fill in:
    - Project name: `claude-caddie` (exactly this)
    - Root directory, which may be under advanced settings: `server`
    - Leave everything else as it is.
-5. Select **Save and Deploy** and wait for it to finish.
-6. Copy the address it shows. It ends in `workers.dev`. Opening it should say "Claude Caddie is running."
+4. Select **Save and Deploy** and wait for it to finish.
+5. Copy the address it shows. It ends in `workers.dev`. Opening it should say "Claude Caddie is running."
 
 ## 2. Connect your phone
 Do this straight after step 1, because the first phone to connect owns the service.

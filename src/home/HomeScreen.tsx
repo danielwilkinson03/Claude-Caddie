@@ -12,6 +12,7 @@ import { useList } from '../storage/store';
 import type { Tab } from '../ui/Tabs';
 import { Icon } from '../ui/icons';
 import { TabScreen } from '../ui/Screen';
+import { UpdateNotice } from '../UpdateNotice';
 import './home.css';
 
 interface Props {
@@ -59,6 +60,7 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
         </span>
       </button>
 
+      <UpdateNotice />
       {!last && setUp}
 
       <div className="home-tiles">
@@ -108,7 +110,7 @@ function SetUp({ onOpenTab, onSettings }: { onOpenTab: (tab: Tab) => void; onSet
   const steps = [
     { done: clubs.length > 0, title: 'Add your clubs', why: 'For club suggestions', open: () => onOpenTab('clubs') },
     { done: mapped, title: 'Download a course', why: 'For maps and distances without signal', open: () => onOpenTab('courses') },
-    { done: connected !== false, title: 'Connect Claude', why: 'So Claude can see your rounds', open: onSettings },
+    { done: connected !== false, title: 'Connect Claude', why: 'Optional. So Claude can see your rounds', open: onSettings },
   ].filter((step) => !step.done);
   if (!steps.length) return null;
   return (

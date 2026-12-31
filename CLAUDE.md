@@ -1,5 +1,5 @@
 # Claude Caddie
-A personal golf caddie app for one golfer, replacing 18Birdies: course maps with distances, shot tracking, scorekeeping, club suggestions, and Claude for advice and game analysis. Runs on a Pixel 9 Pro, used outdoors mid-round.
+A personal golf caddie app for one golfer (Daniel), who also shares it with friends, replacing 18Birdies: course maps with distances, shot tracking, scorekeeping, club suggestions, and Claude for advice and game analysis. Runs on a Pixel 9 Pro, used outdoors mid-round.
 
 ## Commands
 Needs Node 24 or newer. The Android build also needs Java 21 and the Android SDK (`ANDROID_HOME`).
@@ -14,13 +14,14 @@ Needs Node 24 or newer. The Android build also needs Java 21 and the Android SDK
 - See placing holes on the photo working: `npm run check:draw` (also part of `npm run screens`, needs a build first) sets up a course whose holes aren't on the map, then plays it with every connection blocked.
 - See every on-course feature on at once: `npm run check:together` (also part of `npm run screens`, needs a build first) looks for features that get in each other's way. Add a new round feature to it.
 - Build for Android: `npm run android:sync`, then in `android/` run `./gradlew testDebugUnitTest assembleDebug`. This makes "Caddie Test", which installs beside the real app with its own data.
-- Install to phone: each merge to `main` publishes a signed `claude-caddie.apk` on the repo's Releases page. Pull requests only get a test build. If Android refuses an update to the real app, don't suggest uninstalling it, because that erases Daniel's data.
+- Install to phone: each merge to `main` publishes a signed `claude-caddie.apk` on the repo's Releases page, tagged `build-<number>` and marked as a pre-release. An official version for Daniel's friends is that same file published again under the tag `v1.0.<number>` and marked as the latest, with notes in plain English. The app offers only those (`src/update.ts`), so make one only when Daniel asks. Pull requests only get a test build. If Android refuses an update to the real app, don't suggest uninstalling it, because that erases the data on that phone.
 
 ## Layout
 React and TypeScript, built with Vite and wrapped as an Android app with Capacitor. The web code is the app; `android/` is a thin shell.
 - `src/types.ts`: shapes shared by every part, including everything that is saved
 - `src/ui/`: the pieces every screen shares. `Tabs.tsx` is the main menu, `TabScreen` a page in it, `Screen` a page opened from one, and `Sheet` a panel within thumb reach. Colours are the variables in `src/styles.css`. Menus are soft blue tiles. The round screen (`.live`) is a full-screen map with floating controls, and orange means playing. Scorecards look like paper ones (`PaperCard`).
 - `src/home/`: the home screen
+- `src/update.ts`: asks GitHub for the newest official version, and `UpdateNotice.tsx` offers it on the home screen and in Settings, never while a round is going
 - `src/settings.ts`: switches Daniel can turn on or off. Read them with `useSettings()`, and show each in `SettingsScreen.tsx` with `Switch`. Add a switch there only once it does something.
 - `src/round/`: the in-round screen, scorecard, shots and finished rounds. Scoring and shot logic is in `round.ts`, with no screen code in it. `ShotMap.tsx` is where he taps to show a shot he forgot to mark, and `Debrief.tsx` asks the questions after a round. `screenOn.ts` keeps the screen on and over the lock screen (`RoundScreenPlugin` on the phone). `volumeButton.ts` marks a shot with the volume buttons (`VolumePress` on the phone decides what counts as a press). `nextHole.ts` decides when he has reached the next tee: it asks unless he has clearly finished the hole.
 - `src/games/`: friends' scores and side games (skins, match play, Nassau). `games.ts` is the scoring, with no screen code. In a round played alone it shows nothing after the first score. Friends' names and scores never go to Claude, and strokes are only placed by real hole handicaps, never guessed.
@@ -33,9 +34,10 @@ React and TypeScript, built with Vite and wrapped as an Android app with Capacit
 - `src/gps/`: the one GPS watcher. Use `useGps()`, and `isAccurate()` before showing any distance as measured.
 - `src/storage/`: saved data. Use `store` and `useList`. Everything in it goes into backups, so keys never go here.
 - `android/app/src/main/java/`: `DocDatabase`, the SQLite file on the phone, and its bridge to the web code
+- `README.md`: how friends install and update the app. Update it when those steps change.
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
-- `docs/CONNECT_CLAUDE.md`: Daniel's setup steps for the Claude app. The app's Settings link to it. Update it when setup changes.
+- `docs/CONNECT_CLAUDE.md`: setup steps, for Daniel and for friends, for the Claude app. The app's Settings link to it. Update it when setup changes.
 
 ## Rules
 ### Distances and advice
