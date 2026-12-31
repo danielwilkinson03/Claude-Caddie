@@ -87,4 +87,5 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk claude-caddie.apk
           gh release create "build-${{ github.run_number }}" claude-caddie.apk --target "$GITHUB_SHA" \
-            --title "Claude Caddie 0.1.${{ github.run_number }}" --notes "Install claude-caddie.apk on the phone."
+            --prerelease --title "Test build ${{ github.run_number }}" \
+            --notes "An everyday build, not yet an official version. Get the official one at https://github.com/$GITHUB_REPOSITORY/releases/latest"

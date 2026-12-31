@@ -6,7 +6,7 @@ A golf caddie for Android phones: course maps with distances, shot tracking, sco
 - About 100 MB of space, plus a few MB for each course you download.
 
 ## Install it
-1. On your phone, open the [official versions](https://github.com/danielwilkinson03/Claude-Caddie/releases) and pick the newest one whose name starts with "Claude Caddie 1".
+1. On your phone, open the [newest official version](https://github.com/danielwilkinson03/Claude-Caddie/releases/latest).
 2. Under **Assets**, tap `claude-caddie.apk`. If your browser warns about the file type, tap **Download anyway**.
 3. Open the download. If Android says your browser can't install unknown apps, tap **Settings**, turn on **Allow from this source**, then go back.
 4. Tap **Install**. If Google Play Protect asks, you can let it scan the app.
@@ -21,7 +21,7 @@ Do this at home on Wi-Fi:
 3. If the course has no holes on the map, tap **Set up holes on the photo** and place them.
 
 ## Update it
-When a new version is out, the home screen shows **Get version ...**. Tap it, open the download, then tap **Update**. You can also do it from the list of versions above.
+When a new version is out, the home screen shows **Get version ...**. Tap it, open the download, then tap **Update**. You can also get it from the [newest official version](https://github.com/danielwilkinson03/Claude-Caddie/releases/latest).
 
 Updates go over the version you have and keep your clubs, rounds and courses.
 
