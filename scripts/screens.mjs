@@ -440,6 +440,52 @@ await tap('Goal: break');
 await see('Change goal');
 await tap('Home', true);
 
+// A newer official version: offered on the home screen and in Settings, and never during a round.
+const online = await browser.newContext({ viewport: { width: 410, height: 914 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+let tags = ['build-90', 'v1.0.70', 'v1.0.80'];
+await online.route('**/*', (route) => {
+  const url = new URL(route.request().url());
+  if (url.hostname === 'api.github.com')
+    return route.fulfill({ json: tags.map((t) => ({ ref: `refs/tags/${t}` })), headers: { 'Access-Control-Allow-Origin': '*' } });
+  if (url.origin !== ORIGIN) return route.abort();
+  const file = url.pathname === '/' ? '/index.html' : url.pathname;
+  return route.fulfill({ body: readFileSync(join('dist', file)), contentType: TYPES[extname(file)] });
+});
+const phone = await online.newPage();
+phone.setDefaultTimeout(12_000);
+// Stands in for Android, which is what knows the installed version.
+await phone.addInitScript(() => {
+  window.Capacitor = {
+    PluginHeaders: [{ name: 'App', methods: [{ name: 'getInfo', rtype: 'promise' }, { name: 'addListener' }, { name: 'removeListener' }] }],
+    nativePromise: async () => ({ version: '1.0.70', build: '70' }),
+    nativeCallback: () => 'x',
+  };
+});
+await phone.goto(ORIGIN);
+const offer = phone.getByRole('link', { name: 'Get version 1.0.80' });
+await offer.waitFor();
+assert.match(await offer.getAttribute('href'), /releases\/download\/v1\.0\.80\/claude-caddie\.apk$/);
+await phone.screenshot({ path: 'screens/20-update-home.png' });
+await phone.getByRole('button', { name: 'Settings' }).tap();
+await phone.getByText('Version 1.0.70').scrollIntoViewIfNeeded();
+await offer.waitFor();
+await phone.screenshot({ path: 'screens/20b-update-settings.png' });
+await phone.getByRole('button', { name: 'Back', exact: true }).tap();
+await phone.getByRole('button', { name: 'Start round' }).tap();
+await phone.getByRole('button', { name: '18 holes' }).tap();
+await phone.getByText('Hole 1').first().waitFor();
+assert.equal(await offer.count(), 0, 'no update notice during a round');
+await phone.getByRole('button', { name: 'Scorecard' }).tap();
+await phone.getByRole('button', { name: 'Main menu' }).tap();
+await phone.getByRole('button', { name: 'Resume round' }).first().waitFor();
+assert.equal(await offer.count(), 0, 'nor in the menus until it is finished');
+tags = ['build-90', 'v1.0.70'];
+await phone.reload();
+await phone.getByRole('button', { name: 'Scorecard' }).tap();
+await phone.getByRole('button', { name: 'Main menu' }).tap();
+await phone.getByRole('button', { name: 'Settings' }).tap();
+await phone.getByText('You have the newest version.').waitFor();
+
 await browser.close();
 assert.deepEqual(outside, [], 'nothing should need a connection');
 assert.deepEqual(errors, [], 'no errors in the app');

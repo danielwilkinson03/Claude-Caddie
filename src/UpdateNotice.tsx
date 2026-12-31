@@ -1,0 +1,38 @@
+import { Icon } from './ui/icons';
+import { downloadOf, INSTALL_GUIDE, useUpdate } from './update';
+
+/** A line on the home screen when a newer official version is out, and nothing the rest of the time. */
+export function UpdateNotice() {
+  const { update } = useUpdate();
+  if (!update) return null;
+  return (
+    <a className="btn item" href={downloadOf(update)}>
+      <span className="grow">
+        Get version {update.name}
+        <small className="muted">Open the download and tap Update. Your clubs and rounds stay.</small>
+      </span>
+      <Icon name="next" />
+    </a>
+  );
+}
+
+/** Which version this is, for Settings. */
+export function AboutThisApp() {
+  const { installed, newest, update } = useUpdate();
+  if (!installed) return null;
+  return (
+    <section className="panel">
+      <h2>This app</h2>
+      <p>
+        Version {installed.name}
+        {newest && !update && '. You have the newest version.'}
+        {!newest && ". Couldn't check for a newer one yet, which needs a connection."}
+      </p>
+      <UpdateNotice />
+      <p className="muted">
+        Updates install over this version and keep your clubs and rounds. Uninstalling the app deletes them.{' '}
+        <a href={INSTALL_GUIDE}>How to update</a>
+      </p>
+    </section>
+  );
+}

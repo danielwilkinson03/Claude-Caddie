@@ -1,7 +1,7 @@
 # Security principles
 
 ## Who uses it and where it runs
-One person, on his own phone. The code, build logs and downloads are public on purpose, so treat everything in this repo as published.
+Daniel and a few friends, each on their own phone with their own data. The code, build logs and downloads are public on purpose, so treat everything in this repo as published.
 
 ## What matters most
 1. Keys and passwords, especially anything that can run up a Claude bill
@@ -16,8 +16,9 @@ One person, on his own phone. The code, build logs and downloads are public on p
 | Private details appear in the public repo | Use made-up golfers, rounds and yardages in tests, examples, screenshots, issues and commit messages. |
 | Build logs reveal secrets | Keep build secrets, including the app signing key, in GitHub Actions secrets. Never print them. Never make them available to builds of outside contributors' code. |
 | An update wipes or corrupts data | Test every storage change by upgrading data from the previous version. |
+| An update can't install, so someone uninstalls and loses everything | Sign every version with the same key, keep the same app id, and always raise the build number. Never replace the signing key. |
 | The phone is lost or replaced | Daniel can export his data. Exports never go into this repo. |
-| The app shares more than it needs | Send Claude only the golf data a question needs. Send map, photo, height and weather services only a location, and the weather service only one rounded to about a kilometre. No ad or analytics libraries. |
+| The app shares more than it needs | Send Claude only the golf data a question needs. Send map, photo, height and weather services only a location, and the weather service only one rounded to about a kilometre. The check for a new version sends GitHub nothing about the golfer. No ad or analytics libraries. |
 | The app asks for too much access | Request only permissions a current feature uses. Use location only during a round or when Daniel asks for it. |
 | Someone else reads the copy that Claude reads | Only the first phone to connect can write to the service. Claude needs a one-time code from that phone, and only Claude's own address can sign in. Claude can't change anything the phone sent, and Disconnect deletes the copy. |
 | The service learns where Daniel plays | Send finished summaries, never GPS positions. A test checks this. Course names and dates are sent, and hole lengths and hazards for a course he asks a game plan for. |

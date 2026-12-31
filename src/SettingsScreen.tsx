@@ -5,6 +5,7 @@ import { saveBackup } from './storage/backup';
 import { store, type ExportFile } from './storage/store';
 import { Screen } from './ui/Screen';
 import { Switch } from './ui/Switch';
+import { AboutThisApp } from './UpdateNotice';
 
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const settings = useSettings();
@@ -86,6 +87,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         )}
         {message && <p role="status">{message}</p>}
       </section>
+      <AboutThisApp />
     </Screen>
   );
 }
