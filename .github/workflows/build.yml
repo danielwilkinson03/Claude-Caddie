@@ -91,7 +91,8 @@ jobs:
           # New release notes since the last official version make this build the next official one. The app offers
           # only tags like v1.0.70, and the number has to match versionName in android/app/build.gradle.
           last=$(git tag --list 'v*' --sort=-version:refname | head -n 1)
-          if [ -z "$last" ] || ! git diff --quiet "$last" HEAD -- docs/RELEASE_NOTES.md; then
+          # Running an old build again must never replace a newer official version.
+          if [ -z "$last" ] || { git merge-base --is-ancestor "$last" HEAD && ! git diff --quiet "$last" HEAD -- docs/RELEASE_NOTES.md; }; then
             gh release create "v1.0.$BUILD_NUMBER" claude-caddie.apk --target "$GITHUB_SHA" --latest \
               --title "Claude Caddie 1.0.$BUILD_NUMBER" --notes-file docs/RELEASE_NOTES.md
           else
