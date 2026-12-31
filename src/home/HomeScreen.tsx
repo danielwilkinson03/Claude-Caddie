@@ -60,7 +60,7 @@ export function HomeScreen({ onStart, onResume, onOpenRound, onOpenTab, onAskCla
         </span>
       </button>
 
-      {!active && <UpdateNotice />}
+      <UpdateNotice />
       {!last && setUp}
 
       <div className="home-tiles">

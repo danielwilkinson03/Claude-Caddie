@@ -443,10 +443,15 @@ await tap('Home', true);
 // A newer official version: offered on the home screen and in Settings, and never during a round.
 const online = await browser.newContext({ viewport: { width: 410, height: 914 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 let tags = ['build-90', 'v1.0.70', 'v1.0.80'];
+let refused = false;
 await online.route('**/*', (route) => {
   const url = new URL(route.request().url());
   if (url.hostname === 'api.github.com')
-    return route.fulfill({ json: tags.map((t) => ({ ref: `refs/tags/${t}` })), headers: { 'Access-Control-Allow-Origin': '*' } });
+    return route.fulfill({
+      status: refused ? 403 : 200,
+      json: url.pathname.includes('/git/') ? tags.map((t) => ({ ref: `refs/tags/${t}` })) : { assets: [{ name: 'claude-caddie.apk' }] },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    });
   if (url.origin !== ORIGIN) return route.abort();
   const file = url.pathname === '/' ? '/index.html' : url.pathname;
   return route.fulfill({ body: readFileSync(join('dist', file)), contentType: TYPES[extname(file)] });
@@ -457,7 +462,7 @@ phone.setDefaultTimeout(12_000);
 await phone.addInitScript(() => {
   window.Capacitor = {
     PluginHeaders: [{ name: 'App', methods: [{ name: 'getInfo', rtype: 'promise' }, { name: 'addListener' }, { name: 'removeListener' }] }],
-    nativePromise: async () => ({ version: '1.0.70', build: '70' }),
+    nativePromise: async () => ({ id: 'caddie', version: '1.0.70', build: '70' }),
     nativeCallback: () => 'x',
   };
 });
@@ -479,12 +484,21 @@ await phone.getByRole('button', { name: 'Scorecard' }).tap();
 await phone.getByRole('button', { name: 'Main menu' }).tap();
 await phone.getByRole('button', { name: 'Resume round' }).first().waitFor();
 assert.equal(await offer.count(), 0, 'nor in the menus until it is finished');
+await phone.getByRole('button', { name: 'Settings' }).tap();
+await phone.getByText('Version 1.0.70').waitFor();
+assert.equal(await offer.count(), 0, 'nor in Settings');
 tags = ['build-90', 'v1.0.70'];
 await phone.reload();
 await phone.getByRole('button', { name: 'Scorecard' }).tap();
 await phone.getByRole('button', { name: 'Main menu' }).tap();
 await phone.getByRole('button', { name: 'Settings' }).tap();
 await phone.getByText('You have the newest version.').waitFor();
+refused = true;
+await phone.reload();
+await phone.getByRole('button', { name: 'Scorecard' }).tap();
+await phone.getByRole('button', { name: 'Main menu' }).tap();
+await phone.getByRole('button', { name: 'Settings' }).tap();
+await phone.getByText("Couldn't check for a newer one.").waitFor();
 
 await browser.close();
 assert.deepEqual(outside, [], 'nothing should need a connection');
